@@ -82,7 +82,7 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 - `modules/{group,conversation,attendance,line}/`：都只有空的分層資料夾，**尚未實作**。每個 context 底下的 `README.md` 記錄它要做的事。
 - `health/`：`GET /`、`GET /healthz`。
 - 測試：`HealthController` 單元測試、`/healthz` 的 e2e 測試。
-- `@nestjs/observe` 是 `nest new` 預設接上的，沒設 key 不會送資料；不需要的話可以移除。
+- 已移除 `nest new` 預設的 `@nestjs/observe`；production 的 log / 錯誤看 Cloud Run 的 Cloud Logging / Error Reporting。
 
 ## 8. 建議的下一步（依序）
 

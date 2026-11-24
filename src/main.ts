@@ -1,9 +1,8 @@
 import { NestFactory } from '@nestjs/core';
-import { AppModule, ObserveInstrument } from './app.module.js';
+import { AppModule } from './app.module.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
-    instrument: ObserveInstrument,
     // LINE webhook 驗簽需要原始 body（req.rawBody）
     rawBody: true,
   });
