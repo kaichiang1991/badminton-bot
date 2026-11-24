@@ -1,0 +1,101 @@
+import type {
+  LineJoinEvent,
+  LineLeaveEvent,
+  LineMessageEvent,
+  LineWebhookEvent,
+} from './line-webhook.dto.js';
+import { toInboundEvents } from './line-webhook.mapper.js';
+
+const TIMESTAMP = Date.UTC(2026, 10, 24, 12, 0, 0);
+
+const base = {
+  timestamp: TIMESTAMP,
+  source: { type: 'group', groupId: 'C123', userId: 'U456' },
+  mode: 'active',
+  webhookEventId: 'EVT1',
+  deliveryContext: { isRedelivery: false },
+} as const;
+
+function textMessage(overrides: Partial<LineMessageEvent> = {}): LineMessageEvent {
+  return {
+    ...base,
+    type: 'message',
+    replyToken: 'RT1',
+    message: { type: 'text', id: 'M1', text: '+1' },
+    ...overrides,
+  };
+}
+
+function map(...events: LineWebhookEvent[]) {
+  return toInboundEvents({ destination: 'Ubot', events });
+}
+
+describe('toInboundEvents', () => {
+  it('maps a group text message', () => {
+    expect(map(textMessage())).toEqual([
+      {
+        kind: 'text-message',
+        eventId: 'EVT1',
+        isRedelivery: false,
+        occurredAt: new Date(TIMESTAMP),
+        groupId: 'C123',
+        replyToken: 'RT1',
+        userId: 'U456',
+        text: '+1',
+      },
+    ]);
+  });
+
+  it('uses null when the group message has no userId', () => {
+    const [event] = map(textMessage({ source: { type: 'group', groupId: 'C123' } }));
+    expect(event).toMatchObject({ kind: 'text-message', userId: null });
+  });
+
+  it('keeps the redelivery flag', () => {
+    const [event] = map(textMessage({ deliveryContext: { isRedelivery: true } }));
+    expect(event.isRedelivery).toBe(true);
+  });
+
+  it('maps join and leave', () => {
+    const join: LineJoinEvent = { ...base, type: 'join', replyToken: 'RT2' };
+    const leave: LineLeaveEvent = { ...base, type: 'leave', webhookEventId: 'EVT2' };
+
+    expect(map(join, leave)).toMatchObject([
+      { kind: 'bot-joined', groupId: 'C123', replyToken: 'RT2' },
+      { kind: 'bot-left', groupId: 'C123', eventId: 'EVT2' },
+    ]);
+  });
+
+  it('ignores non-text messages', () => {
+    expect(map(textMessage({ message: { type: 'sticker', id: 'M2' } }))).toEqual([]);
+  });
+
+  it('ignores events outside groups', () => {
+    expect(map(textMessage({ source: { type: 'user', userId: 'U456' } }))).toEqual([]);
+    expect(
+      map(textMessage({ source: { type: 'room', roomId: 'R1', userId: 'U456' } })),
+    ).toEqual([]);
+  });
+
+  it('ignores standby events', () => {
+    expect(map(textMessage({ mode: 'standby' }))).toEqual([]);
+  });
+
+  it('ignores event types it does not know', () => {
+    const follow = { ...base, type: 'follow', replyToken: 'RT3' };
+    expect(map(follow as unknown as LineWebhookEvent)).toEqual([]);
+  });
+
+  it('returns nothing for the console verify request', () => {
+    expect(map()).toEqual([]);
+  });
+
+  it('keeps order and drops only the ignored events', () => {
+    const events = map(
+      textMessage({ webhookEventId: 'A' }),
+      textMessage({ webhookEventId: 'B', message: { type: 'image', id: 'M3' } }),
+      textMessage({ webhookEventId: 'C' }),
+    );
+    expect(events.map((e) => e.eventId)).toEqual(['A', 'C']);
+  });
+});
