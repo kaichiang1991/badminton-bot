@@ -49,9 +49,9 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | Context | 職責 | 存資料 | 狀態 |
 |---|---|---|---|
 | `line` | Anti-Corruption Layer：驗簽、`webhookEventId` 去重、把 LINE JSON 轉成內部訊息、reply / push。**不放業務邏輯** | 去重紀錄 | 未實作 |
-| `group` | bot 進出群組 | 是 | 已完成 |
-| `conversation` | 篩選訊息 | 否 | domain 完成 |
-| `attendance` | 球員、每週場次、報名 | 是 | domain + in-memory repository 完成 |
+| `group` | bot 進出群組 | 是 | 未實作 |
+| `conversation` | 篩選訊息 | 否 | 未實作 |
+| `attendance` | 球員、每週場次、報名 | 是 | 未實作 |
 
 **context 之間的規則**
 - 跨 context 只傳 ID（字串）和 DTO，不引用其他 context 的聚合或值物件。所以 `attendance` 的 `groupId` 是 `string`，不是 `group` 的 `GroupId`。
@@ -117,7 +117,7 @@ attendance (bounded context)
 ### Repository（port）
 - `PlayerRepository`：`findById`、`findByLineUserId`、`findGuestByName`、`findByIds`、`save`
 - `SessionRepository`：`findById`、`save`
-- 目前綁 in-memory 實作，換 Postgres 時只改 `attendance.module.ts`
+- 先綁 in-memory 實作，換 Postgres 時只改 `attendance.module.ts`
 
 ## 6. 一則訊息的流程
 

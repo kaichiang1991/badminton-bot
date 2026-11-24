@@ -1,9 +1,6 @@
 import { Module } from '@nestjs/common';
 import { createObserveModule } from '@nestjs/observe';
 import { HealthController } from './health/health.controller.js';
-import { AttendanceModule } from './modules/attendance/attendance.module.js';
-import { ConversationModule } from './modules/conversation/conversation.module.js';
-import { GroupModule } from './modules/group/group.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -17,9 +14,6 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
       serviceId: 'badminton-bot',
     }),
-    GroupModule,
-    ConversationModule,
-    AttendanceModule,
   ],
   controllers: [HealthController],
 })

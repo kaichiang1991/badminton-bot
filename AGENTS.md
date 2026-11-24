@@ -62,10 +62,10 @@ src/
 
 Dependency rule: presentation → application → domain ← infrastructure. `domain/` must not import from `@nestjs/*`, `application/`, `infrastructure/` or `presentation/`.
 
-Current contexts:
-- `group`: bot 所在的 LINE 群組（加入 / 離開）。目前用 in-memory repository。
+Planned contexts（都尚未實作，各自的 `README.md` 記錄要做的事）:
+- `group`: bot 所在的 LINE 群組（加入 / 離開）。
 - `conversation`: 篩選群組訊息（指令 / 自動回覆 / 忽略）。規則寫死在程式，無 repository。
-- `attendance`: 球員（`Player`）與每週場次（`Session`）、報名。目前用 in-memory repository。
-- `line`: LINE webhook 與 Messaging API 的入口與 adapter（尚未實作）。協調 conversation 與 attendance。
+- `attendance`: 球員（`Player`）與每週場次（`Session`）、報名。
+- `line`: LINE webhook 與 Messaging API 的入口與 adapter。協調 conversation 與 attendance。
 
 Cross-context: 只傳 ID 與 DTO，不 import 其他 context 的 domain。設計細節見 `docs/domain.md`。

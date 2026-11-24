@@ -18,7 +18,7 @@
 | 架構 | DDD 分層（見 AGENTS.md） | 練手目的之一 |
 | 執行環境 | Google Cloud Run | 流量小且間歇，閒置縮到 0，可在免費額度內；不選 Cloudflare Workers 是因為 Nest 的 decorator metadata / 冷啟動不適合 |
 | 套件管理 | npm **11 以上** | npm 10 安裝這個專案會出現 `Cannot read properties of null (reading 'edgesOut')` |
-| 資料庫（預定） | Postgres（Neon 或 Supabase 免費方案，尚未開） | 目前用 in-memory repository |
+| 資料庫（預定） | Postgres（Neon 或 Supabase 免費方案，尚未開） | 先用 in-memory repository |
 
 ## 3. 已經建好的基礎設施
 
@@ -79,21 +79,14 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 ## 7. 目前程式狀態
 
 - `shared/domain/`：Entity、ValueObject、AggregateRoot（含領域事件記錄）、DomainEvent。
-- `modules/group/`：完整走過一次分層的範例
-  - `Group` 聚合：`join` / `leave` / `rejoin`，記錄 `BotJoinedGroup` / `BotLeftGroup` 事件
-  - `GroupRepository` 介面 + `GROUP_REPOSITORY` token
-  - `RegisterGroupUseCase`、`LeaveGroupUseCase`
-  - `InMemoryGroupRepository`
-- `modules/conversation/`：domain 完成，包括 `Matcher`、`ReplyRule`、`REPLY_RULES`（目前是空的）、`MessageClassifier`。
-- `modules/attendance/`：domain 完成，包括 `Player`、`Session` 聚合、`Attendance` entity、`WeekOf`，以及 in-memory repository；use case 尚未實作。
-- `modules/line/`：只有空資料夾（presentation / application / infrastructure）。
+- `modules/{group,conversation,attendance,line}/`：都只有空的分層資料夾，**尚未實作**。每個 context 底下的 `README.md` 記錄它要做的事。
 - `health/`：`GET /`、`GET /healthz`。
-- 測試：domain 和 use case 的單元測試、`/healthz` 的 e2e 測試都通過。
+- 測試：`HealthController` 單元測試、`/healthz` 的 e2e 測試。
 - `@nestjs/observe` 是 `nest new` 預設接上的，沒設 key 不會送資料；不需要的話可以移除。
 
 ## 8. 建議的下一步（依序）
 
-0. **`attendance` use case**：Register / Cancel / GetWeeklyRoster（流程見 `docs/domain.md` §6）
+0. **各 context 的 domain 與 use case**：`group`、`conversation`、`attendance`（各自的 `README.md`、`docs/domain.md`）
 1. **`line` context：webhook 入口**（含 `HandleIncomingMessageUseCase`，協調 conversation 與 attendance）
    - `presentation/line-webhook.controller.ts`：`POST /webhook`
    - `presentation/line-signature.guard.ts`：驗簽
