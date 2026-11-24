@@ -1,0 +1,58 @@
+import { Injectable } from '@nestjs/common';
+import type {
+  BotJoinedGroup,
+  BotLeftGroup,
+  InboundEvent,
+  TextMessageReceived,
+} from './inbound-event.js';
+import { MessageSender } from './ports/message-sender.js';
+import { ProcessedEventStore } from './ports/processed-event-store.js';
+
+export const JOIN_GREETING = '大家好，我是羽球 bot 🏸';
+
+/**
+ * line context 的協調者：去重後依事件種類分派。
+ * 之後這裡是唯一認識 group / conversation / attendance 的地方。
+ */
+@Injectable()
+export class HandleIncomingMessageUseCase {
+  constructor(
+    private readonly processedEvents: ProcessedEventStore,
+    private readonly sender: MessageSender,
+  ) {}
+
+  /**
+   * 去重放在最前面：先記下再處理（at-most-once）。
+   * 處理失敗時事件已被記下，LINE 重送也不會再處理——寧可漏回一次，也不要重複報名。
+   */
+  async execute(event: InboundEvent): Promise<void> {
+    const isNew = await this.processedEvents.markIfNew(event.eventId);
+    if (!isNew) {
+      return;
+    }
+
+    switch (event.kind) {
+      case 'text-message':
+        return this.onTextMessage(event);
+      case 'bot-joined':
+        return this.onBotJoined(event);
+      case 'bot-left':
+        return this.onBotLeft(event);
+    }
+  }
+
+  // TODO: 換成 conversation.MessageClassifier → attendance use case / 規則回覆
+  private async onTextMessage(event: TextMessageReceived): Promise<void> {
+    if (event.text.trim().toLowerCase() === 'ping') {
+      await this.sender.reply(event.replyToken, 'pong');
+    }
+  }
+
+  // TODO: 呼叫 group context 的 use case 記錄群組
+  private async onBotJoined(event: BotJoinedGroup): Promise<void> {
+    await this.sender.reply(event.replyToken, JOIN_GREETING);
+  }
+
+  // TODO: 呼叫 group context 的 use case；leave 沒有 replyToken，不能回覆
+  private async onBotLeft(_event: BotLeftGroup): Promise<void> {}
+}
