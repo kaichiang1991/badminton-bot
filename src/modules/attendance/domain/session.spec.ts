@@ -28,7 +28,6 @@ describe('Session', () => {
     session.pullEvents();
 
     session.register(PlayerId.of('P1'), now);
-    expect(session.attendances).toHaveLength(1);
 
     const events = session.pullEvents();
     expect(events).toHaveLength(1);

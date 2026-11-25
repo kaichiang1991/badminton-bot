@@ -5,11 +5,10 @@ import { PlayerId } from './player-id.js';
 import { Attendance } from './attendance.js';
 
 export class Session extends AggregateRoot<SessionId> {
-  readonly attendances: Attendance[];
+  private attendances: Attendance[] = [];
 
   private constructor(sessionId: SessionId) {
     super(sessionId);
-    this.attendances = [];
   }
 
   static open(sessionId: SessionId, openAt: Date): Session {
@@ -18,7 +17,7 @@ export class Session extends AggregateRoot<SessionId> {
     return session;
   }
 
-  register(playerId: PlayerId, occurredAt: Date) {
+  register(playerId: PlayerId, occurredAt: Date): void {
     this.attendances.push(Attendance.of(playerId, occurredAt));
     this.record(
       new AttendanceRegistered(this.id.toString(), playerId.value, occurredAt),
