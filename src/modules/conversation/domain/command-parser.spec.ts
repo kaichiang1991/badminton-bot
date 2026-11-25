@@ -6,13 +6,13 @@ const parsing = {
     // +1 / +1 guestName
     Matcher.regex(/^[+＋]1(?:\s+(?<guestName>.+))?$/u),
     // guestName +1
-    Matcher.regex(/^(?<guestName>\S+)\s+[+＋]1$/u),
+    Matcher.regex(/^(?<guestName>\S+?)\s*[+＋]1$/u),
   ],
   cancel: [
     // -1 / -1 guestName
     Matcher.regex(/^[-－]1(?:\s+(?<guestName>.+))?$/u),
     // guestName -1
-    Matcher.regex(/^(?<guestName>\S+)\s+[-－]1$/u),
+    Matcher.regex(/^(?<guestName>\S+?)\s*[-－]1$/u),
   ],
 } satisfies Record<Command['type'], Matcher[]>;
 
@@ -45,6 +45,11 @@ describe('CommandParser', () => {
       expect(command).toEqual({ type: 'register', guestName: 'Kai' });
     });
 
+    it('returns null when no space between sign and guestName', () => {
+      expect(CommandParser.parse('+1Kai')).toBeNull();
+      expect(CommandParser.parse('+10')).toBeNull();
+    });
+
     it('parse with guestName before sign', () => {
       const command = CommandParser.parse('Kai +1');
       expect(command).toEqual({ type: 'register', guestName: 'Kai' });
@@ -57,6 +62,11 @@ describe('CommandParser', () => {
         guestName: 'Kai',
       });
       expect(CommandParser.parse('  Kai   +1  ')).toEqual({
+        type: 'register',
+        guestName: 'Kai',
+      });
+
+      expect(CommandParser.parse('Kai+1')).toEqual({
         type: 'register',
         guestName: 'Kai',
       });
@@ -76,8 +86,17 @@ describe('CommandParser', () => {
       });
     });
 
+    it('returns null when no space between sign and guestName', () => {
+      expect(CommandParser.parse('-1Kai')).toBeNull();
+      expect(CommandParser.parse('-10')).toBeNull();
+    });
+
     it('parse with guestName before sign', () => {
       expect(CommandParser.parse('Kai -1')).toEqual({
+        type: 'cancel',
+        guestName: 'Kai',
+      });
+      expect(CommandParser.parse('Kai-1')).toEqual({
         type: 'cancel',
         guestName: 'Kai',
       });
