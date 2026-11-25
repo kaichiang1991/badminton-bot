@@ -1,31 +1,5 @@
 import { Matcher } from './matcher.js';
-import { ValueObject } from '../../../shared/domain/index.js';
-
-type ReplyRuleProps = {
-  matcher: Matcher;
-  reply: string;
-};
-class ReplyRule extends ValueObject<ReplyRuleProps> {
-  private constructor(props: ReplyRuleProps) {
-    super(props);
-  }
-
-  static of(matcher: Matcher, reply: string) {
-    return new ReplyRule({ matcher, reply: ReplyRule.nonBlank(reply) });
-  }
-
-  private static nonBlank(value: string): string {
-    const trimmed = value.trim();
-    if (trimmed.length === 0) {
-      throw new Error('Value cannot be empty');
-    }
-    return trimmed;
-  }
-
-  replyTo(input: string): string | null {
-    return this.props.matcher.matches(input) ? this.props.reply : null;
-  }
-}
+import { ReplyRule } from './reply-rule.js';
 
 describe('ReplyRule', () => {
   it('establish with factory', () => {
@@ -35,6 +9,10 @@ describe('ReplyRule', () => {
 
   it('reply cannot be empty', () => {
     expect(() => ReplyRule.of(Matcher.exact('ping'), '')).toThrowError(
+      'Value cannot be empty',
+    );
+
+    expect(() => ReplyRule.of(Matcher.exact('ping'), '   ')).toThrowError(
       'Value cannot be empty',
     );
   });
@@ -50,27 +28,23 @@ describe('ReplyRule', () => {
   });
 
   it('only matcher and reply identical is equal', () => {
-    let toCompareMatcher = Matcher.keyword('ping');
+    const matcher1 = Matcher.exact('ping');
+    const matcher2 = Matcher.keyword('ping');
+
     expect(
-      ReplyRule.of(Matcher.exact('ping'), 'pong').equals(
-        ReplyRule.of(toCompareMatcher, 'pong'),
-      ),
+      ReplyRule.of(matcher1, 'pong').equals(ReplyRule.of(matcher2, 'pong')),
     ).toBe(false);
 
     expect(
-      ReplyRule.of(Matcher.exact('ping'), 'pong1').equals(
-        ReplyRule.of(Matcher.exact('ping'), 'pong2'),
-      ),
+      ReplyRule.of(matcher1, 'pong1').equals(ReplyRule.of(matcher1, 'pong2')),
     ).toBe(false);
 
     expect(
-      ReplyRule.of(Matcher.exact('ping'), 'pong1').equals(
-        ReplyRule.of(toCompareMatcher, 'pong2'),
-      ),
+      ReplyRule.of(matcher1, 'pong1').equals(ReplyRule.of(matcher2, 'pong2')),
     ).toBe(false);
 
     expect(
-      ReplyRule.of(Matcher.exact('ping'), 'pong').equals(
+      ReplyRule.of(matcher1, 'pong').equals(
         ReplyRule.of(Matcher.exact('ping'), 'pong'),
       ),
     ).toBe(true);
