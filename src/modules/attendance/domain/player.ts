@@ -21,9 +21,9 @@ export class Player extends AggregateRoot<PlayerId> {
   }): Player {
     return new Player(
       params.id,
-      params.groupId,
-      params.displayName,
-      params.lineUserId,
+      Player.requireNonBlank(params.groupId, 'groupId'),
+      Player.requireNonBlank(params.displayName, 'displayName').trim(),
+      Player.requireNonBlank(params.lineUserId, 'lineUserId'),
     );
   }
 
@@ -33,7 +33,23 @@ export class Player extends AggregateRoot<PlayerId> {
     displayName: string;
     now: Date;
   }): Player {
-    return new Player(params.id, params.groupId, params.displayName, null);
+    return new Player(
+      params.id,
+      Player.requireNonBlank(params.groupId, 'groupId'),
+      Player.requireNonBlank(params.displayName, 'displayName').trim(),
+      null,
+    );
+  }
+
+  /**
+   * 空字串或全空白就丟錯，否則原樣回傳（要不要 trim 由呼叫端決定：
+   * displayName 會 trim；groupId、lineUserId 是 LINE 給的 ID，照原樣存）。
+   */
+  private static requireNonBlank(value: string, field: string): string {
+    if (value.trim().length === 0) {
+      throw new Error(`${field} cannot be empty`);
+    }
+    return value;
   }
 
   get displayName(): string {
