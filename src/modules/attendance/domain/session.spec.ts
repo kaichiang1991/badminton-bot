@@ -3,6 +3,7 @@ import { WeekOf } from './week-of.js';
 import { AttendanceRegistered, SessionOpened } from './session-events.js';
 import { Session } from './session.js';
 import { PlayerId } from './player-id.js';
+import { AlreadyRegisteredError } from './session-errors.js';
 
 const sessionId = SessionId.of('C123', WeekOf.parse('2026-W48'));
 const now = new Date('2026-11-25T04:00:00Z');
@@ -38,5 +39,14 @@ describe('Session', () => {
       playerId: 'P1',
       occurredAt: now,
     });
+  });
+
+  it('reject duplicate registration', () => {
+    const session = Session.open(sessionId, now);
+    session.register(PlayerId.of('P1'), now);
+
+    expect(() => session.register(PlayerId.of('P1'), now)).toThrow(
+      AlreadyRegisteredError,
+    );
   });
 });
