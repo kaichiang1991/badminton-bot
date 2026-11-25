@@ -1,9 +1,16 @@
 import { AggregateRoot } from '../../../shared/domain/index.js';
 import { SessionId } from './session-id.js';
-import { AttendanceRegistered, SessionOpened } from './session-events.js';
+import {
+  AttendanceCancelled,
+  AttendanceRegistered,
+  SessionOpened,
+} from './session-events.js';
 import { PlayerId } from './player-id.js';
 import { Attendance } from './attendance.js';
-import { AlreadyRegisteredError } from './session-errors.js';
+import {
+  AlreadyRegisteredError,
+  NotRegisteredError,
+} from './session-errors.js';
 
 export class Session extends AggregateRoot<SessionId> {
   private attendances: Attendance[] = [];
@@ -18,12 +25,12 @@ export class Session extends AggregateRoot<SessionId> {
     return session;
   }
 
-  register(playerId: PlayerId, occurredAt: Date): void {
+  register(playerId: PlayerId, now: Date): void {
     this.requiredNotRegistered(playerId);
 
-    this.attendances.push(Attendance.of(playerId, occurredAt));
+    this.attendances.push(Attendance.of(playerId, now));
     this.record(
-      new AttendanceRegistered(this.id.toString(), playerId.value, occurredAt),
+      new AttendanceRegistered(this.id.toString(), playerId.value, now),
     );
   }
 
@@ -31,5 +38,17 @@ export class Session extends AggregateRoot<SessionId> {
     if (this.attendances.some((attendance) => attendance.id.equals(playerId))) {
       throw new AlreadyRegisteredError(playerId.value);
     }
+  }
+
+  cancel(playerId: PlayerId, now: Date) {
+    const index = this.attendances.findIndex((a) => a.id.equals(playerId));
+    if (index === -1) {
+      throw new NotRegisteredError(playerId.value);
+    }
+
+    this.attendances.splice(index, 1);
+    this.record(
+      new AttendanceCancelled(this.id.toString(), playerId.value, now),
+    );
   }
 }

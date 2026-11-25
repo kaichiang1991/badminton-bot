@@ -1,6 +1,10 @@
 import { SessionId } from './session-id.js';
 import { WeekOf } from './week-of.js';
-import { AttendanceRegistered, SessionOpened } from './session-events.js';
+import {
+  AttendanceCancelled,
+  AttendanceRegistered,
+  SessionOpened,
+} from './session-events.js';
 import { Session } from './session.js';
 import { PlayerId } from './player-id.js';
 import { AlreadyRegisteredError } from './session-errors.js';
@@ -48,5 +52,23 @@ describe('Session', () => {
     expect(() => session.register(PlayerId.of('P1'), now)).toThrow(
       AlreadyRegisteredError,
     );
+  });
+
+  it('cancel a player', () => {
+    const session = Session.open(sessionId, now);
+    session.register(PlayerId.of('P1'), now);
+    session.pullEvents();
+
+    session.cancel(PlayerId.of('P1'), now);
+
+    const events = session.pullEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toBeInstanceOf(AttendanceCancelled);
+    expect(events[0]).toMatchObject({
+      eventName: 'AttendanceCancelled',
+      sessionId: 'C123:2026-W48',
+      playerId: 'P1',
+      occurredAt: now,
+    });
   });
 });
