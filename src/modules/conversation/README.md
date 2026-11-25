@@ -68,5 +68,6 @@
 ## 被誰呼叫
 
 - 對外只有 `ConversationModule` export 的 `ParseCommandUseCase`：`execute(ParseCommandInput) → CommandDto | null`
-- `line` 透過自己的 port `MessageInterpreter` 呼叫它：實作是 `line/infrastructure/conversation-message-interpreter.ts`，把 `CommandDto` 轉成 `line` 的 `LineCommand`
+- `line` 透過自己的 port `MessageInterpreter` 呼叫它：實作是 `line/infrastructure/conversation-message-interpreter.ts`，回傳 `line` 的 `LineCommand`
+- `Command` → `CommandDto` 沒有轉換函式：形狀一樣時直接回傳，由 TypeScript 檢查相容；不一樣時編譯失敗，再補轉換
 - 不認識 `line` 和 `attendance`，只回傳 `CommandDto`
