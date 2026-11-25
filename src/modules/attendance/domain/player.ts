@@ -86,8 +86,11 @@ export class Player extends AggregateRoot<PlayerId> {
     this.record(new PlayerCreated(this.id.value, this.groupId, this.type, now));
   }
 
-  public linkLineUser(lineUserId: string): void {
-    this._lineUserId = lineUserId;
-    this.record(new PlayerLinkedToLine(this.id.value, lineUserId, new Date()));
+  linkLineUser(lineUserId: string, now: Date): void {
+    if (this._lineUserId !== null) {
+      throw new Error('Player is already linked to a LINE account');
+    }
+    this._lineUserId = Player.requireNonBlank(lineUserId, 'lineUserId');
+    this.record(new PlayerLinkedToLine(this.id.value, lineUserId, now));
   }
 }

@@ -65,20 +65,51 @@ describe('Player', () => {
     expect(player.pullEvents()).toEqual([]);
   });
 
-  it('link LINE user', () => {
-    const player = Player.restore({
-      id: PlayerId.of('P1'),
-      groupId: 'G1',
-      displayName: 'Kai',
-      lineUserId: null,
+  describe('link LINE user', () => {
+    const guest = () =>
+      Player.restore({
+        id: PlayerId.of('P1'),
+        groupId: 'G1',
+        displayName: 'Kai',
+        lineUserId: null,
+      });
+
+    it('links a guest and records PlayerLinkedToLine', () => {
+      const player = guest();
+
+      player.linkLineUser('U1', now);
+
+      expect(player.lineUserId).toBe('U1');
+      expect(player.type).toBe('member');
+      const events = player.pullEvents();
+      expect(events).toHaveLength(1);
+      expect(events[0]).toBeInstanceOf(PlayerLinkedToLine);
+      expect(events[0]).toMatchObject({
+        playerId: 'P1',
+        lineUserId: 'U1',
+        occurredAt: now,
+      });
     });
 
-    player.linkLineUser('U1');
-    expect(player.lineUserId).toBe('U1');
-    expect(player.type).toBe('member');
-    const events = player.pullEvents();
-    expect(events).toHaveLength(1);
-    expect(events[0]).toBeInstanceOf(PlayerLinkedToLine);
+    it('rejects a player already linked to a LINE account', () => {
+      const player = guest();
+      player.linkLineUser('U1', now);
+
+      expect(() => player.linkLineUser('U2', now)).toThrow(
+        'Player is already linked to a LINE account',
+      );
+      expect(player.lineUserId).toBe('U1');
+    });
+
+    it.each(['', '   '])('rejects blank lineUserId %j', (lineUserId) => {
+      const player = guest();
+
+      expect(() => player.linkLineUser(lineUserId, now)).toThrow(
+        'lineUserId cannot be empty',
+      );
+      expect(player.type).toBe('guest');
+      expect(player.pullEvents()).toEqual([]);
+    });
   });
 
   describe('events', () => {
