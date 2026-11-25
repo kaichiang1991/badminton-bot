@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { UseCase } from '../../../shared/application/index.js';
 import type {
   BotJoinedGroup,
   BotLeftGroup,
@@ -15,7 +16,10 @@ export const JOIN_GREETING = '大家好，我是羽球 bot 🏸';
  * 之後這裡是唯一認識 group / conversation / attendance 的地方。
  */
 @Injectable()
-export class HandleIncomingMessageUseCase {
+export class HandleIncomingMessageUseCase implements UseCase<
+  InboundEvent,
+  Promise<void>
+> {
   constructor(
     private readonly processedEvents: ProcessedEventStore,
     private readonly sender: MessageSender,
