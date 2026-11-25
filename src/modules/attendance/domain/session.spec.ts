@@ -11,6 +11,7 @@ import {
   AlreadyRegisteredError,
   NotRegisteredError,
 } from './session-errors.js';
+import { Attendance } from './attendance.js';
 
 const sessionId = SessionId.of('C123', WeekOf.parse('2026-W48'));
 const now = new Date('2026-11-25T04:00:00Z');
@@ -97,6 +98,14 @@ describe('Session', () => {
       expect(session.roster).toHaveLength(2);
       expect(session.roster.map((a) => a.id.value)).toEqual(['P2', 'P1']);
       expect(session.roster[1]?.registeredAt).toBe(later);
+    });
+
+    it('roster is immutable', () => {
+      const session = Session.open(sessionId, now);
+      const attendances = session.roster;
+
+      attendances.push(Attendance.of(PlayerId.of('P1'), later));
+      expect(session.roster).toHaveLength(0);
     });
   });
 });
