@@ -5,7 +5,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 
 ## 1. 需求
 
-1. **篩選群組對話並自動回覆**：群組訊息進來後，判斷是指令、命中自動回覆規則，還是一般聊天（忽略）。規則**寫死在程式**，改規則要重新部署。
+1. **解析群組指令並回覆**：群組訊息進來後，判斷是指令還是一般聊天（忽略）。回覆都需要查資料（動態），所以沒有固定文字的自動回覆；新增一種回覆就是新增一種指令。指令格式**寫死在程式**，改格式要重新部署。
 2. **記錄每週打球的人**：群組成員用訊息報名；不在群組的人（臨打、朋友）由成員代報。**一週一場、不設人數上限**。
 3. 用 DDD 分層實作。
 
@@ -23,8 +23,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | 報名 / 取消 | 球員加入 / 退出本週場次 | `Session.register()` / `cancel()` |
 | 代報者 | 發出報名訊息的人 | `Attendance.registeredBy` |
 | 名單 | 本週報名中的球員，依報名時間排序 | `Session.roster()` |
-| 指令 | 會觸發動作的訊息（`+1`、`-1`、`名單`） | `Command` |
-| 自動回覆規則 | 條件 + 回覆文字，寫死在程式 | `ReplyRule` |
+| 指令 | 會觸發動作的訊息（`+1`、`-1`、`名單`、`ping`） | `Command` |
 
 ## 3. Context Map
 
@@ -38,7 +37,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
      join/leave  文字訊息    │
              │      │       │
      ┌───────▼┐  ┌──▼───────┴─────┐
-     │ group  │  │ conversation   │  指令？規則？忽略？
+     │ group  │  │ conversation   │  指令？忽略？
      └────────┘  └──┬─────────────┘
                     │ Command
              ┌──────▼──────────┐
@@ -50,7 +49,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 |---|---|---|---|
 | `line` | Anti-Corruption Layer：驗簽、`webhookEventId` 去重、把 LINE JSON 轉成內部訊息、reply / push。**不放業務邏輯** | 去重紀錄 | 已實作（暫時只回 `ping`） |
 | `group` | bot 進出群組 | 是 | 未實作 |
-| `conversation` | 篩選訊息 | 否 | 未實作 |
+| `conversation` | 解析指令 | 否 | 實作中 |
 | `attendance` | 球員、每週場次、報名 | 是 | 未實作 |
 
 **context 之間的規則**
@@ -63,12 +62,9 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 
 | 類型 | 名稱 | 說明 |
 |---|---|---|
-| Value Object | `Matcher` | `keyword`（包含）/ `exact`（完全相等）/ `regex` |
-| Value Object | `ReplyRule` | `Matcher` + 回覆文字 |
-| 常數 | `REPLY_RULES` | 寫死的規則清單，由上往下比對，第一條命中的生效 |
-| Type | `Command` | `register{guestName?}` / `cancel{guestName?}` / `show-roster` |
-| Type | `Classification` | `command` / `reply` / `ignored` |
-| Domain Service | `MessageClassifier` | `classify(text)`，順序：指令 → 規則 → 忽略 |
+| Value Object | `Matcher` | `keyword`（包含）/ `exact`（完全相等）/ `regex`；`CommandParser` 用不到就刪 |
+| Type | `Command` | `register{guestName?}` / `cancel{guestName?}` / `show-roster` / `ping` |
+| Domain Service | `CommandParser` | `parse(text): Command \| null`，`null` 代表一般聊天（忽略） |
 
 **指令格式**（半形、全形的 `+` / `-` 都接受）
 
@@ -78,6 +74,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | `+1 小明` | 幫小明報名（數字和名字之間要有空白） |
 | `-1` / `-1 小明` | 取消 |
 | `名單` | 列出本週名單 |
+| `ping` | 測試 bot 是否正常，回 `pong` |
 
 ## 5. `attendance`
 
@@ -126,14 +123,14 @@ LINE webhook
  → line/presentation: 驗簽 guard、controller 快速回 200
  → line/application: HandleIncomingMessageUseCase
      1. 去重（webhookEventId）
-     2. conversation.MessageClassifier.classify(text)
-     3a. command
-         register → RegisterAttendanceUseCase  ┐
-         cancel   → CancelAttendanceUseCase    ├ attendance/application
-         名單     → GetWeeklyRosterUseCase      ┘
+     2. conversation 的 ParseCommandUseCase（CommandParser.parse(text)）
+     3a. Command
+         register    → RegisterAttendanceUseCase  ┐
+         cancel      → CancelAttendanceUseCase    ├ attendance/application
+         show-roster → GetWeeklyRosterUseCase      ┘
+         ping        → 直接回 pong
          → 組回覆文字（含 AlreadyRegistered / NotRegistered 的錯誤提示）
-     3b. reply   → 規則的回覆文字
-     3c. ignored → 不回
+     3b. null → 不回
  → line/infrastructure: reply(replyToken, text)
 ```
 
@@ -145,6 +142,6 @@ LINE webhook
 
 ## 7. 下一步
 
-1. `conversation`：`MessageClassifier`，接到 `HandleIncomingMessageUseCase`，並填入 `REPLY_RULES` 的實際內容
+1. `conversation`：`Command`、`CommandParser`，接到 `HandleIncomingMessageUseCase`
 2. `attendance`：domain 與 `RegisterAttendanceUseCase`、`CancelAttendanceUseCase`、`GetWeeklyRosterUseCase`
 3. Postgres repository

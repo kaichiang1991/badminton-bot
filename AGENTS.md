@@ -52,7 +52,7 @@ Dependency rule: presentation → application → domain ← infrastructure. `do
 Contexts（各自的 `README.md` 記錄職責與狀態）:
 - `line`（已實作）: LINE webhook 與 Messaging API 的入口與 adapter。協調 conversation 與 attendance。
 - `group`（尚未實作）: bot 所在的 LINE 群組（加入 / 離開）。
-- `conversation`（尚未實作）: 篩選群組訊息（指令 / 自動回覆 / 忽略）。規則寫死在程式，無 repository。
+- `conversation`（實作中）: 解析群組訊息成 `Command`（不是指令就忽略）。沒有固定文字回覆，指令格式寫死在程式，無 repository。
 - `attendance`（尚未實作）: 球員（`Player`）與每週場次（`Session`）、報名。
 
 Cross-context: 只傳 ID 與 DTO，不 import 其他 context 的 domain。設計細節見 `docs/domain.md`。

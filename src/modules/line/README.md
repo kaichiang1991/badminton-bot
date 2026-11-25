@@ -55,6 +55,6 @@ port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，ab
 |---|---|---|
 | `bot-joined` | 回招呼語 | `group` 的 use case |
 | `bot-left` | 不做事（沒有 replyToken） | `group` 的 use case |
-| `text-message` | `ping` 回 `pong`，其他忽略 | `conversation.MessageClassifier` → 指令交給 `attendance`、規則直接回覆、其他忽略 |
+| `text-message` | `ping` 回 `pong`，其他忽略 | `conversation` 解析成 `Command` → 交給 `attendance` 並組回覆（`ping` 直接回 `pong`）、不是指令就忽略 |
 
 完整流程見 `docs/domain.md` §6。
