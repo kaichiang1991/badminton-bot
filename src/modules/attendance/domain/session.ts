@@ -26,7 +26,7 @@ export class Session extends AggregateRoot<SessionId> {
   }
 
   register(playerId: PlayerId, now: Date): void {
-    this.requiredNotRegistered(playerId);
+    this.requireNotRegistered(playerId);
 
     this.attendances.push(Attendance.of(playerId, now));
     this.record(
@@ -34,14 +34,14 @@ export class Session extends AggregateRoot<SessionId> {
     );
   }
 
-  requiredNotRegistered(playerId: PlayerId) {
+  private requireNotRegistered(playerId: PlayerId): void {
     if (this.attendances.some((attendance) => attendance.id.equals(playerId))) {
       throw new AlreadyRegisteredError(playerId.value);
     }
   }
 
-  cancel(playerId: PlayerId, now: Date) {
-    const index = this.requiredPlayerRegistered(playerId);
+  cancel(playerId: PlayerId, now: Date): void {
+    const index = this.requireRegistered(playerId);
 
     this.attendances.splice(index, 1);
     this.record(
@@ -49,7 +49,7 @@ export class Session extends AggregateRoot<SessionId> {
     );
   }
 
-  private requiredPlayerRegistered(playerId: PlayerId) {
+  private requireRegistered(playerId: PlayerId): number {
     const index = this.attendances.findIndex((a) => a.id.equals(playerId));
     if (index === -1) {
       throw new NotRegisteredError(playerId.value);
