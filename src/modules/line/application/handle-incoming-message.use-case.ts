@@ -41,7 +41,7 @@ export class HandleIncomingMessageUseCase {
     }
   }
 
-  // TODO: 換成 conversation.MessageClassifier → attendance use case / 規則回覆
+  // TODO: 換成 conversation 解析 Command → attendance use case
   private async onTextMessage(event: TextMessageReceived): Promise<void> {
     if (event.text.trim().toLowerCase() === 'ping') {
       await this.sender.reply(event.replyToken, 'pong');

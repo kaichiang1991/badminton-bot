@@ -6,7 +6,7 @@ type MatcherProps =
   | { kind: 'regex'; pattern: string; flags: string };
 
 /**
- * 自動回覆規則的比對條件。
+ * 文字訊息的比對條件。
  * - keyword：訊息包含 value
  * - exact：訊息（去掉頭尾空白）等於 value
  * - regex：訊息（去掉頭尾空白）符合 pattern
