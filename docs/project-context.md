@@ -80,8 +80,8 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 
 - `shared/domain/`：Entity、ValueObject、AggregateRoot（含領域事件記錄）、DomainEvent。
 - `shared/application/`：`UseCase<Input, Output>` interface，各 use case `implements` 它。
-- `modules/line/`：**已實作**。`POST /webhook` 驗簽 → 轉成內部事件 → 去重（記憶體）→ use case → reply。`attendance` 還沒做，所以暫時只回 `ping` → `pong`、`+1` / `-1` 的固定文字（經 `MessageInterpreter` port 交給 conversation 解析，不記錄報名）和進群招呼。細節與已知問題見 `src/modules/line/README.md`。
-- `modules/conversation/`：**實作中**，domain 的 `Matcher`、`CommandParser`（`+1` / `-1`）已完成，application 的 `ParseCommandUseCase` 由 `ConversationModule` export（`ReplyRule` 已移除，回覆全部走 `Command`）。進度見 `src/modules/conversation/README.md`。
+- `modules/line/`：**已實作**。`POST /webhook` 驗簽 → 轉成內部事件 → 去重（記憶體）→ use case → reply。`attendance` 還沒做，文字訊息經 `MessageInterpreter` port 交給 conversation 解析：`ping` → `pong`，`+1` / `-1` 暫時回固定文字（不記錄報名）；另有進群招呼。細節與已知問題見 `src/modules/line/README.md`。
+- `modules/conversation/`：**實作中**，domain 的 `Matcher`、`CommandParser`（`+1` / `-1`、`ping`）已完成，application 的 `ParseCommandUseCase` 由 `ConversationModule` export（`ReplyRule` 已移除，回覆全部走 `Command`）。進度見 `src/modules/conversation/README.md`。
 - `modules/{group,attendance}/`：只有空的分層資料夾，**尚未實作**。每個 context 底下的 `README.md` 記錄它要做的事。
 - `health/`：`GET /`、`GET /healthz`。
 - 設定：`@nestjs/config`，`AppModule` 用 `ConfigModule.forRoot({ isGlobal: true })` 讀 `.env`。
@@ -92,7 +92,7 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 ## 8. 建議的下一步（依序）
 
 0. ~~**`line` context：webhook 入口、驗簽、事件去重（記憶體）**~~（已完成）
-1. **`conversation` context**（進行中，`+1` / `-1` 已接到 `HandleIncomingMessageUseCase`）：先修 `line/README.md` 列的已知問題，再補 `名單`、`ping` 到 `Command`，拿掉 `line` 寫死的 `ping`
+1. **`conversation` context**（進行中，`+1` / `-1`、`ping` 已接到 `HandleIncomingMessageUseCase`）：剩 `名單`（`show-roster`），回覆要等 `attendance` 的 `GetWeeklyRosterUseCase`
 2. **`attendance` context**：`Player`、`Session`、報名相關 use case；需要 `line` 多一個取得群組成員名字的 port
 3. **`group` context**：接 `join` / `leave` 事件
 4. **Postgres repository**：開 Neon / Supabase，實作各 context 的 repository 和去重 store，在各自的 module 換綁定

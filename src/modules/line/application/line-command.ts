@@ -5,4 +5,5 @@
  */
 export type LineCommand =
   | { type: 'register'; guestName?: string }
-  | { type: 'cancel'; guestName?: string };
+  | { type: 'cancel'; guestName?: string }
+  | { type: 'ping' };

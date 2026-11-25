@@ -161,4 +161,20 @@ describe('CommandParser', () => {
       expect(CommandParser.parse('Kai +1 明天')).toBeNull();
     });
   });
+
+  describe('ping', () => {
+    it('parse `ping` to { type: "ping" }', () => {
+      expect(CommandParser.parse('ping')).toEqual({ type: 'ping' });
+    });
+
+    it('ignores case and surrounding whitespace', () => {
+      expect(CommandParser.parse('PING')).toEqual({ type: 'ping' });
+      expect(CommandParser.parse('  Ping  ')).toEqual({ type: 'ping' });
+    });
+
+    it('returns null when ping is part of a sentence', () => {
+      expect(CommandParser.parse('ping 一下')).toBeNull();
+      expect(CommandParser.parse('pinging')).toBeNull();
+    });
+  });
 });

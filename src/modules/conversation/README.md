@@ -35,8 +35,8 @@
 | 類型 | 名稱 | 說明 | 狀態 |
 |---|---|---|---|
 | Value Object | `Matcher` | `keyword`（包含）/ `exact`（完全相等）/ `regex`；`match` 回傳 named groups | 已完成 |
-| Type | `Command` | `register{guestName?}` / `cancel{guestName?}` / `show-roster` / `ping` | 實作中（已有 `register`、`cancel`） |
-| Domain Service | `CommandParser` | `parse(text): Command \| null` | 實作中（已有 `+1` / `-1`） |
+| Type | `Command` | `register{guestName?}` / `cancel{guestName?}` / `show-roster` / `ping` | 實作中（已有 `register`、`cancel`、`ping`） |
+| Domain Service | `CommandParser` | `parse(text): Command \| null` | 實作中（已有 `+1` / `-1`、`ping`） |
 
 ### `Matcher`（`domain/matcher.ts`）
 
@@ -67,10 +67,10 @@
 ## 進度
 
 1. ~~`Matcher`~~（含 `match`）
-2. `Command` 型別（已有 `register`、`cancel`；缺 `show-roster`、`ping`）
-3. `CommandParser`（已有 `+1` / `-1`，含全形與 `null` 案例；缺 `名單`、`ping`）
+2. `Command` 型別（已有 `register`、`cancel`、`ping`；缺 `show-roster`）
+3. `CommandParser`（已有 `+1` / `-1`，含全形與 `null` 案例；`ping` 不分大小寫、要完全相等；缺 `名單`）
 4. ~~application：`ParseCommandUseCase` + `CommandDto`，由 `ConversationModule` export~~
-5. `line` 的 `HandleIncomingMessageUseCase` 改用它（已接上 `+1` / `-1`；`ping` 還是寫死在 `line`，等 `ping` 加進 `Command` 再拿掉）
+5. ~~`line` 的 `HandleIncomingMessageUseCase` 改用它~~（`+1` / `-1`、`ping` 都已接上，`line` 不再寫死 `ping`）
 
 （曾做過固定文字回覆的 `ReplyRule`，因為回覆全部是動態的而移除，見 git history。）
 

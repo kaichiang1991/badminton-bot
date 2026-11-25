@@ -72,6 +72,7 @@ describe('HandleIncomingMessageUseCase', () => {
       '-1 Kai': { type: 'cancel', guestName: 'Kai' },
       '+1': { type: 'register' },
       '-1': { type: 'cancel' },
+      ping: { type: 'ping' },
     });
     useCase = new HandleIncomingMessageUseCase(store, sender, interpreter);
   });
@@ -94,14 +95,9 @@ describe('HandleIncomingMessageUseCase', () => {
     expect(sender.replies[0]?.text).not.toContain('undefined');
   });
 
-  it('replies pong to ping', async () => {
+  it('replies pong exactly once to ping', async () => {
     await useCase.execute(text('ping'));
     expect(sender.replies).toEqual([{ replyToken: 'RT1', text: 'pong' }]);
-  });
-
-  it('accepts ping with surrounding spaces and any case', async () => {
-    await useCase.execute(text('  PING '));
-    expect(sender.replies).toHaveLength(1);
   });
 
   it('ignores ordinary chat', async () => {

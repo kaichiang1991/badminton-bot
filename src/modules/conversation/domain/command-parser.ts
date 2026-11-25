@@ -14,6 +14,8 @@ const ParsingMapping = {
     // guestName -1
     Matcher.regex(/^(?<guestName>\S+?)\s*[-－][1１]$/u),
   ],
+  // 測試 bot 是否正常，不分大小寫
+  ping: [Matcher.regex(/^ping$/i)],
 } satisfies Record<Command['type'], Matcher[]>;
 
 export class CommandParser {

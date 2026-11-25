@@ -50,10 +50,6 @@ export class HandleIncomingMessageUseCase implements UseCase<
 
   // TODO: 換成 conversation 解析 Command → attendance use case
   private async onTextMessage(event: TextMessageReceived): Promise<void> {
-    if (event.text.trim().toLowerCase() === 'ping') {
-      await this.sender.reply(event.replyToken, 'pong');
-    }
-
     const command = this.messageInterpreter.interpret(event.text);
     if (command) {
       await this.sender.reply(event.replyToken, this.replyTextFor(command));
@@ -67,6 +63,8 @@ export class HandleIncomingMessageUseCase implements UseCase<
         return `新增一個人${command.guestName ? ` ${command.guestName}` : ''}`;
       case 'cancel':
         return `減少一個人${command.guestName ? ` ${command.guestName}` : ''}`;
+      case 'ping':
+        return 'pong';
       default: {
         const unhandled: never = command;
         throw new Error(`Unhandled command: ${JSON.stringify(unhandled)}`);
