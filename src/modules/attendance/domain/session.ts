@@ -41,14 +41,19 @@ export class Session extends AggregateRoot<SessionId> {
   }
 
   cancel(playerId: PlayerId, now: Date) {
-    const index = this.attendances.findIndex((a) => a.id.equals(playerId));
-    if (index === -1) {
-      throw new NotRegisteredError(playerId.value);
-    }
+    const index = this.requiredPlayerRegistered(playerId);
 
     this.attendances.splice(index, 1);
     this.record(
       new AttendanceCancelled(this.id.toString(), playerId.value, now),
     );
+  }
+
+  private requiredPlayerRegistered(playerId: PlayerId) {
+    const index = this.attendances.findIndex((a) => a.id.equals(playerId));
+    if (index === -1) {
+      throw new NotRegisteredError(playerId.value);
+    }
+    return index;
   }
 }
