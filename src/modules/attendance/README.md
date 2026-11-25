@@ -2,7 +2,7 @@
 
 記錄每週打球的人：球員（`Player`）、每週場次（`Session`）、報名與取消。
 
-**狀態：實作中**（domain 已完成 `WeekOf`）
+**狀態：實作中**（domain 已完成 `WeekOf`、`SessionId`）
 
 ## 已完成
 
@@ -11,6 +11,11 @@
   - `WeekOf.parse('2026-W48')`：從字串還原，格式或週數不合法（`2026-W00`、只有 52 週的年份給 `W53`）丟 `Invalid week`
   - `year`、`week`、`toString()`（`2026-W48`）
   - 一週屬於哪一年由該週的週四決定，所以 12 月底可能是下一年的 `W01`、1 月初可能是上一年的 `W53`
+- `domain/session-id.ts`：`SessionId`，場次的識別 = `groupId` + `WeekOf`
+  - `SessionId.of(groupId, week)`，`groupId` 空白丟 `groupId cannot be empty`
+  - `groupId`、`week`（回傳 `WeekOf`）、`toString()`（`C123:2026-W48`，in-memory repository 的 `Map` key 用它）
+  - props 存 `{ groupId, week: string }`，不存 `WeekOf` 物件：`ValueObject.equals` 用 `JSON.stringify` 比較，只放基本型別才穩定
+  - 不提供 `parse('C123:2026-W48')`：Postgres 預計存 `group_id`、`week` 兩欄，用 `of` + `WeekOf.parse` 還原即可，需要時再加
 
 ## 職責
 
