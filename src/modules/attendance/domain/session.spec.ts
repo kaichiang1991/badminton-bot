@@ -86,7 +86,7 @@ describe('Session', () => {
   });
 
   describe('roster', () => {
-    const later = new Date(now.setTime(now.getTime() + 1000));
+    const later = new Date(now.getTime() + 1000);
 
     it('lists roster in registration order, re-registration goes last', () => {
       const session = Session.open(sessionId, now);
@@ -107,5 +107,27 @@ describe('Session', () => {
       attendances.push(Attendance.of(PlayerId.of('P1'), later));
       expect(session.roster).toHaveLength(0);
     });
+  });
+
+  it('restores from repository without recording events', () => {
+    const session = Session.restore({
+      id: sessionId,
+      attendances: [
+        Attendance.of(PlayerId.of('P1'), now),
+        Attendance.of(PlayerId.of('P2'), now),
+      ],
+    });
+
+    expect(session.id.equals(sessionId)).toBe(true);
+    expect(session.pullEvents()).toHaveLength(0);
+    expect(session.roster.map((a) => a.id.value)).toEqual(['P1', 'P2']);
+  });
+
+  it('restore copies the given attendances', () => {
+    const attendances = [Attendance.of(PlayerId.of('P1'), now)];
+    const session = Session.restore({ id: sessionId, attendances });
+
+    attendances.push(Attendance.of(PlayerId.of('P2'), now));
+    expect(session.roster).toHaveLength(1);
   });
 });

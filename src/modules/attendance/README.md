@@ -2,7 +2,7 @@
 
 記錄每週打球的人：球員（`Player`）、每週場次（`Session`）、報名與取消。
 
-**狀態：實作中**（domain 已完成 `WeekOf`、`SessionId`、`PlayerId`、`Player`、`Attendance`、事件與錯誤；`Session` 進行中）
+**狀態：實作中**（domain 完成；接下來是 repository 介面與 application 的 use case）
 
 ## 已完成
 
@@ -30,9 +30,12 @@
   - `displayName` trim 後不能空白；`groupId`、`lineUserId` 不能空白但照原樣存
   - `type` 由 `lineUserId` 推導（`null` 是 `guest`），不另外存
 
-- `domain/session.ts`：`Session` 聚合根（進行中，已完成 `open`）
+- `domain/session.ts`：`Session` 聚合根
   - `Session.open(sessionId, openAt)`：記錄 `SessionOpened`
-  - 待做：`register`、`cancel`、`roster`、`restore`
+  - `register(playerId, now)`：重複報名丟 `AlreadyRegisteredError`，記錄 `AttendanceRegistered`
+  - `cancel(playerId, now)`：未報名丟 `NotRegisteredError`，記錄 `AttendanceCanceled`；取消後再報名排到最後（移除後重新 push）
+  - `roster` getter：回傳依 `registeredAt` 排序的 `Attendance` copy，外部改不到內部狀態
+  - `restore({ id, attendances })`：從 repository 還原，不驗證、不記錄事件，傳入的陣列會複製一份
 
 ## 職責
 
