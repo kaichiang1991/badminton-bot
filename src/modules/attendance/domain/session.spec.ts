@@ -7,7 +7,10 @@ import {
 } from './session-events.js';
 import { Session } from './session.js';
 import { PlayerId } from './player-id.js';
-import { AlreadyRegisteredError } from './session-errors.js';
+import {
+  AlreadyRegisteredError,
+  NotRegisteredError,
+} from './session-errors.js';
 
 const sessionId = SessionId.of('C123', WeekOf.parse('2026-W48'));
 const now = new Date('2026-11-25T04:00:00Z');
@@ -70,5 +73,14 @@ describe('Session', () => {
       playerId: 'P1',
       occurredAt: now,
     });
+  });
+
+  it('reject cancellation of non-registered player', () => {
+    const session = Session.open(sessionId, now);
+    session.pullEvents();
+
+    expect(() => session.cancel(PlayerId.of('P1'), now)).toThrow(
+      NotRegisteredError,
+    );
   });
 });
