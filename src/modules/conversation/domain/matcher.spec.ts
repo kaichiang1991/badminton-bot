@@ -1,30 +1,4 @@
-class Matcher {
-  readonly value: string;
-  private constructor(value: string) {
-    this.value = value.trim();
-    if (this.value.length === 0) throw new Error('Value cannot be empty');
-  }
-  static keyword(value: string) {
-    return new Matcher(value);
-  }
-
-  static exact(value: string) {
-    return new Matcher(value);
-  }
-
-  static regex(regExp: RegExp) {
-    return new Matcher(regExp.toString());
-  }
-
-  equals(toCompare: Matcher): boolean {
-    return this.value === toCompare.value;
-  }
-
-  matches(text: string) {
-    const trimed = text.trim();
-    return trimed.includes(this.value);
-  }
-}
+import { Matcher } from './matcher.js';
 
 describe('Matcher', () => {
   describe('create instance', () => {
@@ -47,6 +21,7 @@ describe('Matcher', () => {
       expect(() => Matcher.keyword('')).toThrow('Value cannot be empty');
       expect(() => Matcher.exact('')).toThrow('Value cannot be empty');
       expect(() => Matcher.keyword('   ')).toThrow('Value cannot be empty');
+      expect(() => Matcher.exact('   ')).toThrow('Value cannot be empty');
     });
   });
 
@@ -67,6 +42,54 @@ describe('Matcher', () => {
     it('contains with space', () => {
       expect(Matcher.keyword('a').matches('aaa ')).toBe(true);
       expect(Matcher.keyword(' a ').matches('aaa ')).toBe(true);
+    });
+  });
+
+  describe('exact', () => {
+    it('trims value', () => {
+      expect(Matcher.exact(' aaa  ').equals(Matcher.exact('aaa'))).toBe(true);
+    });
+
+    it('not exact match', () => {
+      expect(Matcher.exact('aaa').matches('aaab')).toBe(false);
+    });
+
+    it('ignores surrounding whitespace of the message', () => {
+      expect(Matcher.exact('名單').matches('  名單\n')).toBe(true);
+    });
+
+    it('keeps inner whitespace significant', () => {
+      expect(Matcher.exact('打球').matches('打 球')).toBe(false);
+    });
+  });
+
+  describe('regex', () => {
+    it('matches', () => {
+      expect(Matcher.regex(/^幾點/).matches('幾點打球？')).toBe(true);
+    });
+
+    it('does not match', () => {
+      expect(Matcher.regex(/^幾點/).matches('明天幾點')).toBe(false);
+    });
+
+    it('tests against the trimmed message', () => {
+      expect(Matcher.regex(/^名單$/).matches(' 名單 ')).toBe(true);
+    });
+
+    it('keeps flags', () => {
+      expect(Matcher.regex(/ping/i).matches('PING')).toBe(true);
+    });
+  });
+
+  describe('equals', () => {
+    it('is false across kinds with the same value', () => {
+      expect(Matcher.keyword('a').equals(Matcher.exact('a'))).toBe(false);
+    });
+
+    it('compares regex by pattern and flags', () => {
+      expect(Matcher.regex(/a/gi).equals(Matcher.regex(/a/gi))).toBe(true);
+      expect(Matcher.regex(/a/).equals(Matcher.regex(/b/))).toBe(false);
+      expect(Matcher.regex(/a/).equals(Matcher.regex(/a/i))).toBe(false);
     });
   });
 });
