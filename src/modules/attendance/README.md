@@ -2,7 +2,7 @@
 
 記錄每週打球的人：球員（`Player`）、每週場次（`Session`）、報名與取消。
 
-**狀態：實作中**（domain 已完成 `WeekOf`、`SessionId`、`PlayerId`、Player 事件；`Player` 進行中）
+**狀態：實作中**（domain 已完成 `WeekOf`、`SessionId`、`PlayerId`、`Player`、`Attendance`、事件與錯誤；`Session` 進行中）
 
 ## 已完成
 
@@ -29,6 +29,10 @@
   - `linkLineUser(lineUserId, now)`：guest 綁定 LINE 帳號，記錄 `PlayerLinkedToLine`；已綁定或空白 `lineUserId` 丟錯
   - `displayName` trim 後不能空白；`groupId`、`lineUserId` 不能空白但照原樣存
   - `type` 由 `lineUserId` 推導（`null` 是 `guest`），不另外存
+
+- `domain/session.ts`：`Session` 聚合根（進行中，已完成 `open`）
+  - `Session.open(sessionId, openAt)`：記錄 `SessionOpened`
+  - 待做：`register`、`cancel`、`roster`、`restore`
 
 ## 職責
 
