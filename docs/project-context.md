@@ -18,7 +18,7 @@
 | 架構 | DDD 分層（見 AGENTS.md） | 練手目的之一 |
 | 執行環境 | Google Cloud Run | 流量小且間歇，閒置縮到 0，可在免費額度內；不選 Cloudflare Workers 是因為 Nest 的 decorator metadata / 冷啟動不適合 |
 | 套件管理 | npm **11 以上** | npm 10 安裝這個專案會出現 `Cannot read properties of null (reading 'edgesOut')` |
-| 資料庫（預定） | Postgres（Neon 或 Supabase 免費方案，尚未開） | 先用 in-memory repository |
+| 資料庫（預定） | Postgres（**Neon** 免費方案，尚未開） | serverless、閒置自動暫停不計費，符合小流量；不選 Cloud SQL（無免費方案且持續計費）、Firestore（domain 是關聯式形狀）、Supabase（附帶功能用不到）。先用 in-memory repository |
 
 ## 3. 已經建好的基礎設施
 

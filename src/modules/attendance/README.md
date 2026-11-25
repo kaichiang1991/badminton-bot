@@ -80,6 +80,36 @@ attendance
 
 詳細流程見 `docs/domain.md` §6。
 
+### `register` 時的「開新場次」規劃
+
+收到 `register` 指令時，不需要比較「上一次 session 的時間」——`SessionId = groupId + WeekOf`
+已經把這個判斷吸收進身分設計：
+
+```
+week = WeekOf.containing(now)          // 現在是哪一週（台北時間）
+sessionId = SessionId.of(groupId, week)
+session = await sessionRepository.findById(sessionId)
+if (session === null) {
+  session = Session.open(sessionId, now)   // 已超過上一場的那一週 → 自動開新場次
+}
+session.register(playerId, now)
+await sessionRepository.save(session)
+```
+
+- 還在同一週 → 找得到上次的 Session → 直接報名
+- 已經過了那一週 → `SessionId` 不同 → 找不到 → `Session.open` 開新場次
+- 所以不用存「上一次 session 的時間」、不用 cron，舊週的 Session 留著不動即可
+
+### 實作順序（register 這條路打通）
+
+1. `domain/session.repository.ts`：`SessionRepository` 介面（`findById(id): Promise<Session | null>`、`save(session): Promise<void>`）
+2. `domain/player.repository.ts`：`PlayerRepository` 介面（先只做 register 需要的 `findByLineUserId`、`save`，其餘之後補）
+3. `infrastructure/in-memory-session.repository.ts`：`Map<string, Session>`，key 用 `SessionId.toString()`
+4. `infrastructure/in-memory-player.repository.ts`
+5. `application/register-attendance.use-case.ts`：上面的流程（先做本人 `+1`，`guestName` 代報之後補）
+6. `attendance.module.ts`：綁定介面到 in-memory 實作，export `RegisterAttendanceUseCase`
+7. `line`：`MessageInterpreter` adapter 在 `Command.type === 'register'` 時改呼叫 `RegisterAttendanceUseCase`（取代現在的固定文字），並處理 `AlreadyRegisteredError` 的回覆文字
+
 ## infrastructure/
 
 - 先做 in-memory repository，之後換成 Postgres
