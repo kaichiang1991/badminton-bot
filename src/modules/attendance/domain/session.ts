@@ -31,7 +31,6 @@ export class Session extends AggregateRoot<SessionId> {
     return session;
   }
 
-  /** 從 repository 還原，不驗證、不記錄事件。 */
   static restore(params: {
     id: SessionId;
     attendances: Attendance[];
