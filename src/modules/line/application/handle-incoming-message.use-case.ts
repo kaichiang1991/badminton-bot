@@ -8,6 +8,7 @@ import type {
 } from './inbound-event.js';
 import { MessageSender } from './ports/message-sender.js';
 import { ProcessedEventStore } from './ports/processed-event-store.js';
+import { MessageInterpreter } from './ports/message-interpreter.js';
 
 export const JOIN_GREETING = '大家好，我是羽球 bot 🏸';
 
@@ -23,6 +24,7 @@ export class HandleIncomingMessageUseCase implements UseCase<
   constructor(
     private readonly processedEvents: ProcessedEventStore,
     private readonly sender: MessageSender,
+    private readonly messageInterpreter: MessageInterpreter,
   ) {}
 
   /**
@@ -49,6 +51,15 @@ export class HandleIncomingMessageUseCase implements UseCase<
   private async onTextMessage(event: TextMessageReceived): Promise<void> {
     if (event.text.trim().toLowerCase() === 'ping') {
       await this.sender.reply(event.replyToken, 'pong');
+    }
+
+    const result = this.messageInterpreter.interpret(event.text);
+    if (result) {
+      const showText =
+        result.type === 'register'
+          ? `新增一個人 ${result.guestName}`
+          : `減少一個人 ${result.guestName}`;
+      await this.sender.reply(event.replyToken, showText);
     }
   }
 
