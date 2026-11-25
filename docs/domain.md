@@ -104,13 +104,13 @@ attendance (bounded context)
 
 ### Session（聚合根）
 - 識別：`SessionId` = `groupId` + `WeekOf`，例如 `C123:2026-W48`
-- 內含 `Attendance`（entity，身分是 `PlayerId`）：`registeredBy`、`registeredAt`、`status: registered | cancelled`
+- 內含 `Attendance`（entity，身分是 `PlayerId`）：`registeredBy`、`registeredAt`、`status: registered | canceled`
 - 行為：`open()`、`register(playerId, registeredBy, now)`、`cancel(playerId)`、`roster()`
 - 不變條件：
   - 同一人不能重複報名，違反時丟 `AlreadyRegisteredError`
   - 只能取消已報名的人，違反時丟 `NotRegisteredError`
   - 取消後可以再報名，報名時間會更新，所以排到名單最後
-- 事件：`PlayerRegistered`、`PlayerCancelled`
+- 事件：`PlayerRegistered`、`PlayerCanceled`
 - 建立時機：本週第一個 `+1` 出現時（`Session.open`），所以**不需要 cron**
 
 ### 為什麼 Player 和 Session 是兩個聚合

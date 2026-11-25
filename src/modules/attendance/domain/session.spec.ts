@@ -1,7 +1,7 @@
 import { SessionId } from './session-id.js';
 import { WeekOf } from './week-of.js';
 import {
-  AttendanceCancelled,
+  AttendanceCanceled,
   AttendanceRegistered,
   SessionOpened,
 } from './session-events.js';
@@ -66,9 +66,9 @@ describe('Session', () => {
 
     const events = session.pullEvents();
     expect(events).toHaveLength(1);
-    expect(events[0]).toBeInstanceOf(AttendanceCancelled);
+    expect(events[0]).toBeInstanceOf(AttendanceCanceled);
     expect(events[0]).toMatchObject({
-      eventName: 'AttendanceCancelled',
+      eventName: 'AttendanceCanceled',
       sessionId: 'C123:2026-W48',
       playerId: 'P1',
       occurredAt: now,

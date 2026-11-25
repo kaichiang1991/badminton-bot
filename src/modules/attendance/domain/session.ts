@@ -1,7 +1,7 @@
 import { AggregateRoot } from '../../../shared/domain/index.js';
 import { SessionId } from './session-id.js';
 import {
-  AttendanceCancelled,
+  AttendanceCanceled,
   AttendanceRegistered,
   SessionOpened,
 } from './session-events.js';
@@ -45,7 +45,7 @@ export class Session extends AggregateRoot<SessionId> {
 
     this.attendances.splice(index, 1);
     this.record(
-      new AttendanceCancelled(this.id.toString(), playerId.value, now),
+      new AttendanceCanceled(this.id.toString(), playerId.value, now),
     );
   }
 

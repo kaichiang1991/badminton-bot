@@ -83,7 +83,7 @@ describe('HandleIncomingMessageUseCase', () => {
     expect(sender.replies[0]?.text).toContain('Kai');
   });
 
-  it('replies once with the guestName when cancelling', async () => {
+  it('replies once with the guestName when canceling', async () => {
     await useCase.execute(text('-1 Kai'));
     expect(sender.replies).toHaveLength(1);
     expect(sender.replies[0]?.text).toContain('Kai');

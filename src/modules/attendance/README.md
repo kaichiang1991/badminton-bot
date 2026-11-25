@@ -20,7 +20,7 @@
   - `PlayerId.of(value)`，空白丟 `PlayerId cannot be empty`；`value`、`toString()`
   - 只包裝、不產生 id：產生方式之後在 application 層注入，測試才能固定 id
 - `domain/player-events.ts`：`PlayerCreated`、`PlayerLinkedToLine`，欄位只放字串（跨 context 只傳 ID），`eventName` 是字面值型別
-- `domain/session-events.ts`：`SessionOpened`、`AttendanceRegistered`、`AttendanceCancelled`，欄位只放字串，`sessionId` 用 `SessionId.toString()` 的形式
+- `domain/session-events.ts`：`SessionOpened`、`AttendanceRegistered`、`AttendanceCanceled`，欄位只放字串，`sessionId` 用 `SessionId.toString()` 的形式
 - `domain/attendance.ts`：`Attendance` entity，一筆報名（`playerId` + `registeredAt`），身分是 `playerId`；只能透過 `Session` 建立與移除
 - `domain/session-errors.ts`：`AlreadyRegisteredError`、`NotRegisteredError`，具名 class 並帶 `playerId`（application 層用 instanceof 分辨來決定回覆文字）
 - `domain/player.ts`：`Player` 聚合根（`rename` 暫緩，其餘完成）

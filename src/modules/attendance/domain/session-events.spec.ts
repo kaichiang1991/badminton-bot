@@ -1,5 +1,5 @@
 import type { DomainEvent } from '../../../shared/domain/index.js';
-import { AttendanceCancelled, AttendanceRegistered, SessionOpened } from './session-events.js';
+import { AttendanceCanceled, AttendanceRegistered, SessionOpened } from './session-events.js';
 
 describe('Session events', () => {
   const now = new Date('2026-11-25T04:00:00Z');
@@ -23,10 +23,10 @@ describe('Session events', () => {
     });
   });
 
-  it('AttendanceCancelled keeps its name and payload', () => {
-    const event = new AttendanceCancelled('C123:2026-W48', 'P1', now);
+  it('AttendanceCanceled keeps its name and payload', () => {
+    const event = new AttendanceCanceled('C123:2026-W48', 'P1', now);
     expect(event).toMatchObject({
-      eventName: 'AttendanceCancelled',
+      eventName: 'AttendanceCanceled',
       sessionId: 'C123:2026-W48',
       playerId: 'P1',
       occurredAt: now,
@@ -38,12 +38,12 @@ describe('Session events', () => {
     const events: DomainEvent[] = [
       new SessionOpened('C123:2026-W48', now),
       new AttendanceRegistered('C123:2026-W48', 'P1', now),
-      new AttendanceCancelled('C123:2026-W48', 'P1', now),
+      new AttendanceCanceled('C123:2026-W48', 'P1', now),
     ];
     expect(events.map((e) => e.eventName)).toEqual([
       'SessionOpened',
       'AttendanceRegistered',
-      'AttendanceCancelled',
+      'AttendanceCanceled',
     ]);
   });
 });

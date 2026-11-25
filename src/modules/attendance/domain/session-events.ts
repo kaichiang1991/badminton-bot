@@ -24,8 +24,8 @@ export class AttendanceRegistered implements DomainEvent {
   ) {}
 }
 
-export class AttendanceCancelled implements DomainEvent {
-  readonly eventName = 'AttendanceCancelled';
+export class AttendanceCanceled implements DomainEvent {
+  readonly eventName = 'AttendanceCanceled';
 
   constructor(
     readonly sessionId: string,
