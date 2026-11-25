@@ -2,6 +2,7 @@ import { SessionId } from './session-id.js';
 import { WeekOf } from './week-of.js';
 import { SessionOpened } from './session-events.js';
 import { Session } from './session.js';
+import { PlayerId } from './player-id.js';
 
 const sessionId = SessionId.of('C123', WeekOf.parse('2026-W48'));
 const now = new Date('2026-11-25T04:00:00Z');
@@ -20,5 +21,13 @@ describe('Session', () => {
       sessionId: 'C123:2026-W48',
       occurredAt: now,
     });
+  });
+
+  it('register a player', () => {
+    const session = Session.open(sessionId, now);
+    session.pullEvents();
+
+    session.register(PlayerId.of('P1'), now);
+    expect(session.attendances).toHaveLength(1);
   });
 });
