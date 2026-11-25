@@ -67,5 +67,6 @@
 
 ## 被誰呼叫
 
-- `line/application` 的 `HandleIncomingMessageUseCase` 呼叫它解析訊息：拿到 `Command` 就轉給 `attendance` 並組回覆，`null` 就忽略
-- 不認識 `attendance`，只回傳 `Command`
+- 對外只有 `ConversationModule` export 的 `ParseCommandUseCase`：`execute(ParseCommandInput) → CommandDto | null`
+- `line` 透過自己的 port `MessageInterpreter` 呼叫它：實作是 `line/infrastructure/conversation-message-interpreter.ts`，把 `CommandDto` 轉成 `line` 的 `LineCommand`
+- 不認識 `line` 和 `attendance`，只回傳 `CommandDto`

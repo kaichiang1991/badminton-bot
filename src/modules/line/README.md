@@ -26,11 +26,16 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 | application | `inbound-event.ts` | 內部事件：`text-message` / `bot-joined` / `bot-left` |
 | application | `ports/message-sender.ts` | port：`reply(replyToken, text)` |
 | application | `ports/processed-event-store.ts` | port：`markIfNew(eventId)`，檢查與記錄必須是原子操作 |
+| application | `ports/message-interpreter.ts` | port：`interpret(text)` → `LineCommand \| null` |
+| application | `line-command.ts` | line 自己的指令型別（不直接用 conversation 的 `CommandDto`） |
 | application | `handle-incoming-message.use-case.ts` | 去重後分派，唯一協調其他 context 的地方 |
 | infrastructure | `line-messaging.client.ts` | `MessageSender` 實作，直接用 `fetch` 打 reply API（不用 `@line/bot-sdk`） |
 | infrastructure | `in-memory-processed-event.store.ts` | `ProcessedEventStore` 實作，記最近 5,000 筆 |
+| infrastructure | `conversation-message-interpreter.ts` | `MessageInterpreter` 實作：呼叫 conversation 的 `ParseCommandUseCase`，把 `CommandDto` 轉成 `LineCommand` |
 
 port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，abstract class 可以直接當 Nest 的 DI token。
+
+**其他 context 也用 port 接**：`line/application` 不 import 任何其他 context，需要什麼就在 `ports/` 定義；實作放在 `infrastructure/`，由它呼叫其他 context 的 use case。`line` 裡只有 `infrastructure/` 的 adapter 和 `line.module.ts` 認識其他 context。
 
 ## mapper 忽略的事件
 

@@ -54,7 +54,9 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 
 **context 之間的規則**
 - 跨 context 只傳 ID（字串）和 DTO，不引用其他 context 的聚合或值物件。所以 `attendance` 的 `groupId` 是 `string`，不是 `group` 的 `GroupId`。
-- 協調者是 `line/application` 的 `HandleIncomingMessageUseCase`，它是唯一知道其他 context 的地方；`conversation` 和 `attendance` 彼此不認識。
+- 協調者是 `line/application` 的 `HandleIncomingMessageUseCase`；`conversation` 和 `attendance` 彼此不認識。
+- `line` 用 port 接其他 context：`line/application/ports/` 定義需要的介面（例如 `MessageInterpreter`），`line/infrastructure/` 的 adapter 呼叫其他 context **application 層**的 use case 並把 DTO 轉成 `line` 自己的型別。所以 `line/application` 不 import 任何其他 context。
+- 其他 context 只 export application 的 use case（例如 `ConversationModule` export `ParseCommandUseCase`），domain 不對外。
 
 ## 4. `conversation`
 
