@@ -15,6 +15,12 @@ import {
 export class Session extends AggregateRoot<SessionId> {
   private attendances: Attendance[] = [];
 
+  get roster(): Attendance[] {
+    return [...this.attendances].sort(
+      (a, b) => a.registeredAt.getTime() - b.registeredAt.getTime(),
+    );
+  }
+
   private constructor(sessionId: SessionId) {
     super(sessionId);
   }

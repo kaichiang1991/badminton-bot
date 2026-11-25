@@ -83,4 +83,20 @@ describe('Session', () => {
       NotRegisteredError,
     );
   });
+
+  describe('roster', () => {
+    const later = new Date(now.setTime(now.getTime() + 1000));
+
+    it('lists roster in registration order, re-registration goes last', () => {
+      const session = Session.open(sessionId, now);
+      session.register(PlayerId.of('P1'), now);
+      session.register(PlayerId.of('P2'), now);
+      session.cancel(PlayerId.of('P1'), now);
+      session.register(PlayerId.of('P1'), later);
+
+      expect(session.roster).toHaveLength(2);
+      expect(session.roster.map((a) => a.id.value)).toEqual(['P2', 'P1']);
+      expect(session.roster[1]?.registeredAt).toBe(later);
+    });
+  });
 });
