@@ -47,7 +47,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 
 | Context | 職責 | 存資料 | 狀態 |
 |---|---|---|---|
-| `line` | Anti-Corruption Layer：驗簽、`webhookEventId` 去重、把 LINE JSON 轉成內部訊息、reply / push。**不放業務邏輯** | 去重紀錄 | 已實作（暫時只回 `ping`） |
+| `line` | Anti-Corruption Layer：驗簽、`webhookEventId` 去重、把 LINE JSON 轉成內部訊息、reply / push。**不放業務邏輯** | 去重紀錄 | 已實作（暫時只回 `ping` 與 `+1` / `-1` 的固定文字） |
 | `group` | bot 進出群組 | 是 | 未實作 |
 | `conversation` | 解析指令 | 否 | 實作中 |
 | `attendance` | 球員、每週場次、報名 | 是 | 未實作 |

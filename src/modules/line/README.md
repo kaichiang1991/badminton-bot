@@ -2,7 +2,12 @@
 
 LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業務邏輯**。
 
-**狀態：已實作 webhook 到 reply 的整條流程。** 其他 context 還沒做，所以 use case 暫時只處理 `ping` → `pong` 和進群招呼（程式裡標了 `TODO`）。
+**狀態：已實作 webhook 到 reply 的整條流程。** `attendance` 還沒做，所以 use case 暫時只處理：`ping` → `pong`（寫死）、`+1` / `-1` 經 `MessageInterpreter` 解析後回固定文字（不記錄報名）、進群招呼（程式裡標了 `TODO`）。
+
+**已知問題**（待修）
+- `handle-incoming-message.use-case.spec.ts` 還沒傳 `MessageInterpreter`：`tsc --noEmit` 報 `Expected 3 arguments, but got 2`，5 個單元測試失敗
+- 只打 `+1` / `-1`（沒有名字）時，回覆會出現 `undefined`
+- 回覆用 `type === 'register' ? … : …` 分派，之後加入 `show-roster` / `ping` 會被當成取消；`ping` 回完沒有 `return`，`ping` 加進 `Command` 後會用掉同一個 replyToken 兩次
 
 ## 職責
 
@@ -60,6 +65,6 @@ port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，ab
 |---|---|---|
 | `bot-joined` | 回招呼語 | `group` 的 use case |
 | `bot-left` | 不做事（沒有 replyToken） | `group` 的 use case |
-| `text-message` | `ping` 回 `pong`，其他忽略 | `conversation` 解析成 `Command` → 交給 `attendance` 並組回覆（`ping` 直接回 `pong`）、不是指令就忽略 |
+| `text-message` | `ping` 回 `pong`；`+1` / `-1` 經 `MessageInterpreter` 回固定文字；其他忽略 | `conversation` 解析成 `Command` → 交給 `attendance` 並組回覆（`ping` 直接回 `pong`）、不是指令就忽略 |
 
 完整流程見 `docs/domain.md` §6。

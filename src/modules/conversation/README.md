@@ -55,13 +55,22 @@
 - regex 用 named group `guestName` 取名字，有值就放進 `Command`，沒有就只回 `{ type }`
 - 新增指令 = 在表裡加一行（例如 `'show-roster': [Matcher.exact('名單')]`）
 
+## application 與 module
+
+| 檔案 | 說明 |
+|---|---|
+| `application/parse-command.input.ts` | `ParseCommandInput.of(text)`：use case 的輸入，只帶資料不放邏輯 |
+| `application/command.dto.ts` | `CommandDto`：對外的指令形狀，和 domain 的 `Command` 分開宣告 |
+| `application/parse-command.use-case.ts` | `ParseCommandUseCase`（`implements UseCase`）：`execute(input) → CommandDto \| null`，直接回傳 `CommandParser.parse` 的結果 |
+| `conversation.module.ts` | providers / exports 只有 `ParseCommandUseCase`，domain 不對外 |
+
 ## 進度
 
 1. ~~`Matcher`~~（含 `match`）
-2. `Command` 型別（缺 `show-roster`、`ping`）
-3. `CommandParser`（已有 `+1` / `-1`；缺全形與 `null` 案例的測試、`名單`、`ping`，class 還在 spec 檔裡，要搬到 `command-parser.ts`）
-4. application：`ParseCommandUseCase` + DTO，由 `ConversationModule` export（`line` 不能 import 其他 context 的 domain）
-5. `line` 的 `HandleIncomingMessageUseCase` 改用它，拿掉寫死的 `ping`
+2. `Command` 型別（已有 `register`、`cancel`；缺 `show-roster`、`ping`）
+3. `CommandParser`（已有 `+1` / `-1`，含全形與 `null` 案例；缺 `名單`、`ping`）
+4. ~~application：`ParseCommandUseCase` + `CommandDto`，由 `ConversationModule` export~~
+5. `line` 的 `HandleIncomingMessageUseCase` 改用它（已接上 `+1` / `-1`；`ping` 還是寫死在 `line`，等 `ping` 加進 `Command` 再拿掉）
 
 （曾做過固定文字回覆的 `ReplyRule`，因為回覆全部是動態的而移除，見 git history。）
 

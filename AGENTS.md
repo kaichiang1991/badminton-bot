@@ -39,6 +39,7 @@ src/
 ├── app.module.ts           root module，只負責組裝各 bounded context
 ├── health/                 GET / 和 /healthz
 ├── shared/domain/          Entity、ValueObject、AggregateRoot、DomainEvent 基底類別
+├── shared/application/     UseCase<Input, Output> interface（use case 用 implements 統一形狀）
 └── modules/<context>/      一個 bounded context 一個資料夾
     ├── domain/             聚合、值物件、領域事件、repository 介面（不依賴 Nest 和任何框架）
     ├── application/        use case：協調 domain 物件與 repository，一個 use case 一個 class
