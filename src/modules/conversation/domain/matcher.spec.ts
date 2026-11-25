@@ -1,5 +1,7 @@
 class Matcher {
-  private constructor(private value: string) {}
+  private constructor(private value: string) {
+    if (value.length === 0) throw new Error('Value cannot be empty');
+  }
   static keyword(value: string) {
     return new Matcher(value);
   }
@@ -28,6 +30,11 @@ describe('Matcher', () => {
     it('with regex', () => {
       const matcher = Matcher.regex(/test/);
       expect(matcher).toBeInstanceOf(Matcher);
+    });
+
+    it('throws when empty string', () => {
+      expect(() => Matcher.keyword('')).toThrow('Value cannot be empty');
+      expect(() => Matcher.exact('')).toThrow('Value cannot be empty');
     });
   });
 });
