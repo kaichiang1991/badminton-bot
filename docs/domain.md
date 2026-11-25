@@ -66,7 +66,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | Type | `Command` | `register{guestName?}` / `cancel{guestName?}` / `show-roster` / `ping` |
 | Domain Service | `CommandParser` | `parse(text): Command \| null`，`null` 代表一般聊天（忽略） |
 
-**指令格式**（半形、全形的 `+` / `-` 都接受）
+**指令格式**（`+` / `-` 和數字 `1` 都接受半形與全形）
 
 | 訊息 | 意思 |
 |---|---|
