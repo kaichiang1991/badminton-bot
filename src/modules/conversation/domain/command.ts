@@ -1,2 +1,3 @@
 export type Command =
-  { type: 'register'; guest?: string } | { type: 'cancel'; guest?: string };
+  | { type: 'register'; guestName?: string }
+  | { type: 'cancel'; guestName?: string };
