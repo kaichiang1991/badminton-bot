@@ -7,7 +7,15 @@ type ReplyRuleProps = {
 };
 class ReplyRule extends ValueObject<ReplyRuleProps> {
   static of(matcher: Matcher, reply: string) {
-    return new ReplyRule({ matcher, reply: reply.trim() });
+    return new ReplyRule({ matcher, reply: ReplyRule.nonBlank(reply) });
+  }
+
+  private static nonBlank(value: string): string {
+    const trimmed = value.trim();
+    if (trimmed.length === 0) {
+      throw new Error('Value cannot be empty');
+    }
+    return trimmed;
   }
 
   replyTo(input: string): string | null {
@@ -21,8 +29,14 @@ describe('ReplyRule', () => {
     expect(rule).toBeInstanceOf(ReplyRule);
   });
 
+  it('reply cannot be empty', () => {
+    expect(() => ReplyRule.of(Matcher.exact('ping'), '')).toThrowError(
+      'Value cannot be empty',
+    );
+  });
+
   it('trims reply only in beginning and end', () => {
     const rule = ReplyRule.of(Matcher.exact('ping'), ' po ng ');
-    expect(rule.replyTo('ping')).toBe('po ng')
-  })
+    expect(rule.replyTo('ping')).toBe('po ng');
+  });
 });

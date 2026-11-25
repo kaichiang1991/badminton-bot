@@ -35,6 +35,14 @@ export class Matcher extends ValueObject<MatcherProps> {
     });
   }
 
+  private static nonBlank(value: string): string {
+    const trimmed = value.trim();
+    if (trimmed.length === 0) {
+      throw new Error('Value cannot be empty');
+    }
+    return trimmed;
+  }
+
   matches(text: string): boolean {
     const trimmed = text.trim();
     switch (this.props.kind) {
@@ -45,13 +53,5 @@ export class Matcher extends ValueObject<MatcherProps> {
       case 'regex':
         return new RegExp(this.props.pattern, this.props.flags).test(trimmed);
     }
-  }
-
-  private static nonBlank(value: string): string {
-    const trimmed = value.trim();
-    if (trimmed.length === 0) {
-      throw new Error('Value cannot be empty');
-    }
-    return trimmed;
   }
 }
