@@ -14,10 +14,7 @@ describe('ParseCommandUseCase', () => {
   });
 
   it('maps cancel command without guestName to dto', () => {
-    expect(useCase.execute(input('-1'))).toStrictEqual({
-      type: 'cancel',
-      guestName: undefined,
-    });
+    expect(useCase.execute(input('-1'))).toStrictEqual({ type: 'cancel' });
   });
 
   it('returns null when text is not a command', () => {
