@@ -65,6 +65,19 @@ describe('Player', () => {
     expect(player.pullEvents()).toEqual([]);
   });
 
+  it('link LINE user', () => {
+    const player = Player.restore({
+      id: PlayerId.of('P1'),
+      groupId: 'G1',
+      displayName: 'Kai',
+      lineUserId: null,
+    });
+
+    player.linkLineUser('U1');
+    expect(player.lineUserId).toBe('U1');
+    expect(player.type).toBe('member');
+  });
+
   describe('events', () => {
     it('records PlayerCreated when creating a member', () => {
       const player = Player.createMember({
@@ -119,7 +132,9 @@ describe('Player', () => {
   });
 
   describe('validation', () => {
-    const member = (overrides: Partial<Parameters<typeof Player.createMember>[0]> = {}) =>
+    const member = (
+      overrides: Partial<Parameters<typeof Player.createMember>[0]> = {},
+    ) =>
       Player.createMember({
         id: PlayerId.of('P1'),
         groupId: 'G1',
@@ -128,7 +143,9 @@ describe('Player', () => {
         now,
         ...overrides,
       });
-    const guest = (overrides: Partial<Parameters<typeof Player.createGuest>[0]> = {}) =>
+    const guest = (
+      overrides: Partial<Parameters<typeof Player.createGuest>[0]> = {},
+    ) =>
       Player.createGuest({
         id: PlayerId.of('P1'),
         groupId: 'G1',
@@ -143,8 +160,12 @@ describe('Player', () => {
     });
 
     it.each(['', '   '])('rejects blank displayName %j', (displayName) => {
-      expect(() => member({ displayName })).toThrow('displayName cannot be empty');
-      expect(() => guest({ displayName })).toThrow('displayName cannot be empty');
+      expect(() => member({ displayName })).toThrow(
+        'displayName cannot be empty',
+      );
+      expect(() => guest({ displayName })).toThrow(
+        'displayName cannot be empty',
+      );
     });
 
     it.each(['', '   '])('rejects blank groupId %j', (groupId) => {
@@ -152,8 +173,13 @@ describe('Player', () => {
       expect(() => guest({ groupId })).toThrow('groupId cannot be empty');
     });
 
-    it.each(['', '   '])('rejects blank lineUserId %j for a member', (lineUserId) => {
-      expect(() => member({ lineUserId })).toThrow('lineUserId cannot be empty');
-    });
+    it.each(['', '   '])(
+      'rejects blank lineUserId %j for a member',
+      (lineUserId) => {
+        expect(() => member({ lineUserId })).toThrow(
+          'lineUserId cannot be empty',
+        );
+      },
+    );
   });
 });

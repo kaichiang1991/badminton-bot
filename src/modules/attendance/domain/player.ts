@@ -46,10 +46,6 @@ export class Player extends AggregateRoot<PlayerId> {
     return player;
   }
 
-  private recordCreated(now: Date): void {
-    this.record(new PlayerCreated(this.id.value, this.groupId, this.type, now));
-  }
-
   /**
    * 空字串或全空白就丟錯，否則原樣回傳（要不要 trim 由呼叫端決定：
    * displayName 會 trim；groupId、lineUserId 是 LINE 給的 ID，照原樣存）。
@@ -61,22 +57,36 @@ export class Player extends AggregateRoot<PlayerId> {
     return value;
   }
 
-  get displayName(): string {
-    return this._displayName;
-  }
-  get lineUserId(): string | null {
-    return this._lineUserId;
-  }
-  get type(): PlayerType {
-    return this._lineUserId !== null ? 'member' : 'guest';
-  }
-
   static restore(params: {
     id: PlayerId;
     groupId: string;
     displayName: string;
     lineUserId: string | null;
   }): Player {
-    return new Player(params.id, params.groupId, params.displayName, params.lineUserId);
+    return new Player(
+      params.id,
+      params.groupId,
+      params.displayName,
+      params.lineUserId,
+    );
+  }
+
+  get displayName(): string {
+    return this._displayName;
+  }
+  get lineUserId(): string | null {
+    return this._lineUserId;
+  }
+
+  get type(): PlayerType {
+    return this._lineUserId !== null ? 'member' : 'guest';
+  }
+
+  private recordCreated(now: Date): void {
+    this.record(new PlayerCreated(this.id.value, this.groupId, this.type, now));
+  }
+
+  public linkLineUser(lineUserId: string): void {
+    this._lineUserId = lineUserId;
   }
 }
