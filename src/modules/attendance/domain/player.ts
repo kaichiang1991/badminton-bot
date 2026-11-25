@@ -1,6 +1,7 @@
 import { AggregateRoot } from '../../../shared/domain/index.js';
-import { PlayerId } from './player-id.js';
-import { PlayerType } from './player-type.js';
+import { PlayerCreated } from './player-events.js';
+import type { PlayerId } from './player-id.js';
+import type { PlayerType } from './player-type.js';
 
 export class Player extends AggregateRoot<PlayerId> {
   private constructor(
@@ -19,12 +20,14 @@ export class Player extends AggregateRoot<PlayerId> {
     lineUserId: string;
     now: Date;
   }): Player {
-    return new Player(
+    const player = new Player(
       params.id,
       Player.requireNonBlank(params.groupId, 'groupId'),
       Player.requireNonBlank(params.displayName, 'displayName').trim(),
       Player.requireNonBlank(params.lineUserId, 'lineUserId'),
     );
+    player.recordCreated(params.now);
+    return player;
   }
 
   static createGuest(params: {
@@ -33,12 +36,18 @@ export class Player extends AggregateRoot<PlayerId> {
     displayName: string;
     now: Date;
   }): Player {
-    return new Player(
+    const player = new Player(
       params.id,
       Player.requireNonBlank(params.groupId, 'groupId'),
       Player.requireNonBlank(params.displayName, 'displayName').trim(),
       null,
     );
+    player.recordCreated(params.now);
+    return player;
+  }
+
+  private recordCreated(now: Date): void {
+    this.record(new PlayerCreated(this.id.value, this.groupId, this.type, now));
   }
 
   /**
@@ -59,6 +68,6 @@ export class Player extends AggregateRoot<PlayerId> {
     return this._lineUserId;
   }
   get type(): PlayerType {
-    return !!this._lineUserId ? 'member' : 'guest';
+    return this._lineUserId !== null ? 'member' : 'guest';
   }
 }

@@ -1,14 +1,17 @@
+import { PlayerCreated } from './player-events.js';
 import { PlayerId } from './player-id.js';
 import { Player } from './player.js';
 
 describe('Player', () => {
+  const now = new Date('2026-11-25T04:00:00Z');
+
   it('create member', () => {
     const player = Player.createMember({
       id: PlayerId.of('P1'),
       groupId: 'G1',
       displayName: 'Kai',
       lineUserId: 'U1',
-      now: new Date(),
+      now,
     });
 
     expect(player.id.value).toBe('P1');
@@ -23,18 +26,70 @@ describe('Player', () => {
       id: PlayerId.of('P1'),
       groupId: 'G1',
       displayName: 'Kai',
-      now: new Date(),
+      now,
     });
 
     expect(player.id.value).toBe('P1');
     expect(player.groupId).toBe('G1');
     expect(player.displayName).toBe('Kai');
-    expect(player.lineUserId).toBe(null);
+    expect(player.lineUserId).toBeNull();
     expect(player.type).toBe('guest');
   });
 
+  describe('events', () => {
+    it('records PlayerCreated when creating a member', () => {
+      const player = Player.createMember({
+        id: PlayerId.of('P1'),
+        groupId: 'G1',
+        displayName: 'Kai',
+        lineUserId: 'U1',
+        now,
+      });
+
+      const events = player.pullEvents();
+      expect(events).toHaveLength(1);
+      expect(events[0]).toBeInstanceOf(PlayerCreated);
+      expect(events[0]).toMatchObject({
+        playerId: 'P1',
+        groupId: 'G1',
+        playerType: 'member',
+        occurredAt: now,
+      });
+    });
+
+    it('records PlayerCreated when creating a guest', () => {
+      const player = Player.createGuest({
+        id: PlayerId.of('P2'),
+        groupId: 'G1',
+        displayName: '小明',
+        now,
+      });
+
+      const events = player.pullEvents();
+      expect(events).toHaveLength(1);
+      expect(events[0]).toBeInstanceOf(PlayerCreated);
+      expect(events[0]).toMatchObject({
+        playerId: 'P2',
+        groupId: 'G1',
+        playerType: 'guest',
+        occurredAt: now,
+      });
+    });
+
+    it('clears events once pulled', () => {
+      const player = Player.createGuest({
+        id: PlayerId.of('P2'),
+        groupId: 'G1',
+        displayName: '小明',
+        now,
+      });
+
+      player.pullEvents();
+      expect(player.pullEvents()).toEqual([]);
+    });
+  });
+
   describe('validation', () => {
-    const now = new Date('2026-11-25T04:00:00Z');
     const member = (overrides: Partial<Parameters<typeof Player.createMember>[0]> = {}) =>
       Player.createMember({
         id: PlayerId.of('P1'),

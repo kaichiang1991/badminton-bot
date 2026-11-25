@@ -2,7 +2,7 @@
 
 記錄每週打球的人：球員（`Player`）、每週場次（`Session`）、報名與取消。
 
-**狀態：實作中**（domain 已完成 `WeekOf`、`SessionId`、`PlayerId`）
+**狀態：實作中**（domain 已完成 `WeekOf`、`SessionId`、`PlayerId`、Player 事件；`Player` 進行中）
 
 ## 已完成
 
@@ -19,6 +19,11 @@
 - `domain/player-id.ts`：`PlayerId`，包一個字串
   - `PlayerId.of(value)`，空白丟 `PlayerId cannot be empty`；`value`、`toString()`
   - 只包裝、不產生 id：產生方式之後在 application 層注入，測試才能固定 id
+- `domain/player-events.ts`：`PlayerCreated`、`PlayerLinkedToLine`，欄位只放字串（跨 context 只傳 ID），`eventName` 是字面值型別
+- `domain/player.ts`：`Player` 聚合根（進行中，已有建立方式；`restore`、`rename`、`linkLineAccount` 待做）
+  - `createMember({ id, groupId, displayName, lineUserId, now })`、`createGuest({ id, groupId, displayName, now })`，都記錄 `PlayerCreated`
+  - `displayName` trim 後不能空白；`groupId`、`lineUserId` 不能空白但照原樣存
+  - `type` 由 `lineUserId` 推導（`null` 是 `guest`），不另外存
 
 ## 職責
 
