@@ -2,7 +2,7 @@
 
 記錄每週打球的人：球員（`Player`）、每週場次（`Session`）、報名與取消。
 
-**狀態：實作中**（domain 已完成 `WeekOf`、`SessionId`）
+**狀態：實作中**（domain 已完成 `WeekOf`、`SessionId`、`PlayerId`）
 
 ## 已完成
 
@@ -16,6 +16,9 @@
   - `groupId`、`week`（回傳 `WeekOf`）、`toString()`（`C123:2026-W48`，in-memory repository 的 `Map` key 用它）
   - props 存 `{ groupId, week: string }`，不存 `WeekOf` 物件：`ValueObject.equals` 用 `JSON.stringify` 比較，只放基本型別才穩定
   - 不提供 `parse('C123:2026-W48')`：Postgres 預計存 `group_id`、`week` 兩欄，用 `of` + `WeekOf.parse` 還原即可，需要時再加
+- `domain/player-id.ts`：`PlayerId`，包一個字串
+  - `PlayerId.of(value)`，空白丟 `PlayerId cannot be empty`；`value`、`toString()`
+  - 只包裝、不產生 id：產生方式之後在 application 層注入，測試才能固定 id
 
 ## 職責
 
