@@ -1,4 +1,4 @@
-import { PlayerCreated } from './player-events.js';
+import { PlayerCreated, PlayerLinkedToLine } from './player-events.js';
 import { PlayerId } from './player-id.js';
 import { Player } from './player.js';
 
@@ -76,6 +76,9 @@ describe('Player', () => {
     player.linkLineUser('U1');
     expect(player.lineUserId).toBe('U1');
     expect(player.type).toBe('member');
+    const events = player.pullEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toBeInstanceOf(PlayerLinkedToLine);
   });
 
   describe('events', () => {

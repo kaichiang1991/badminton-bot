@@ -1,5 +1,5 @@
 import { AggregateRoot } from '../../../shared/domain/index.js';
-import { PlayerCreated } from './player-events.js';
+import { PlayerCreated, PlayerLinkedToLine } from './player-events.js';
 import { PlayerId } from './player-id.js';
 import type { PlayerType } from './player-type.js';
 
@@ -88,5 +88,6 @@ export class Player extends AggregateRoot<PlayerId> {
 
   public linkLineUser(lineUserId: string): void {
     this._lineUserId = lineUserId;
+    this.record(new PlayerLinkedToLine(this.id.value, lineUserId, new Date()));
   }
 }
