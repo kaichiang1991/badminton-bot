@@ -3,6 +3,8 @@ import {
   JOIN_GREETING,
 } from './handle-incoming-message.use-case.js';
 import type { InboundEvent, TextMessageReceived } from './inbound-event.js';
+import type { LineCommand } from './line-command.js';
+import { MessageInterpreter } from './ports/message-interpreter.js';
 import { MessageSender } from './ports/message-sender.js';
 import { ProcessedEventStore } from './ports/processed-event-store.js';
 
@@ -27,6 +29,17 @@ class FakeMessageSender extends MessageSender {
   }
 }
 
+/** 只認得事先登記的文字，其他都當成不是指令（null）。 */
+class FakeMessageInterpreter extends MessageInterpreter {
+  constructor(private readonly commands: Record<string, LineCommand> = {}) {
+    super();
+  }
+
+  interpret(text: string): LineCommand | null {
+    return this.commands[text] ?? null;
+  }
+}
+
 const base = {
   eventId: 'EVT1',
   isRedelivery: false,
@@ -48,12 +61,29 @@ function text(value: string, overrides: Partial<TextMessageReceived> = {}): Inbo
 describe('HandleIncomingMessageUseCase', () => {
   let store: FakeProcessedEventStore;
   let sender: FakeMessageSender;
+  let interpreter: FakeMessageInterpreter;
   let useCase: HandleIncomingMessageUseCase;
 
   beforeEach(() => {
     store = new FakeProcessedEventStore();
     sender = new FakeMessageSender();
-    useCase = new HandleIncomingMessageUseCase(store, sender);
+    interpreter = new FakeMessageInterpreter({
+      '+1 Kai': { type: 'register', guestName: 'Kai' },
+      '-1 Kai': { type: 'cancel', guestName: 'Kai' },
+    });
+    useCase = new HandleIncomingMessageUseCase(store, sender, interpreter);
+  });
+
+  it('replies once with the guestName when registering', async () => {
+    await useCase.execute(text('+1 Kai'));
+    expect(sender.replies).toHaveLength(1);
+    expect(sender.replies[0]?.text).toContain('Kai');
+  });
+
+  it('replies once with the guestName when cancelling', async () => {
+    await useCase.execute(text('-1 Kai'));
+    expect(sender.replies).toHaveLength(1);
+    expect(sender.replies[0]?.text).toContain('Kai');
   });
 
   it('replies pong to ping', async () => {
@@ -95,11 +125,11 @@ describe('HandleIncomingMessageUseCase', () => {
   it('does not retry an event whose reply failed', async () => {
     const failing = new FakeMessageSender();
     failing.reply = () => Promise.reject(new Error('LINE down'));
-    useCase = new HandleIncomingMessageUseCase(store, failing);
+    useCase = new HandleIncomingMessageUseCase(store, failing, interpreter);
 
     await expect(useCase.execute(text('ping'))).rejects.toThrow('LINE down');
 
-    useCase = new HandleIncomingMessageUseCase(store, sender);
+    useCase = new HandleIncomingMessageUseCase(store, sender, interpreter);
     await useCase.execute(text('ping'));
     expect(sender.replies).toEqual([]);
   });
