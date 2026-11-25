@@ -27,8 +27,14 @@ describe('Session', () => {
     const session = Session.open(sessionId, now);
 
     expect(session.id.equals(sessionId)).toBe(true);
+
     const events = session.pullEvents();
     expect(events).toHaveLength(1);
     expect(events[0]).toBeInstanceOf(SessionOpened);
+    expect(events[0]).toMatchObject({
+      eventName: 'SessionOpened',
+      sessionId: 'C123:2026-W48',
+      occurredAt: now,
+    });
   });
 });
