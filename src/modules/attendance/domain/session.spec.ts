@@ -1,6 +1,6 @@
 import { SessionId } from './session-id.js';
 import { WeekOf } from './week-of.js';
-import { SessionOpened } from './session-events.js';
+import { AttendanceRegistered, SessionOpened } from './session-events.js';
 import { Session } from './session.js';
 import { PlayerId } from './player-id.js';
 
@@ -29,5 +29,15 @@ describe('Session', () => {
 
     session.register(PlayerId.of('P1'), now);
     expect(session.attendances).toHaveLength(1);
+
+    const events = session.pullEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toBeInstanceOf(AttendanceRegistered);
+    expect(events[0]).toMatchObject({
+      eventName: 'AttendanceRegistered',
+      sessionId: 'C123:2026-W48',
+      playerId: 'P1',
+      occurredAt: now,
+    });
   });
 });
