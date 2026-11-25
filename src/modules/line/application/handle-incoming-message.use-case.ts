@@ -9,6 +9,7 @@ import type {
 import { MessageSender } from './ports/message-sender.js';
 import { ProcessedEventStore } from './ports/processed-event-store.js';
 import { MessageInterpreter } from './ports/message-interpreter.js';
+import type { LineCommand } from './line-command.js';
 
 export const JOIN_GREETING = '大家好，我是羽球 bot 🏸';
 
@@ -53,13 +54,23 @@ export class HandleIncomingMessageUseCase implements UseCase<
       await this.sender.reply(event.replyToken, 'pong');
     }
 
-    const result = this.messageInterpreter.interpret(event.text);
-    if (result) {
-      // 沒有 guestName 代表本人報名 / 取消，不接名字
-      const who = result.guestName ? ` ${result.guestName}` : '';
-      const showText =
-        result.type === 'register' ? `新增一個人${who}` : `減少一個人${who}`;
-      await this.sender.reply(event.replyToken, showText);
+    const command = this.messageInterpreter.interpret(event.text);
+    if (command) {
+      await this.sender.reply(event.replyToken, this.replyTextFor(command));
+    }
+  }
+
+  private replyTextFor(command: LineCommand): string {
+    // 沒有 guestName 代表本人報名 / 取消，不接名字
+    switch (command.type) {
+      case 'register':
+        return `新增一個人${command.guestName ? ` ${command.guestName}` : ''}`;
+      case 'cancel':
+        return `減少一個人${command.guestName ? ` ${command.guestName}` : ''}`;
+      default: {
+        const unhandled: never = command;
+        throw new Error(`Unhandled command: ${JSON.stringify(unhandled)}`);
+      }
     }
   }
 

@@ -5,7 +5,7 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 **狀態：已實作 webhook 到 reply 的整條流程。** `attendance` 還沒做，所以 use case 暫時只處理：`ping` → `pong`（寫死）、`+1` / `-1` 經 `MessageInterpreter` 解析後回固定文字（不記錄報名）、進群招呼（程式裡標了 `TODO`）。
 
 **已知問題**（待修）
-- 回覆用 `type === 'register' ? … : …` 分派，之後加入 `show-roster` / `ping` 會被當成取消；`ping` 回完沒有 `return`，`ping` 加進 `Command` 後會用掉同一個 replyToken 兩次
+- `ping` 回完沒有 `return`，`ping` 加進 `Command` 後會用掉同一個 replyToken 兩次
 
 ## 職責
 
