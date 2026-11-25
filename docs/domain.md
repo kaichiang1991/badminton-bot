@@ -62,7 +62,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 
 | 類型 | 名稱 | 說明 |
 |---|---|---|
-| Value Object | `Matcher` | `keyword`（包含）/ `exact`（完全相等）/ `regex`；`CommandParser` 用不到就刪 |
+| Value Object | `Matcher` | `keyword`（包含）/ `exact`（完全相等）/ `regex`；`match` 回傳 regex 的 named groups，`CommandParser` 用它取名字 |
 | Type | `Command` | `register{guestName?}` / `cancel{guestName?}` / `show-roster` / `ping` |
 | Domain Service | `CommandParser` | `parse(text): Command \| null`，`null` 代表一般聊天（忽略） |
 
@@ -71,8 +71,12 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | 訊息 | 意思 |
 |---|---|
 | `+1` | 自己報名本週 |
-| `+1 小明` | 幫小明報名（數字和名字之間要有空白） |
-| `-1` / `-1 小明` | 取消 |
+| `+1 小明` / `小明 +1` / `小明+1` | 幫小明報名 |
+| `-1` / `-1 小明` / `小明 -1` / `小明-1` | 取消 |
+
+- 名字在後：和 `+1` 之間**要有空白**（`+1小明`、`+10` 不是指令）
+- 名字在前：空白可有可無，名字本身不能有空白（`今天 好累 +1` 不是指令）
+- 已知誤判：`1+1`、`B-1` 會被當成指令
 | `名單` | 列出本週名單 |
 | `ping` | 測試 bot 是否正常，回 `pong` |
 

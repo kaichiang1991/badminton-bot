@@ -20,18 +20,23 @@
 | 訊息 | 意思 | `Command` |
 |---|---|---|
 | `+1` | 自己報名本週 | `register` |
-| `+1 小明` | 幫小明報名（數字和名字之間要有空白） | `register{guestName}` |
-| `-1` / `-1 小明` | 取消 | `cancel{guestName?}` |
+| `+1 小明` / `小明 +1` / `小明+1` | 幫小明報名 | `register{guestName}` |
+| `-1` / `-1 小明` / `小明 -1` / `小明-1` | 取消 | `cancel{guestName?}` |
 | `名單` | 列出本週名單 | `show-roster` |
 | `ping` | 測試 bot 是否正常，回 `pong` | `ping` |
+
+- 名字在後：和 `+1` 之間**要有空白**（`+1小明`、`+10` 回 `null`），避免把 `+10` 當成幫「0」報名
+- 名字在前：空白可有可無，名字本身不能有空白（`今天 好累 +1` 回 `null`），避免把句子當成名字
+- 訊息頭尾、名字前後的空白都會去掉
+- 已知誤判：`1+1`、`B-1` 會被當成指令（名字在前沒有限制開頭字元）
 
 ## domain model
 
 | 類型 | 名稱 | 說明 | 狀態 |
 |---|---|---|---|
-| Value Object | `Matcher` | `keyword`（包含）/ `exact`（完全相等）/ `regex` | 已完成（`CommandParser` 用不到就刪） |
-| Type | `Command` | `register{guestName?}` / `cancel{guestName?}` / `show-roster` / `ping` | 未做 |
-| Domain Service | `CommandParser` | `parse(text): Command \| null` | 未做 |
+| Value Object | `Matcher` | `keyword`（包含）/ `exact`（完全相等）/ `regex`；`match` 回傳 named groups | 已完成 |
+| Type | `Command` | `register{guestName?}` / `cancel{guestName?}` / `show-roster` / `ping` | 實作中（已有 `register`、`cancel`） |
+| Domain Service | `CommandParser` | `parse(text): Command \| null` | 實作中（已有 `+1` / `-1`） |
 
 ### `Matcher`（`domain/matcher.ts`）
 
@@ -41,13 +46,20 @@
 - 區分大小寫；要忽略大小寫就用 `Matcher.regex(/.../i)`
 - regex 存成 `pattern` + `flags` 字串，不存 `RegExp`：`ValueObject.equals` 用 `JSON.stringify` 比較，`RegExp` 會被序列化成 `{}`
 - 不覆寫 `equals`，沿用 `ValueObject` 的版本（kind 不同就不相等）
-- 只回傳 boolean，取不出 `+1 小明` 的名字；寫 `CommandParser` 時若只有 regex + capture group 用得上，就刪掉 `Matcher`
+- `match(text)`：命中回傳 regex 的 named groups，沒命中回 `null`；keyword / exact 命中回 `{}`。沒參與比對的可選群組（值為 `undefined`）不會出現在結果裡
+- `matches(text)` 就是 `match(text) !== null`，比對邏輯只寫在 `match`
+
+### `CommandParser`（`domain/command-parser.ts`）
+
+- 表驅動：`Command['type']` → `Matcher[]`，依序比對，第一個命中的生效
+- regex 用 named group `guestName` 取名字，有值就放進 `Command`，沒有就只回 `{ type }`
+- 新增指令 = 在表裡加一行（例如 `'show-roster': [Matcher.exact('名單')]`）
 
 ## 進度
 
-1. ~~`Matcher`~~
-2. `Command` 型別
-3. `CommandParser`
+1. ~~`Matcher`~~（含 `match`）
+2. `Command` 型別（缺 `show-roster`、`ping`）
+3. `CommandParser`（已有 `+1` / `-1`；缺全形與 `null` 案例的測試、`名單`、`ping`，class 還在 spec 檔裡，要搬到 `command-parser.ts`）
 4. application：`ParseCommandUseCase` + DTO，由 `ConversationModule` export（`line` 不能 import 其他 context 的 domain）
 5. `line` 的 `HandleIncomingMessageUseCase` 改用它，拿掉寫死的 `ping`
 
