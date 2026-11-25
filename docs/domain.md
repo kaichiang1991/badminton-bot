@@ -48,7 +48,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 
 | Context | 職責 | 存資料 | 狀態 |
 |---|---|---|---|
-| `line` | Anti-Corruption Layer：驗簽、`webhookEventId` 去重、把 LINE JSON 轉成內部訊息、reply / push。**不放業務邏輯** | 去重紀錄 | 未實作 |
+| `line` | Anti-Corruption Layer：驗簽、`webhookEventId` 去重、把 LINE JSON 轉成內部訊息、reply / push。**不放業務邏輯** | 去重紀錄 | 已實作（暫時只回 `ping`） |
 | `group` | bot 進出群組 | 是 | 未實作 |
 | `conversation` | 篩選訊息 | 否 | 未實作 |
 | `attendance` | 球員、每週場次、報名 | 是 | 未實作 |
@@ -145,7 +145,6 @@ LINE webhook
 
 ## 7. 下一步
 
-1. `attendance/application`：`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`、`GetWeeklyRosterUseCase`
-2. `line` context：webhook、驗簽、去重、messaging client、`HandleIncomingMessageUseCase`
-3. 填入 `REPLY_RULES` 的實際內容
-4. Postgres repository
+1. `conversation`：`MessageClassifier`，接到 `HandleIncomingMessageUseCase`，並填入 `REPLY_RULES` 的實際內容
+2. `attendance`：domain 與 `RegisterAttendanceUseCase`、`CancelAttendanceUseCase`、`GetWeeklyRosterUseCase`
+3. Postgres repository

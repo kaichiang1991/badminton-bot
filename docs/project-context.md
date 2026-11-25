@@ -39,7 +39,7 @@
 - 官方帳號：`羽球bot`（basic ID `@307ihamw`），輕用量（免費）方案。
 - Provider：`凱強`（綁定不可變更）。Messaging API Channel ID：`2012777444`。
 - 已設定：聊天 關閉、加入好友的歡迎訊息 關閉、自動回應訊息 關閉、**接受邀請加入群組**。
-- **尚未設定**：Webhook URL（部署後填 `https://line-bot-626201802379.asia-east1.run.app/webhook`，再到回應設定打開 Webhook）。
+- Webhook：**已開啟**，但 URL 目前填的是本機 cloudflared 的臨時網址（每次重開都會變）。部署後改成 `https://line-bot-626201802379.asia-east1.run.app/webhook`。
 - Channel secret / access token 只放在本機 `.env` 與 Cloud Run 環境變數，不要寫進 repo。
 - 正式用官方帳號尚未建立。
 
@@ -79,25 +79,24 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 ## 7. 目前程式狀態
 
 - `shared/domain/`：Entity、ValueObject、AggregateRoot（含領域事件記錄）、DomainEvent。
-- `modules/{group,conversation,attendance,line}/`：都只有空的分層資料夾，**尚未實作**。每個 context 底下的 `README.md` 記錄它要做的事。
+- `modules/line/`：**已實作**。`POST /webhook` 驗簽 → 轉成內部事件 → 去重（記憶體）→ use case → reply。其他 context 還沒做，所以暫時只回 `ping` → `pong` 和進群招呼。細節見 `src/modules/line/README.md`。
+- `modules/{group,conversation,attendance}/`：只有空的分層資料夾，**尚未實作**。每個 context 底下的 `README.md` 記錄它要做的事。
 - `health/`：`GET /`、`GET /healthz`。
-- 測試：`HealthController` 單元測試、`/healthz` 的 e2e 測試。
+- 設定：`@nestjs/config`，`AppModule` 用 `ConfigModule.forRoot({ isGlobal: true })` 讀 `.env`。
+- 測試：各檔案旁的單元測試；e2e 有 `/healthz` 和 `/webhook`（`vitest.config.e2e.ts` 給假的 LINE 環境變數，`fetch` 被 mock，不會打到 LINE）。
+- 已用 cloudflared 接測試用官方帳號實測過：進群招呼、`ping` → `pong` 都正常。
 - 已移除 `nest new` 預設的 `@nestjs/observe`；production 的 log / 錯誤看 Cloud Run 的 Cloud Logging / Error Reporting。
 
 ## 8. 建議的下一步（依序）
 
-0. **各 context 的 domain 與 use case**：`group`、`conversation`、`attendance`（各自的 `README.md`、`docs/domain.md`）
-1. **`line` context：webhook 入口**（含 `HandleIncomingMessageUseCase`，協調 conversation 與 attendance）
-   - `presentation/line-webhook.controller.ts`：`POST /webhook`
-   - `presentation/line-signature.guard.ts`：驗簽
-   - `infrastructure/line-messaging.client.ts`：包 reply / push（可用 `@line/bot-sdk` 或直接 fetch）
-   - 把 `join` / `leave` 事件轉給 `group` context 的 use case
-   - 用 `@nestjs/config` 讀 `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`
-2. **事件去重**（webhookEventId）
-3. **Postgres repository**：開 Neon / Supabase，實作 `PostgresGroupRepository`，在 `group.module.ts` 換綁定
-4. **部署**：確認 Cloud Run 環境變數已設定、`gcloud run deploy`，把 Cloud Run 網址 + `/webhook` 填到 LINE Developers Console
-5. **cron endpoint + Cloud Scheduler**（有定時通知需求時）
-6. 之後要做費用時，新增 `billing` context
+0. ~~**`line` context：webhook 入口、驗簽、事件去重（記憶體）**~~（已完成）
+1. **`conversation` context**：`MessageClassifier`，接到 `HandleIncomingMessageUseCase` 取代 `ping`
+2. **`attendance` context**：`Player`、`Session`、報名相關 use case；需要 `line` 多一個取得群組成員名字的 port
+3. **`group` context**：接 `join` / `leave` 事件
+4. **Postgres repository**：開 Neon / Supabase，實作各 context 的 repository 和去重 store，在各自的 module 換綁定
+5. **部署**：確認 Cloud Run 環境變數已設定、`gcloud run deploy`，把 Cloud Run 網址 + `/webhook` 填到 LINE Developers Console
+6. **cron endpoint + Cloud Scheduler**（有定時通知需求時）
+7. 之後要做費用時，新增 `billing` context
 
 ## 9. 工作方式
 
