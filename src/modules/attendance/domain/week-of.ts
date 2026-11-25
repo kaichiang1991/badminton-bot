@@ -1,0 +1,77 @@
+import { ValueObject } from '../../../shared/domain/index.js';
+
+type WeekOfProps = { year: number; week: number };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000;
+const WEEK_PATTERN = /^(\d{4})-W(\d{2})$/;
+
+/**
+ * 場次所屬的週：ISO 週，台北時間、週一開始，例如 `2026-W48`。
+ *
+ * ISO 週的規則：一週從週一開始，該週的週四落在哪一年，這週就屬於哪一年。
+ * 所以 12 月底的幾天可能屬於下一年的 W01，1 月初的幾天可能屬於上一年的 W52 / W53。
+ */
+export class WeekOf extends ValueObject<WeekOfProps> {
+  private constructor(props: WeekOfProps) {
+    super(props);
+  }
+
+  /** 某個時間點（以台北時間來看）所在的週。 */
+  static containing(now: Date): WeekOf {
+    if (Number.isNaN(now.getTime())) {
+      throw new Error('Invalid date');
+    }
+    return new WeekOf(WeekOf.isoWeekOf(now.getTime() + TAIPEI_OFFSET_MS));
+  }
+
+  static parse(value: string): WeekOf {
+    const matched = WEEK_PATTERN.exec(value);
+    if (!matched) {
+      throw new Error(`Invalid week: ${value}`);
+    }
+    const year = Number(matched[1]);
+    const week = Number(matched[2]);
+    if (week < 1 || week > WeekOf.weeksInYear(year)) {
+      throw new Error(`Invalid week: ${value}`);
+    }
+    return new WeekOf({ year, week });
+  }
+
+  get year(): number {
+    return this.props.year;
+  }
+
+  get week(): number {
+    return this.props.week;
+  }
+
+  toString(): string {
+    return `${this.props.year}-W${String(this.props.week).padStart(2, '0')}`;
+  }
+
+  /**
+   * 以 UTC 欄位計算 ISO 週。傳進來的時間已經加上台北的位移，
+   * 所以這裡的 UTC 日期就是台北的日期。
+   */
+  private static isoWeekOf(epochMs: number): WeekOfProps {
+    const date = new Date(epochMs);
+    const midnight = Date.UTC(
+      date.getUTCFullYear(),
+      date.getUTCMonth(),
+      date.getUTCDate(),
+    );
+    // getUTCDay：週日 = 0；換成週一 = 0 … 週日 = 6
+    const dayOfWeek = (date.getUTCDay() + 6) % 7;
+    // 同一週的週四決定這週屬於哪一年
+    const thursday = new Date(midnight + (3 - dayOfWeek) * DAY_MS);
+    const year = thursday.getUTCFullYear();
+    const dayOfYear = (thursday.getTime() - Date.UTC(year, 0, 1)) / DAY_MS;
+    return { year, week: Math.floor(dayOfYear / 7) + 1 };
+  }
+
+  /** 12/28 一定落在當年最後一週，所以它的週數就是當年的週數（52 或 53）。 */
+  private static weeksInYear(year: number): number {
+    return WeekOf.isoWeekOf(Date.UTC(year, 11, 28)).week;
+  }
+}

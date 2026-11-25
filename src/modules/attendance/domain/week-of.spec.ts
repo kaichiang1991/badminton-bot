@@ -1,0 +1,77 @@
+import { WeekOf } from './week-of.js';
+
+describe('WeekOf', () => {
+  describe('containing', () => {
+    it('returns the ISO week of the given time', () => {
+      const week = WeekOf.containing(new Date('2026-11-25T04:00:00Z'));
+      expect(week.year).toBe(2026);
+      expect(week.week).toBe(48);
+      expect(week.toString()).toBe('2026-W48');
+    });
+
+    it('uses Taipei time: Monday 00:00 in Taipei starts a new week', () => {
+      // 台北 2026-11-22（週日）23:59:59
+      expect(WeekOf.containing(new Date('2026-11-22T15:59:59Z')).toString()).toBe('2026-W47');
+      // 台北 2026-11-23（週一）00:00:00
+      expect(WeekOf.containing(new Date('2026-11-22T16:00:00Z')).toString()).toBe('2026-W48');
+    });
+
+    it('puts late-December days into week 1 of the next year', () => {
+      // 2025-12-29 是週一，和 2026-01-01（週四）同一週
+      expect(WeekOf.containing(new Date('2025-12-29T04:00:00Z')).toString()).toBe('2026-W01');
+    });
+
+    it('puts early-January days into the last week of the previous year', () => {
+      // 2027-01-01 是週五，和 2026-12-31（週四）同一週
+      expect(WeekOf.containing(new Date('2026-12-31T04:00:00Z')).toString()).toBe('2026-W53');
+      expect(WeekOf.containing(new Date('2027-01-01T04:00:00Z')).toString()).toBe('2026-W53');
+      expect(WeekOf.containing(new Date('2027-01-04T04:00:00Z')).toString()).toBe('2027-W01');
+    });
+
+    it('rejects an invalid date', () => {
+      expect(() => WeekOf.containing(new Date('nope'))).toThrow('Invalid date');
+    });
+  });
+
+  describe('parse', () => {
+    it('restores a week from its string form', () => {
+      const week = WeekOf.parse('2026-W48');
+      expect(week.year).toBe(2026);
+      expect(week.week).toBe(48);
+    });
+
+    it('round-trips with toString', () => {
+      expect(WeekOf.parse('2026-W01').toString()).toBe('2026-W01');
+      expect(WeekOf.parse('2026-W53').toString()).toBe('2026-W53');
+    });
+
+    it.each(['abc', '2026-48', '2026-W4', '2026-W048', ' 2026-W48', '2026-w48'])(
+      'rejects malformed string %j',
+      (value) => {
+        expect(() => WeekOf.parse(value)).toThrow('Invalid week');
+      },
+    );
+
+    it('rejects week 0', () => {
+      expect(() => WeekOf.parse('2026-W00')).toThrow('Invalid week');
+    });
+
+    it('rejects week 53 in a year that has only 52 weeks', () => {
+      // 2027 年只有 52 週
+      expect(() => WeekOf.parse('2027-W53')).toThrow('Invalid week');
+      expect(() => WeekOf.parse('2026-W54')).toThrow('Invalid week');
+    });
+  });
+
+  describe('equals', () => {
+    it('is equal when year and week are the same', () => {
+      const a = WeekOf.containing(new Date('2026-11-23T00:00:00Z'));
+      const b = WeekOf.parse('2026-W48');
+      expect(a.equals(b)).toBe(true);
+    });
+
+    it('is not equal for different weeks', () => {
+      expect(WeekOf.parse('2026-W48').equals(WeekOf.parse('2026-W47'))).toBe(false);
+    });
+  });
+});
