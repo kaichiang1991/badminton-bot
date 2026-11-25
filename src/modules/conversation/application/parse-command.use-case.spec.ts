@@ -1,23 +1,5 @@
 import { ParseCommandInput } from './parse-command.input.js';
-import { CommandParser } from '../domain/command-parser.js';
-import { Command } from '../domain/command.js';
-import { CommandDto } from './command.dto.js';
-
-const toDto = (command: Command): CommandDto => {
-  return {
-    type: command.type,
-    guestName: command.guestName,
-  };
-};
-
-class ParseCommandUseCase {
-  execute(input: ParseCommandInput) {
-    const parse = CommandParser.parse(input.text);
-    if (!parse) return null;
-
-    return toDto(parse);
-  }
-}
+import { ParseCommandUseCase } from './parse-command.use-case.js';
 
 const input = (text: string) => ParseCommandInput.of(text);
 
