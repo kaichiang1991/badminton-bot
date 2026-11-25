@@ -1,9 +1,21 @@
 import { ParseCommandInput } from './parse-command.input.js';
 import { CommandParser } from '../domain/command-parser.js';
+import { Command } from '../domain/command.js';
+import { CommandDto } from './command.dto.js';
+
+const toDto = (command: Command): CommandDto => {
+  return {
+    type: command.type,
+    guestName: command.guestName,
+  };
+};
 
 class ParseCommandUseCase {
   execute(input: ParseCommandInput) {
-    return CommandParser.parse(input.text);
+    const parse = CommandParser.parse(input.text);
+    if (!parse) return null;
+
+    return toDto(parse);
   }
 }
 
@@ -20,7 +32,10 @@ describe('ParseCommandUseCase', () => {
   });
 
   it('maps cancel command without guestName to dto', () => {
-    expect(useCase.execute(input('-1'))).toStrictEqual({ type: 'cancel' });
+    expect(useCase.execute(input('-1'))).toStrictEqual({
+      type: 'cancel',
+      guestName: undefined,
+    });
   });
 
   it('returns null when text is not a command', () => {
