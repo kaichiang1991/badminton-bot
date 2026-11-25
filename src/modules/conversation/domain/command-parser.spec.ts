@@ -3,16 +3,16 @@ import { Matcher } from './matcher.js';
 
 const parsing = {
   register: [
-    // +1 / +1 guestName
-    Matcher.regex(/^[+＋]1(?:\s+(?<guestName>.+))?$/u),
+    // +1 / +1 guestName（符號、數字都接受半形與全形）
+    Matcher.regex(/^[+＋][1１](?:\s+(?<guestName>.+))?$/u),
     // guestName +1
-    Matcher.regex(/^(?<guestName>\S+?)\s*[+＋]1$/u),
+    Matcher.regex(/^(?<guestName>\S+?)\s*[+＋][1１]$/u),
   ],
   cancel: [
     // -1 / -1 guestName
-    Matcher.regex(/^[-－]1(?:\s+(?<guestName>.+))?$/u),
+    Matcher.regex(/^[-－][1１](?:\s+(?<guestName>.+))?$/u),
     // guestName -1
-    Matcher.regex(/^(?<guestName>\S+?)\s*[-－]1$/u),
+    Matcher.regex(/^(?<guestName>\S+?)\s*[-－][1１]$/u),
   ],
 } satisfies Record<Command['type'], Matcher[]>;
 
@@ -71,6 +71,35 @@ describe('CommandParser', () => {
         guestName: 'Kai',
       });
     });
+
+    it('accepts full-width plus sign', () => {
+      expect(CommandParser.parse('＋1')).toEqual({ type: 'register' });
+      expect(CommandParser.parse('＋1 Kai')).toEqual({
+        type: 'register',
+        guestName: 'Kai',
+      });
+      expect(CommandParser.parse('Kai ＋1')).toEqual({
+        type: 'register',
+        guestName: 'Kai',
+      });
+      expect(CommandParser.parse('Kai＋1')).toEqual({
+        type: 'register',
+        guestName: 'Kai',
+      });
+    });
+
+    it('accepts full-width digit one', () => {
+      expect(CommandParser.parse('＋１')).toEqual({ type: 'register' });
+      expect(CommandParser.parse('+１')).toEqual({ type: 'register' });
+      expect(CommandParser.parse('＋１ Kai')).toEqual({
+        type: 'register',
+        guestName: 'Kai',
+      });
+      expect(CommandParser.parse('Kai＋１')).toEqual({
+        type: 'register',
+        guestName: 'Kai',
+      });
+    });
   });
 
   describe('cancel', () => {
@@ -100,6 +129,69 @@ describe('CommandParser', () => {
         type: 'cancel',
         guestName: 'Kai',
       });
+    });
+
+    it('accepts full-width minus sign', () => {
+      expect(CommandParser.parse('－1')).toEqual({ type: 'cancel' });
+      expect(CommandParser.parse('－1 Kai')).toEqual({
+        type: 'cancel',
+        guestName: 'Kai',
+      });
+      expect(CommandParser.parse('Kai －1')).toEqual({
+        type: 'cancel',
+        guestName: 'Kai',
+      });
+      expect(CommandParser.parse('Kai－1')).toEqual({
+        type: 'cancel',
+        guestName: 'Kai',
+      });
+    });
+
+    it('accepts full-width digit one', () => {
+      expect(CommandParser.parse('－１')).toEqual({ type: 'cancel' });
+      expect(CommandParser.parse('-１')).toEqual({ type: 'cancel' });
+      expect(CommandParser.parse('－１ Kai')).toEqual({
+        type: 'cancel',
+        guestName: 'Kai',
+      });
+      expect(CommandParser.parse('Kai－１')).toEqual({
+        type: 'cancel',
+        guestName: 'Kai',
+      });
+    });
+  });
+
+  describe('not a command', () => {
+    it('returns null for empty or blank message', () => {
+      expect(CommandParser.parse('')).toBeNull();
+      expect(CommandParser.parse('   ')).toBeNull();
+    });
+
+    it('returns null for normal chat', () => {
+      expect(CommandParser.parse('hello')).toBeNull();
+      expect(CommandParser.parse('明天要打球嗎')).toBeNull();
+    });
+
+    it('returns null when number is not 1', () => {
+      expect(CommandParser.parse('+2')).toBeNull();
+      expect(CommandParser.parse('-2')).toBeNull();
+      expect(CommandParser.parse('Kai +2')).toBeNull();
+      expect(CommandParser.parse('＋２')).toBeNull();
+      expect(CommandParser.parse('＋１０')).toBeNull();
+    });
+
+    it('returns null when sign and number are separated', () => {
+      expect(CommandParser.parse('+ 1')).toBeNull();
+      expect(CommandParser.parse('- 1')).toBeNull();
+    });
+
+    it('returns null when guestName before sign contains whitespace', () => {
+      expect(CommandParser.parse('今天 好累 +1')).toBeNull();
+      expect(CommandParser.parse('今天 好累 -1')).toBeNull();
+    });
+
+    it('returns null when text follows guestName-first command', () => {
+      expect(CommandParser.parse('Kai +1 明天')).toBeNull();
     });
   });
 });
