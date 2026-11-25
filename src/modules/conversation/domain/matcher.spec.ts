@@ -19,6 +19,11 @@ class Matcher {
   equals(toCompare: Matcher): boolean {
     return this.value === toCompare.value;
   }
+
+  matches(text: string) {
+    const trimed = text.trim();
+    return trimed.includes(this.value);
+  }
 }
 
 describe('Matcher', () => {
@@ -38,15 +43,30 @@ describe('Matcher', () => {
       expect(matcher).toBeInstanceOf(Matcher);
     });
 
+    it('throws when empty string', () => {
+      expect(() => Matcher.keyword('')).toThrow('Value cannot be empty');
+      expect(() => Matcher.exact('')).toThrow('Value cannot be empty');
+      expect(() => Matcher.keyword('   ')).toThrow('Value cannot be empty');
+    });
+  });
+
+  describe('keyword', () => {
     it('trims value', () => {
       const toCompare = Matcher.keyword('aaa');
       expect(Matcher.keyword('  aaa  ').equals(toCompare)).toBe(true);
     });
 
-    it('throws when empty string', () => {
-      expect(() => Matcher.keyword('')).toThrow('Value cannot be empty');
-      expect(() => Matcher.exact('')).toThrow('Value cannot be empty');
-      expect(() => Matcher.keyword('   ')).toThrow('Value cannot be empty');
+    it('not contains keyword', () => {
+      expect(Matcher.keyword('a').matches('b')).toBe(false);
+    });
+
+    it('contains keyword', () => {
+      expect(Matcher.keyword('a').matches('aaa')).toBe(true);
+    });
+
+    it('contains with space', () => {
+      expect(Matcher.keyword('a').matches('aaa ')).toBe(true);
+      expect(Matcher.keyword(' a ').matches('aaa ')).toBe(true);
     });
   });
 });
