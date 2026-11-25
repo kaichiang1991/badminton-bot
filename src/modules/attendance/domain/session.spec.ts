@@ -1,23 +1,7 @@
 import { SessionId } from './session-id.js';
 import { WeekOf } from './week-of.js';
-import { AggregateRoot } from '../../../shared/domain/index.js';
 import { SessionOpened } from './session-events.js';
-
-class Session extends AggregateRoot<SessionId> {
-  private constructor(sessionId: SessionId) {
-    super(sessionId);
-  }
-
-  static open(sessionId: SessionId, openAt: Date) {
-    const session = new Session(sessionId);
-    session.recordOpened(session, sessionId, openAt);
-    return session;
-  }
-
-  private recordOpened(session: Session, sessionId: SessionId, openAt: Date) {
-    session.record(new SessionOpened(sessionId.toString(), openAt));
-  }
-}
+import { Session } from './session.js';
 
 const sessionId = SessionId.of('C123', WeekOf.parse('2026-W48'));
 const now = new Date('2026-11-25T04:00:00Z');
