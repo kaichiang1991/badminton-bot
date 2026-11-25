@@ -80,7 +80,8 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 
 - `shared/domain/`：Entity、ValueObject、AggregateRoot（含領域事件記錄）、DomainEvent。
 - `modules/line/`：**已實作**。`POST /webhook` 驗簽 → 轉成內部事件 → 去重（記憶體）→ use case → reply。其他 context 還沒做，所以暫時只回 `ping` → `pong` 和進群招呼。細節見 `src/modules/line/README.md`。
-- `modules/{group,conversation,attendance}/`：只有空的分層資料夾，**尚未實作**。每個 context 底下的 `README.md` 記錄它要做的事。
+- `modules/conversation/`：**實作中**，已完成 domain 的 `Matcher`。進度見 `src/modules/conversation/README.md`。
+- `modules/{group,attendance}/`：只有空的分層資料夾，**尚未實作**。每個 context 底下的 `README.md` 記錄它要做的事。
 - `health/`：`GET /`、`GET /healthz`。
 - 設定：`@nestjs/config`，`AppModule` 用 `ConfigModule.forRoot({ isGlobal: true })` 讀 `.env`。
 - 測試：各檔案旁的單元測試；e2e 有 `/healthz` 和 `/webhook`（`vitest.config.e2e.ts` 給假的 LINE 環境變數，`fetch` 被 mock，不會打到 LINE）。
@@ -90,7 +91,7 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 ## 8. 建議的下一步（依序）
 
 0. ~~**`line` context：webhook 入口、驗簽、事件去重（記憶體）**~~（已完成）
-1. **`conversation` context**：`MessageClassifier`，接到 `HandleIncomingMessageUseCase` 取代 `ping`
+1. **`conversation` context**（進行中，`Matcher` 已完成）：`MessageClassifier`，接到 `HandleIncomingMessageUseCase` 取代 `ping`
 2. **`attendance` context**：`Player`、`Session`、報名相關 use case；需要 `line` 多一個取得群組成員名字的 port
 3. **`group` context**：接 `join` / `leave` 事件
 4. **Postgres repository**：開 Neon / Supabase，實作各 context 的 repository 和去重 store，在各自的 module 換綁定
