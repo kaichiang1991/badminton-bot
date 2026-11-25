@@ -55,10 +55,10 @@ export class HandleIncomingMessageUseCase implements UseCase<
 
     const result = this.messageInterpreter.interpret(event.text);
     if (result) {
+      // 沒有 guestName 代表本人報名 / 取消，不接名字
+      const who = result.guestName ? ` ${result.guestName}` : '';
       const showText =
-        result.type === 'register'
-          ? `新增一個人 ${result.guestName}`
-          : `減少一個人 ${result.guestName}`;
+        result.type === 'register' ? `新增一個人${who}` : `減少一個人${who}`;
       await this.sender.reply(event.replyToken, showText);
     }
   }

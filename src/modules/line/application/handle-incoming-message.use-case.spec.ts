@@ -70,6 +70,8 @@ describe('HandleIncomingMessageUseCase', () => {
     interpreter = new FakeMessageInterpreter({
       '+1 Kai': { type: 'register', guestName: 'Kai' },
       '-1 Kai': { type: 'cancel', guestName: 'Kai' },
+      '+1': { type: 'register' },
+      '-1': { type: 'cancel' },
     });
     useCase = new HandleIncomingMessageUseCase(store, sender, interpreter);
   });
@@ -84,6 +86,12 @@ describe('HandleIncomingMessageUseCase', () => {
     await useCase.execute(text('-1 Kai'));
     expect(sender.replies).toHaveLength(1);
     expect(sender.replies[0]?.text).toContain('Kai');
+  });
+
+  it.each(['+1', '-1'])('replies without "undefined" when %s has no guestName', async (value) => {
+    await useCase.execute(text(value));
+    expect(sender.replies).toHaveLength(1);
+    expect(sender.replies[0]?.text).not.toContain('undefined');
   });
 
   it('replies pong to ping', async () => {
