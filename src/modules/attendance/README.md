@@ -20,6 +20,7 @@
   - `PlayerId.of(value)`，空白丟 `PlayerId cannot be empty`；`value`、`toString()`
   - 只包裝、不產生 id：產生方式之後在 application 層注入，測試才能固定 id
 - `domain/player-events.ts`：`PlayerCreated`、`PlayerLinkedToLine`，欄位只放字串（跨 context 只傳 ID），`eventName` 是字面值型別
+- `domain/session-events.ts`：`SessionOpened`、`AttendanceRegistered`、`AttendanceCancelled`，欄位只放字串，`sessionId` 用 `SessionId.toString()` 的形式
 - `domain/player.ts`：`Player` 聚合根（`rename` 暫緩，其餘完成）
   - `createMember({ id, groupId, displayName, lineUserId, now })`、`createGuest({ id, groupId, displayName, now })`，都記錄 `PlayerCreated`
   - `restore({ id, groupId, displayName, lineUserId })`：從 repository 還原，不驗證、不記錄事件
