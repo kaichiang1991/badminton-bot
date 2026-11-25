@@ -36,20 +36,34 @@ describe('Player', () => {
     expect(player.type).toBe('guest');
   });
 
-  it('restore', ()=> {
+  it('restores a member', () => {
     const player = Player.restore({
       id: PlayerId.of('P1'),
       groupId: 'G1',
       displayName: 'Kai',
       lineUserId: 'U1',
-    })
+    });
 
     expect(player.id.value).toBe('P1');
     expect(player.groupId).toBe('G1');
     expect(player.displayName).toBe('Kai');
     expect(player.lineUserId).toBe('U1');
     expect(player.type).toBe('member');
-  })
+    expect(player.pullEvents()).toEqual([]);
+  });
+
+  it('restores a guest', () => {
+    const player = Player.restore({
+      id: PlayerId.of('P2'),
+      groupId: 'G1',
+      displayName: '小明',
+      lineUserId: null,
+    });
+
+    expect(player.lineUserId).toBeNull();
+    expect(player.type).toBe('guest');
+    expect(player.pullEvents()).toEqual([]);
+  });
 
   describe('events', () => {
     it('records PlayerCreated when creating a member', () => {

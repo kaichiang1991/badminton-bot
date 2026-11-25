@@ -1,6 +1,6 @@
 import { AggregateRoot } from '../../../shared/domain/index.js';
 import { PlayerCreated } from './player-events.js';
-import type { PlayerId } from './player-id.js';
+import { PlayerId } from './player-id.js';
 import type { PlayerType } from './player-type.js';
 
 export class Player extends AggregateRoot<PlayerId> {
@@ -69,5 +69,14 @@ export class Player extends AggregateRoot<PlayerId> {
   }
   get type(): PlayerType {
     return this._lineUserId !== null ? 'member' : 'guest';
+  }
+
+  static restore(params: {
+    id: PlayerId;
+    groupId: string;
+    displayName: string;
+    lineUserId: string | null;
+  }): Player {
+    return new Player(params.id, params.groupId, params.displayName, params.lineUserId);
   }
 }
