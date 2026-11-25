@@ -1,3 +1,4 @@
+import { Injectable } from '@nestjs/common';
 import { Command } from '../domain/command.js';
 import { CommandDto } from './command.dto.js';
 import { ParseCommandInput } from './parse-command.input.js';
@@ -10,8 +11,9 @@ const toDto = (command: Command): CommandDto => {
   };
 };
 
+@Injectable()
 export class ParseCommandUseCase {
-  execute(input: ParseCommandInput) {
+  execute(input: ParseCommandInput): CommandDto | null {
     const parse = CommandParser.parse(input.text);
     if (!parse) return null;
 
