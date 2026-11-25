@@ -81,6 +81,38 @@ describe('Matcher', () => {
     });
   });
 
+  describe('match', () => {
+    it('returns empty groups when keyword matches', () => {
+      expect(Matcher.keyword('a').match('aaa')).toEqual({});
+    });
+
+    it('returns empty groups when exact matches', () => {
+      expect(Matcher.exact('名單').match(' 名單 ')).toEqual({});
+    });
+
+    it('returns null when not matched', () => {
+      expect(Matcher.keyword('a').match('b')).toBeNull();
+      expect(Matcher.exact('a').match('ab')).toBeNull();
+      expect(Matcher.regex(/^a$/).match('ab')).toBeNull();
+    });
+
+    it('returns empty groups when regex has no named group', () => {
+      expect(Matcher.regex(/^a/).match('abc')).toEqual({});
+    });
+
+    it('returns named groups of regex', () => {
+      expect(
+        Matcher.regex(/^\+1\s+(?<guestName>.+)$/).match('+1 Kai'),
+      ).toEqual({ guestName: 'Kai' });
+    });
+
+    it('omits named groups that did not participate in the match', () => {
+      expect(
+        Matcher.regex(/^\+1(?:\s+(?<guestName>.+))?$/).match('+1'),
+      ).toEqual({});
+    });
+  });
+
   describe('equals', () => {
     it('is false across kinds with the same value', () => {
       expect(Matcher.keyword('a').equals(Matcher.exact('a'))).toBe(false);

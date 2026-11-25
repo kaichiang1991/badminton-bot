@@ -44,14 +44,31 @@ export class Matcher extends ValueObject<MatcherProps> {
   }
 
   matches(text: string): boolean {
+    return this.match(text) !== null;
+  }
+
+  /**
+   * 命中時回傳 regex 的 named groups，沒命中回傳 null。
+   * keyword / exact 沒有群組，命中時回傳 {}；沒有參與比對的群組（值為 undefined）不會出現在結果裡。
+   */
+  match(text: string): Record<string, string> | null {
     const trimmed = text.trim();
     switch (this.props.kind) {
       case 'keyword':
-        return trimmed.includes(this.props.value);
+        return trimmed.includes(this.props.value) ? {} : null;
       case 'exact':
-        return trimmed === this.props.value;
-      case 'regex':
-        return new RegExp(this.props.pattern, this.props.flags).test(trimmed);
+        return trimmed === this.props.value ? {} : null;
+      case 'regex': {
+        const result = new RegExp(this.props.pattern, this.props.flags).exec(
+          trimmed,
+        );
+        if (!result) return null;
+        return Object.fromEntries(
+          Object.entries(result.groups ?? {}).filter(
+            (entry): entry is [string, string] => entry[1] !== undefined,
+          ),
+        );
+      }
     }
   }
 }
