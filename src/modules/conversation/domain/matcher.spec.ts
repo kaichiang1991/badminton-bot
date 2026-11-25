@@ -1,6 +1,8 @@
 class Matcher {
-  private constructor(private value: string) {
-    if (value.length === 0) throw new Error('Value cannot be empty');
+  readonly value: string;
+  private constructor(value: string) {
+    this.value = value.trim();
+    if (this.value.length === 0) throw new Error('Value cannot be empty');
   }
   static keyword(value: string) {
     return new Matcher(value);
@@ -12,6 +14,10 @@ class Matcher {
 
   static regex(regExp: RegExp) {
     return new Matcher(regExp.toString());
+  }
+
+  equals(toCompare: Matcher): boolean {
+    return this.value === toCompare.value;
   }
 }
 
@@ -32,9 +38,15 @@ describe('Matcher', () => {
       expect(matcher).toBeInstanceOf(Matcher);
     });
 
+    it('trims value', () => {
+      const toCompare = Matcher.keyword('aaa');
+      expect(Matcher.keyword('  aaa  ').equals(toCompare)).toBe(true);
+    });
+
     it('throws when empty string', () => {
       expect(() => Matcher.keyword('')).toThrow('Value cannot be empty');
       expect(() => Matcher.exact('')).toThrow('Value cannot be empty');
+      expect(() => Matcher.keyword('   ')).toThrow('Value cannot be empty');
     });
   });
 });
