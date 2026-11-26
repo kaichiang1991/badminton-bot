@@ -21,6 +21,7 @@ export class InMemorySessionRepository extends SessionRepository {
   async findById(id: SessionId): Promise<Session | null> {
     return this.sessionMap.get(id.toString()) ?? null;
   }
+
   async save(session: Session): Promise<void> {
     this.sessionMap.set(session.id.toString(), session);
   }
