@@ -3,4 +3,5 @@ export interface RegisterAttendanceResult {
   playerName: string;
   position: number;
   playDate: string;
+  roster: string[];
 }

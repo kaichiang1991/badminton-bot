@@ -113,10 +113,9 @@ export class HandleIncomingMessageUseCase implements UseCase<
   private async onBotLeft(_event: BotLeftGroup): Promise<void> {}
 
   private registrationReply(outcome: RegistrationOutcome): string {
-    // todo 之後要列出整場名單；目前只列這次報名的人
     const roster = [
       outcome.playDate.replaceAll('-', '/'),
-      `${outcome.position}. ${outcome.playerName}`,
+      ...outcome.roster.map((name, index) => `${index + 1}. ${name}`),
     ].join('\n');
 
     if (outcome.status === 'already-registered') {

@@ -3,6 +3,7 @@ export interface RegistrationOutcome {
   playerName: string;
   position: number;
   playDate: string;
+  roster: string[];
 }
 
 export abstract class AttendanceRegistrar {

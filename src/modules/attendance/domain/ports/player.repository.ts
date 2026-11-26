@@ -1,4 +1,5 @@
 import { Player } from '../player.js';
+import { PlayerId } from '../player-id.js';
 
 export abstract class PlayerRepository {
   abstract findByGroupAndLineUserId(
@@ -10,6 +11,8 @@ export abstract class PlayerRepository {
     groupId: string,
     name: string,
   ): Promise<Player | null>;
+
+  abstract findAllByIds(ids: PlayerId[]): Promise<Player[]>;
 
   abstract save(player: Player): Promise<void>;
 }

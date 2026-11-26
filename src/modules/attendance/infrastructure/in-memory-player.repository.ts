@@ -37,6 +37,10 @@ export class InMemoryPlayerRepository extends PlayerRepository {
     );
   }
 
+  async findAllByIds(ids: Player['id'][]): Promise<Player[]> {
+    return this.players.filter((player) => ids.includes(player.id));
+  }
+
   async save(player: Player): Promise<void> {
     const index = this.players.findIndex((p) => p.id.equals(player.id));
     if (index === -1) this.players.push(player);
