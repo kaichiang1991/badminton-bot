@@ -1,5 +1,9 @@
 export class RegisterAttendanceInput {
   readonly kind: 'self' | 'guest';
+  readonly groupId: string;
+  readonly lineUserId?: string;
+  readonly name: string;
+  readonly now: Date;
 
   private constructor(
     kind: 'self' | 'guest',
@@ -11,6 +15,10 @@ export class RegisterAttendanceInput {
     },
   ) {
     this.kind = kind;
+    this.groupId = params.groupId;
+    this.lineUserId = params.lineUserId;
+    this.name = params.name;
+    this.now = params.now;
   }
 
   static self(p: {
