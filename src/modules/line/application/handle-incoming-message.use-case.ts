@@ -57,7 +57,7 @@ export class HandleIncomingMessageUseCase implements UseCase<
     }
   }
 
-  // TODO: 換成 conversation 解析 Command → attendance use case
+  // TODO: cancel
   private async onTextMessage(event: TextMessageReceived): Promise<void> {
     const command = this.messageInterpreter.interpret(event.text);
     if (command) {
