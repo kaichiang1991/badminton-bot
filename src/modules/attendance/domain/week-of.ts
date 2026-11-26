@@ -46,6 +46,12 @@ export class WeekOf extends ValueObject<WeekOfProps> {
     return this.props.week;
   }
 
+  next(): WeekOf {
+    return this.props.week < WeekOf.weeksInYear(this.props.year)
+      ? new WeekOf({ year: this.props.year, week: this.props.week + 1 })
+      : new WeekOf({ year: this.props.year + 1, week: 1 });
+  }
+
   toString(): string {
     return `${this.props.year}-W${String(this.props.week).padStart(2, '0')}`;
   }

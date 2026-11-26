@@ -63,6 +63,34 @@ describe('WeekOf', () => {
     });
   });
 
+  describe('next', () => {
+    it('returns the following week in the same year', () => {
+      expect(WeekOf.parse('2026-W48').next().toString()).toBe('2026-W49');
+    });
+
+    it('rolls over to week 1 of the next year after week 53', () => {
+      // 2026 年有 53 週
+      expect(WeekOf.parse('2026-W53').next().toString()).toBe('2027-W01');
+    });
+
+    it('rolls over to week 1 of the next year after week 52 in a 52-week year', () => {
+      // 2025 年只有 52 週
+      expect(WeekOf.parse('2025-W52').next().toString()).toBe('2026-W01');
+    });
+
+    it('matches the week containing the same time 7 days later', () => {
+      const now = new Date('2026-12-30T04:00:00Z');
+      const sevenDaysLater = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+      expect(WeekOf.containing(now).next().equals(WeekOf.containing(sevenDaysLater))).toBe(true);
+    });
+
+    it('does not change the original week', () => {
+      const week = WeekOf.parse('2026-W48');
+      week.next();
+      expect(week.toString()).toBe('2026-W48');
+    });
+  });
+
   describe('equals', () => {
     it('is equal when year and week are the same', () => {
       const a = WeekOf.containing(new Date('2026-11-23T00:00:00Z'));
