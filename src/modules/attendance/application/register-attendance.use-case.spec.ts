@@ -36,7 +36,7 @@ class RegisterAttendanceUseCase implements UseCase<
           now: input.now,
         });
 
-      await this.playerRepository.save(player);
+      !existing && (await this.playerRepository.save(player));
     }
     //   todo: guest
   }
@@ -85,6 +85,30 @@ describe('RegisterAttendanceUseCase', () => {
         displayName: 'MemberName',
         lineUserId: 'L1',
       });
+    });
+
+    it("don't create a member and use restore id when player already exists", async () => {
+      const existingPlayer = Player.restore({
+        id: PlayerId.of('P1'),
+        groupId: 'G1',
+        displayName: 'MemberName',
+        lineUserId: 'L1',
+      });
+      const playerRepository = InMemoryPlayerRepository.with(existingPlayer);
+      const save = vi.spyOn(playerRepository, 'save');
+      const playerIdGenerator = new FixedPlayerIdGenerator();
+      const next = vi.spyOn(playerIdGenerator, 'next');
+
+      const useCase = new RegisterAttendanceUseCase(
+        InMemorySessionRepository.empty(),
+        playerRepository,
+        playerIdGenerator,
+      );
+
+      await useCase.execute(input('self'));
+
+      expect(next).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
     });
   });
 
