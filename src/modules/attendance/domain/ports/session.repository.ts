@@ -1,7 +1,8 @@
 import { Session } from '../session.js';
+import { SessionId } from '../session-id.js';
 
 export abstract class SessionRepository {
-  abstract findById(id: string): Promise<Session | null>;
+  abstract findById(id: SessionId): Promise<Session | null>;
 
   abstract save(session: Session): Promise<void>;
 }
