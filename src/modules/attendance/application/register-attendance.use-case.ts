@@ -35,7 +35,7 @@ export class RegisterAttendanceUseCase implements UseCase<
   async execute(
     input: RegisterAttendanceInput,
   ): Promise<RegisterAttendanceResult> {
-    let existing: Player | null = null;
+    let existing: Player | null;
     let player: Player;
     if (input.kind === 'self') {
       existing = await this.playerRepository.findByGroupAndLineUserId(
