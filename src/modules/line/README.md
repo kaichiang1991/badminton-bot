@@ -40,7 +40,7 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 | infrastructure | `line-messaging.client.ts` | `MessageSender` 實作，直接用 `fetch` 打 reply API（不用 `@line/bot-sdk`） |
 | infrastructure | `in-memory-processed-event.store.ts` | `ProcessedEventStore` 實作，記最近 5,000 筆 |
 | infrastructure | `conversation-message-interpreter.ts` | `MessageInterpreter` 實作：呼叫 conversation 的 `ParseCommandUseCase`，回傳 `LineCommand`（形狀和 `CommandDto` 一樣時直接回傳，不一樣時才寫轉換） |
-| application | `ports/attendance-registrar.ts` | port：`findMemberName`、`registerSelf`、`registerGuest`，回傳 line 自己的 `RegistrationOutcome`（`registered` / `already-registered`、`playerName`、`position`） |
+| application | `ports/attendance-registrar.ts` | port：`findMemberName`、`registerSelf`、`registerGuest`，回傳 line 自己的 `RegistrationOutcome`（`registered` / `already-registered`、`playerName`、`position`、`playDate`） |
 | application | `ports/member-profile-fetcher.ts` | port：`fetchDisplayName(groupId, userId)`，取群組成員在 LINE 的名字 |
 | infrastructure | `attendance-registrar.adapter.ts` | `AttendanceRegistrar` 實作：呼叫 attendance 的 `FindMemberUseCase`、`RegisterAttendanceUseCase`（結果形狀一樣，直接回傳） |
 | infrastructure | `member-profile-fetcher.adapter.ts` | `MemberProfileFetcher` 實作：`GET /v2/bot/group/{groupId}/member/{userId}`（不算訊息額度）；非 2xx 丟 `LineApiError`，沒有 `displayName` 丟錯 |
@@ -74,7 +74,16 @@ port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，ab
 
 - 代報放在 `userId` 檢查之前：沒同意提供資料的人還是可以幫朋友代報。
 - 先 `findMemberName` 再打 LINE API：只有第一次報名才需要一次額外的網路呼叫。
-- 回覆由 `registrationReply` 依 `RegistrationOutcome.status` 決定：`registered` 與 `already-registered` 文字不同，都帶 `playerName`。重複報名不是錯誤，不用 try/catch。
+- 回覆由 `registrationReply` 組出來，內容是「報名的那一場的打球日」加上「這次報名的人在名單上的順位」：
+
+  ```
+  2026/11/25
+  3. 小明
+  ```
+
+  - 日期來自 `RegistrationOutcome.playDate`（`YYYY-MM-DD`，由 `attendance` 算好），`line` 只負責換成 `YYYY/MM/DD`。
+  - 編號是 `RegistrationOutcome.position`。**目前只列這次報名的人**，之後要改成列出整場名單（需要 `attendance` 提供名單）。
+  - `already-registered` 會在前面多一行 `小明 已經在名單上囉！`。重複報名不是錯誤，不用 try/catch。
 - profile API 失敗時不在 use case 裡接：錯誤往外丟，controller 記 log 並回 200，使用者不會收到回覆（事件已記為處理過，重送也不會再試）。
 
 ## 設計決定

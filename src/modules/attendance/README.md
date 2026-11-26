@@ -36,7 +36,7 @@
   - `cancel(playerId, now)`：未報名丟 `NotRegisteredError`，記錄 `AttendanceCanceled`；取消後再報名排到最後（移除後重新 push）
   - `roster` getter：回傳依 `registeredAt` 排序的 `Attendance` copy，外部改不到內部狀態
   - `restore({ id, attendances })`：從 repository 還原，不驗證、不記錄事件，傳入的陣列會複製一份
-- `domain/play-schedule.ts`：`PlaySchedule` 值物件與 `PLAY_SCHEDULE`（寫死週三），`sessionWeekFor(now)` 算目前場次的週
+- `domain/play-schedule.ts`：`PlaySchedule` 值物件與 `PLAY_SCHEDULE`（寫死週三），`sessionWeekFor(now)` 算目前場次的週，`playDateOf(week)` 算那一週的打球日（`YYYY-MM-DD`，底層是 `WeekOf.dateOf(isoWeekday)`）
 - `domain/ports/`：`PlayerRepository`（`findByGroupAndLineUserId`、`findGuestByName`、`save`）、`SessionRepository`（`findById`、`save`）
 - `infrastructure/`：`InMemoryPlayerRepository`、`InMemorySessionRepository`（`empty()` / `with(...)`，測試也直接用它們當 fake）、`UuidPlayerIdGenerator`
 - `application/ports/player-id-generator.ts`：`PlayerIdGenerator` port，測試用固定序號的 fake
@@ -45,7 +45,7 @@
   - `RegisterAttendanceInput.self({ groupId, lineUserId, displayName, now })` / `.guest({ groupId, guestName, now })`
   - self 用 `findByGroupAndLineUserId`、guest 用 `findGuestByName` 找 Player，找不到才 `createMember` / `createGuest` 並存檔（既有的不重存）
   - `PLAY_SCHEDULE.sessionWeekFor(now)` 算 `SessionId`，找不到就 `Session.open`
-  - 回傳 `RegisterAttendanceResult`：`{ status: 'registered' | 'already-registered', playerName, position }`；`AlreadyRegisteredError` 在 use case 內轉成 `already-registered`，此時不存 session（`register` 先檢查再修改，session 沒變）
+  - 回傳 `RegisterAttendanceResult`：`{ status: 'registered' | 'already-registered', playerName, position, playDate }`，`playDate` 是報名那一場的打球日（台北日期 `YYYY-MM-DD`）；`AlreadyRegisteredError` 在 use case 內轉成 `already-registered`，此時不存 session（`register` 先檢查再修改，session 沒變）
   - `playerName` 用 repository 裡的名字，不是這次 input 的名字（`rename` 還沒做）
 - `attendance.module.ts`：repository 綁 in-memory（`useValue`，全 app 共用一份），`PlayerIdGenerator` 綁 `UuidPlayerIdGenerator`；export `FindMemberUseCase`、`RegisterAttendanceUseCase`
 

@@ -181,6 +181,7 @@ LINE webhook
 2. `PlaySchedule.sessionWeekFor(now)` → `SessionId.of(groupId, week)` → `findById`，沒有就 `Session.open`
 3. `session.register(player.id, now)`：`AlreadyRegisteredError` 轉成 `already-registered`
 4. 存檔，回 `registered`
+5. 結果帶 `position`（名單上的順位）與 `playDate`（那一場的打球日，`PlaySchedule.playDateOf(week)`）；`line` 用它們回覆 `2026/11/25\n3. 小明`。目前只列這次報名的人，之後改成整場名單
 
 `now` 用 webhook 事件的 `occurredAt`；`PlayerId` 由 `PlayerIdGenerator` port（`application/ports/`）產生，測試可固定。
 
