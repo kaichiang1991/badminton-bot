@@ -55,8 +55,7 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
     displayName: string;
     now: Date;
   }[] = [];
-  readonly guestCalls: { groupId: string; guestName: string; now: Date }[] =
-    [];
+  readonly guestCalls: { groupId: string; guestName: string; now: Date }[] = [];
 
   findMemberName(): Promise<string | null> {
     return Promise.resolve(this.memberName);
@@ -228,5 +227,102 @@ describe('HandleIncomingMessageUseCase', () => {
     );
     await useCase.execute(text('ping'));
     expect(sender.replies).toEqual([]);
+  });
+
+  describe('register', () => {
+    describe('with a guestName', () => {
+      it('registers the guest with the group and the event time', async () => {
+        await useCase.execute(text('+1 Kai'));
+
+        expect(attendance.guestCalls).toEqual([
+          { groupId: 'C123', guestName: 'Kai', now: base.occurredAt },
+        ]);
+        expect(attendance.selfCalls).toEqual([]);
+      });
+
+      it('does not look up the LINE profile', async () => {
+        await useCase.execute(text('+1 Kai'));
+
+        expect(profiles.calls).toEqual([]);
+      });
+
+      it('still works when the sender has no userId', async () => {
+        await useCase.execute(text('+1 Kai', { userId: null }));
+
+        expect(attendance.guestCalls).toHaveLength(1);
+        expect(sender.replies[0]?.text).toContain('Kai');
+      });
+    });
+
+    describe('without a guestName（本人）', () => {
+      it('fetches the LINE display name for a first-time member', async () => {
+        attendance.memberName = null;
+
+        await useCase.execute(text('+1'));
+
+        expect(profiles.calls).toEqual([{ groupId: 'C123', userId: 'U456' }]);
+        expect(attendance.selfCalls).toEqual([
+          {
+            groupId: 'C123',
+            lineUserId: 'U456',
+            displayName: 'LINE 名字',
+            now: base.occurredAt,
+          },
+        ]);
+        expect(attendance.guestCalls).toEqual([]);
+      });
+
+      it('reuses the stored name for an existing member without calling LINE', async () => {
+        attendance.memberName = '阿凱';
+
+        await useCase.execute(text('+1'));
+
+        expect(profiles.calls).toEqual([]);
+        expect(attendance.selfCalls[0]?.displayName).toBe('阿凱');
+      });
+
+      it('replies with the player name', async () => {
+        attendance.memberName = '阿凱';
+
+        await useCase.execute(text('+1'));
+
+        expect(sender.replies).toHaveLength(1);
+        expect(sender.replies[0]?.replyToken).toBe('RT1');
+        expect(sender.replies[0]?.text).toContain('阿凱');
+      });
+
+      it('replies without registering when the sender has no userId', async () => {
+        await useCase.execute(text('+1', { userId: null }));
+
+        expect(attendance.selfCalls).toEqual([]);
+        expect(profiles.calls).toEqual([]);
+        expect(sender.replies).toHaveLength(1);
+      });
+
+      it('does not reply when the LINE profile lookup fails', async () => {
+        profiles.fetchDisplayName = () =>
+          Promise.reject(new Error('LINE profile down'));
+
+        await expect(useCase.execute(text('+1'))).rejects.toThrow(
+          'LINE profile down',
+        );
+
+        expect(attendance.selfCalls).toEqual([]);
+        expect(sender.replies).toEqual([]);
+      });
+    });
+
+    it('replies differently when the player is already registered', async () => {
+      await useCase.execute(text('+1 Kai'));
+
+      attendance.status = 'already-registered';
+      await useCase.execute(
+        text('+1 Kai', { eventId: 'EVT2', replyToken: 'RT2' }),
+      );
+
+      expect(sender.replies).toHaveLength(2);
+      expect(sender.replies[1]?.text).toContain('Kai');
+      expect(sender.replies[1]?.text).not.toBe(sender.replies[0]?.text);
+    });
   });
 });

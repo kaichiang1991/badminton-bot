@@ -70,7 +70,7 @@ export class HandleIncomingMessageUseCase implements UseCase<
     // 沒有 guestName 代表本人報名 / 取消，不接名字
     switch (command.type) {
       case 'register':
-        return `新增一個人${command.guestName ? ` ${command.guestName}` : ''}`;
+        return this.register(command, event);
       case 'cancel':
         return `減少一個人${command.guestName ? ` ${command.guestName}` : ''}`;
       case 'ping':
@@ -82,6 +82,20 @@ export class HandleIncomingMessageUseCase implements UseCase<
     }
   }
 
+  private async register(
+    command: LineCommand,
+    event: TextMessageReceived,
+  ): Promise<string> {
+    if (command.type !== 'register') return '';
+
+    if (!!command.guestName) {
+      await this.registerGuest(command.guestName, event);
+    } else {
+    }
+
+    return `新增一個人${command.guestName ? ` ${command.guestName}` : ''}`;
+  }
+
   // TODO: 呼叫 group context 的 use case 記錄群組
   private async onBotJoined(event: BotJoinedGroup): Promise<void> {
     await this.sender.reply(event.replyToken, JOIN_GREETING);
@@ -89,4 +103,12 @@ export class HandleIncomingMessageUseCase implements UseCase<
 
   // TODO: 呼叫 group context 的 use case；leave 沒有 replyToken，不能回覆
   private async onBotLeft(_event: BotLeftGroup): Promise<void> {}
+
+  private async registerGuest(guestName: string, event: TextMessageReceived) {
+    await this.attendance.registerGuest({
+      groupId: event.groupId,
+      guestName,
+      now: event.occurredAt,
+    });
+  }
 }
