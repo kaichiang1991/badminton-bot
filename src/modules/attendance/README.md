@@ -2,7 +2,7 @@
 
 記錄每週打球的人：球員（`Player`）、每週場次（`Session`）、報名與取消。
 
-**狀態：實作中**（domain、in-memory repository、`FindMemberUseCase`、`RegisterAttendanceUseCase` 完成；接下來是 `line` 串接 `+1`，之後 `CancelAttendanceUseCase`、`GetWeeklyRosterUseCase`）
+**狀態：實作中**（domain、in-memory repository、`FindMemberUseCase`、`RegisterAttendanceUseCase` 完成，`line` 的 `+1` 已接上；接下來是 `CancelAttendanceUseCase`、`GetWeeklyRosterUseCase`）
 
 ## 已完成
 
@@ -130,7 +130,7 @@ await sessionRepository.save(session)
 5. ~~`application/find-member.use-case.ts`：`FindMemberUseCase`~~
 6. ~~`application/register-attendance.use-case.ts`：本人與代報都完成；`AlreadyRegisteredError` 轉成結果 DTO（`line` 不能 import `attendance` 的 domain）~~
 7. ~~`attendance.module.ts`：綁定介面到 in-memory 實作，export `FindMemberUseCase`、`RegisterAttendanceUseCase`~~
-8. `line`：`register` 時先 `FindMemberUseCase`，找不到才用 LINE profile API 取名字，再呼叫 `RegisterAttendanceUseCase`（取代現在的固定文字）← **進行中**：`line` 的 `AttendanceRegistrar` / `MemberProfileFetcher` port 與 adapter 已完成，剩 module 綁定與 `HandleIncomingMessageUseCase` 的流程（見 `src/modules/line/README.md`）
+8. ~~`line`：`register` 時先 `FindMemberUseCase`，找不到才用 LINE profile API 取名字，再呼叫 `RegisterAttendanceUseCase`（取代固定文字）~~（流程見 `src/modules/line/README.md` 的「`+1` 的流程」；還沒接測試用官方帳號實測）
 
 ### 待整理
 

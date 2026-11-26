@@ -80,21 +80,21 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 
 - `shared/domain/`：Entity、ValueObject、AggregateRoot（含領域事件記錄）、DomainEvent。
 - `shared/application/`：`UseCase<Input, Output>` interface，各 use case `implements` 它。
-- `modules/line/`：**已實作**。`POST /webhook` 驗簽 → 轉成內部事件 → 去重（記憶體）→ use case → reply。`attendance` 還沒做，文字訊息經 `MessageInterpreter` port 交給 conversation 解析：`ping` → `pong`，`+1` / `-1` 暫時回固定文字（不記錄報名）；另有進群招呼。細節與已知問題見 `src/modules/line/README.md`。
+- `modules/line/`：**已實作**。`POST /webhook` 驗簽 → 轉成內部事件 → 去重（記憶體）→ use case → reply。文字訊息經 `MessageInterpreter` port 交給 conversation 解析：`ping` → `pong`；`+1` / `+1 小明` 經 `AttendanceRegistrar`、`MemberProfileFetcher` port 交給 attendance 報名並回結果；`-1` 暫時回固定文字（不記錄）；另有進群招呼。細節與已知問題見 `src/modules/line/README.md`。
 - `modules/conversation/`：**實作中**，domain 的 `Matcher`、`CommandParser`（`+1` / `-1`、`ping`）已完成，application 的 `ParseCommandUseCase` 由 `ConversationModule` export（`ReplyRule` 已移除，回覆全部走 `Command`）。進度見 `src/modules/conversation/README.md`。
-- `modules/attendance/`：**實作中**，domain（`Player`、`Session`、`WeekOf`、`PlaySchedule` 等）、in-memory repository、`FindMemberUseCase`、`RegisterAttendanceUseCase`（本人 / 代報）已完成，由 `AttendanceModule` export。`line` 這邊的 `AttendanceRegistrar`、`MemberProfileFetcher`（LINE 群組成員 profile API）port 與 adapter 已完成，還沒綁進 `LineModule`、use case 也還沒用到。進度見 `src/modules/attendance/README.md`。
+- `modules/attendance/`：**實作中**，domain（`Player`、`Session`、`WeekOf`、`PlaySchedule` 等）、in-memory repository、`FindMemberUseCase`、`RegisterAttendanceUseCase`（本人 / 代報）已完成，由 `AttendanceModule` export。`line` 的 `+1` 已接上（`AttendanceRegistrar`、`MemberProfileFetcher` 綁進 `LineModule`，`HandleIncomingMessageUseCase` 先 `FindMemberUseCase`、找不到才打 LINE 群組成員 profile API）。進度見 `src/modules/attendance/README.md`。
 - `modules/group/`：只有空的分層資料夾，**尚未實作**。`README.md` 記錄它要做的事。
 - `health/`：`GET /`、`GET /healthz`。
 - 設定：`@nestjs/config`，`AppModule` 用 `ConfigModule.forRoot({ isGlobal: true })` 讀 `.env`。
 - 測試：各檔案旁的單元測試；e2e 有 `/healthz` 和 `/webhook`（`vitest.config.e2e.ts` 給假的 LINE 環境變數，`fetch` 被 mock，不會打到 LINE）。
-- 已用 cloudflared 接測試用官方帳號實測過：進群招呼、`ping` → `pong` 都正常。
+- 已用 cloudflared 接測試用官方帳號實測過：進群招呼、`ping` → `pong` 都正常。`+1` 報名**還沒實測**（只有單元測試與 e2e）。
 - 已移除 `nest new` 預設的 `@nestjs/observe`；production 的 log / 錯誤看 Cloud Run 的 Cloud Logging / Error Reporting。
 
 ## 8. 建議的下一步（依序）
 
 0. ~~**`line` context：webhook 入口、驗簽、事件去重（記憶體）**~~（已完成）
 1. **`conversation` context**（進行中，`+1` / `-1`、`ping` 已接到 `HandleIncomingMessageUseCase`）：剩 `名單`（`show-roster`），回覆要等 `attendance` 的 `GetWeeklyRosterUseCase`
-2. **`attendance` context**（進行中，`RegisterAttendanceUseCase` 已完成）：`line` 串接 `+1` 進行中（port / adapter 完成，剩 `LineModule` 綁定與 `HandleIncomingMessageUseCase` 流程），之後 `CancelAttendanceUseCase`、`GetWeeklyRosterUseCase`
+2. **`attendance` context**（進行中，`RegisterAttendanceUseCase` 已完成，`line` 的 `+1` 已接上、待實測）：接下來 `CancelAttendanceUseCase`（接 `-1`）、`GetWeeklyRosterUseCase`
 3. **`group` context**：接 `join` / `leave` 事件
 4. **Postgres repository**：開 Neon / Supabase，實作各 context 的 repository 和去重 store，在各自的 module 換綁定
 5. **部署**：確認 Cloud Run 環境變數已設定、`gcloud run deploy`，把 Cloud Run 網址 + `/webhook` 填到 LINE Developers Console

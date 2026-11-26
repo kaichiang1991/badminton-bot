@@ -2,9 +2,15 @@
 
 LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業務邏輯**。
 
-**狀態：已實作 webhook 到 reply 的整條流程。** `attendance` 還沒做，所以 use case 暫時只處理：文字訊息經 `MessageInterpreter` 解析成 `LineCommand` 後，`ping` 回 `pong`、`+1` / `-1` 回固定文字（不記錄報名）；進群招呼（程式裡標了 `TODO`）。回覆文字由 `replyTextFor` 用 `switch` 分派，`LineCommand` 新增種類卻沒處理時編譯會失敗。
+**狀態：已實作 webhook 到 reply 的整條流程。** 文字訊息經 `MessageInterpreter` 解析成 `LineCommand` 後，由 `handleCommand` 用 `switch` 分派（`LineCommand` 新增種類卻沒處理時編譯會失敗）：
 
-**`+1` 串接進行中**：`AttendanceRegistrar`、`MemberProfileFetcher` 的 port 與 adapter（含測試）已完成，還沒綁進 `line.module.ts`，`HandleIncomingMessageUseCase` 也還沒用到。
+- `ping`：回 `pong`
+- `+1` / `+1 小明`：**已接到 `attendance`**，真的記錄報名，回覆用報名結果組出來（見下方「`+1` 的流程」）
+- `-1` / `-1 小明`：還是回固定文字（不記錄），等 `attendance` 的 `CancelAttendanceUseCase`
+
+另有進群招呼（程式裡標了 `TODO`）。
+
+`+1` 目前只有單元測試與 e2e 驗證過，**還沒接測試用官方帳號實測**（第一次會真的打群組成員 profile API）。
 
 ## 職責
 
@@ -20,7 +26,7 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 | 層 | 檔案 | 說明 |
 |---|---|---|
 | — | `line.config.ts` | `registerAs('line')` 讀 `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`，缺值時啟動失敗 |
-| — | `line.module.ts` | 把 port 綁到實作 |
+| — | `line.module.ts` | 把 port 綁到實作；import `ConversationModule`、`AttendanceModule` |
 | presentation | `line-webhook.controller.ts` | `POST /webhook`，依序把事件交給 use case |
 | presentation | `line-signature.guard.ts` | 驗簽（`verifySignature` 純函式 + guard） |
 | presentation | `line-webhook.dto.ts` | LINE webhook body 的型別，只定義用得到的欄位 |
@@ -30,7 +36,7 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 | application | `ports/processed-event-store.ts` | port：`markIfNew(eventId)`，檢查與記錄必須是原子操作 |
 | application | `ports/message-interpreter.ts` | port：`interpret(text)` → `LineCommand \| null` |
 | application | `line-command.ts` | line 自己的指令型別（不直接用 conversation 的 `CommandDto`） |
-| application | `handle-incoming-message.use-case.ts` | 去重後分派，唯一協調其他 context 的地方 |
+| application | `handle-incoming-message.use-case.ts` | 去重後分派，唯一協調其他 context 的地方（透過 port：`MessageInterpreter`、`AttendanceRegistrar`、`MemberProfileFetcher`） |
 | infrastructure | `line-messaging.client.ts` | `MessageSender` 實作，直接用 `fetch` 打 reply API（不用 `@line/bot-sdk`） |
 | infrastructure | `in-memory-processed-event.store.ts` | `ProcessedEventStore` 實作，記最近 5,000 筆 |
 | infrastructure | `conversation-message-interpreter.ts` | `MessageInterpreter` 實作：呼叫 conversation 的 `ParseCommandUseCase`，回傳 `LineCommand`（形狀和 `CommandDto` 一樣時直接回傳，不一樣時才寫轉換） |
@@ -50,7 +56,26 @@ port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，ab
 - 非文字訊息（貼圖、圖片…）
 - 不認得的事件類型（`follow`、`memberJoined`…），需要時再加
 
-群組訊息的 `userId` 在使用者沒同意時不存在，轉成 `null`；之後 `+1` 要處理這種情況。
+群組訊息的 `userId` 在使用者沒同意時不存在，轉成 `null`；本人 `+1` 遇到時回 `MISSING_USER_ID_REPLY`，不報名（代報不受影響）。
+
+## `+1` 的流程
+
+`HandleIncomingMessageUseCase.register`，`now` 一律用 `event.occurredAt`（使用者送出訊息的時間，測試也不用 mock 時鐘）：
+
+```
+有 guestName？
+├─ 有（代報）→ AttendanceRegistrar.registerGuest，不需要 userId、不打 LINE API
+└─ 沒有（本人）
+    ├─ userId 是 null → 回 MISSING_USER_ID_REPLY，結束
+    └─ findMemberName 找得到 → 用存好的名字
+       找不到 → MemberProfileFetcher.fetchDisplayName 問 LINE
+       → AttendanceRegistrar.registerSelf
+```
+
+- 代報放在 `userId` 檢查之前：沒同意提供資料的人還是可以幫朋友代報。
+- 先 `findMemberName` 再打 LINE API：只有第一次報名才需要一次額外的網路呼叫。
+- 回覆由 `registrationReply` 依 `RegistrationOutcome.status` 決定：`registered` 與 `already-registered` 文字不同，都帶 `playerName`。重複報名不是錯誤，不用 try/catch。
+- profile API 失敗時不在 use case 裡接：錯誤往外丟，controller 記 log 並回 200，使用者不會收到回覆（事件已記為處理過，重送也不會再試）。
 
 ## 設計決定
 
@@ -66,6 +91,6 @@ port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，ab
 |---|---|---|
 | `bot-joined` | 回招呼語 | `group` 的 use case |
 | `bot-left` | 不做事（沒有 replyToken） | `group` 的 use case |
-| `text-message` | 經 `MessageInterpreter` 解析：`ping` 回 `pong`；`+1` / `-1` 回固定文字；不是指令就忽略 | `conversation` 解析成 `Command` → 交給 `attendance` 並組回覆（`ping` 直接回 `pong`）、不是指令就忽略 |
+| `text-message` | 經 `MessageInterpreter` 解析：`ping` 回 `pong`；`+1` 交給 `attendance` 報名並回結果；`-1` 回固定文字；不是指令就忽略 | `-1`、`名單` 也交給 `attendance` 並組回覆 |
 
 完整流程見 `docs/domain.md` §6。

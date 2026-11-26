@@ -50,7 +50,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 
 | Context | 職責 | 存資料 | 狀態 |
 |---|---|---|---|
-| `line` | Anti-Corruption Layer：驗簽、`webhookEventId` 去重、把 LINE JSON 轉成內部訊息、reply / push。**不放業務邏輯** | 去重紀錄 | 已實作（`ping` 回 `pong`，`+1` / `-1` 暫時回固定文字） |
+| `line` | Anti-Corruption Layer：驗簽、`webhookEventId` 去重、把 LINE JSON 轉成內部訊息、reply / push。**不放業務邏輯** | 去重紀錄 | 已實作（`ping` 回 `pong`，`+1` 交給 `attendance` 報名，`-1` 暫時回固定文字） |
 | `group` | bot 進出群組 | 是 | 未實作 |
 | `conversation` | 解析指令 | 否 | 實作中 |
 | `attendance` | 球員、每週場次、報名 | 是 | 實作中（domain 完成） |
@@ -166,7 +166,7 @@ LINE webhook
 ```
 
 **`+1`（本人）**：由 `line` 協調，`attendance` 不認識 LINE
-1. `line`：`event.userId` 是 `null` 就無法報名本人（回提示或不回）
+1. `line`：`event.userId` 是 `null` 就無法報名本人，回提示文字（`MISSING_USER_ID_REPLY`）
 2. `line` → `FindMemberUseCase(groupId, userId)`：找到就用它的 `displayName`
 3. 找不到：`line` 的 `MemberProfileFetcher` 打 LINE 群組成員 profile API 取 displayName（不算訊息額度）
 4. `line` → `RegisterAttendanceUseCase`（`RegisterAttendanceInput.self({ groupId, lineUserId, displayName, now })`）
@@ -186,6 +186,6 @@ LINE webhook
 
 ## 7. 下一步
 
-1. `attendance`：`PlaySchedule`、repository（in-memory）、`FindMemberUseCase`、`RegisterAttendanceUseCase`，接到 `line`（含 `MemberProfileFetcher`）
+1. ~~`attendance`：`PlaySchedule`、repository（in-memory）、`FindMemberUseCase`、`RegisterAttendanceUseCase`，接到 `line`（含 `MemberProfileFetcher`）~~（已完成，`+1` 待接測試帳號實測）
 2. `CancelAttendanceUseCase`、`GetWeeklyRosterUseCase`，`conversation` 補 `名單`
 3. Postgres repository
