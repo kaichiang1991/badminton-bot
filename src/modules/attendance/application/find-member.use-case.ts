@@ -5,7 +5,7 @@ import { PlayerRepository } from '../domain/ports/player-repository.js';
 import { Player } from '../domain/player.js';
 
 const toDto = (player: Player): MemberDto => ({
-  lineUserId: player.lineUserId!,
+  playerId: player.id.value,
   displayName: player.displayName,
 });
 

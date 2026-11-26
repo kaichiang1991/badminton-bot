@@ -39,7 +39,7 @@ describe('FindMemberUseCase', () => {
     const useCase = new FindMemberUseCase(FakePlayerRepository.of('found'));
 
     expect(await useCase.execute(input())).toEqual({
-      lineUserId: 'L1',
+      playerId: 'P1',
       displayName: 'Test',
     });
   });

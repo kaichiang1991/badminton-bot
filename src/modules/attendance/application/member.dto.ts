@@ -1,4 +1,4 @@
 export interface MemberDto {
-  lineUserId: string;
+  playerId: string;
   displayName: string;
 }
