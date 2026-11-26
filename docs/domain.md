@@ -136,7 +136,8 @@ attendance (bounded context)
 - 一個 use case（例如 `+1`）會依序存 Player 和 Session 兩個聚合，但不放在同一個 domain 交易裡。
 
 ### Repository（port，`domain/ports/`）
-- `PlayerRepository`：`findById`、`findByGroupAndLineUserId`、`findGuestByName`、`findByIds`、`save`
+- `PlayerRepository`：`findById`（尚未實作）、`findByGroupAndLineUserId`、`findGuestByName`、`findAllByIds`、`save`
+  - `findAllByIds(ids)`：一次找一批球員（組名單用），找不到的略過、不保證順序
 - `SessionRepository`：`findById`、`save`
 - 回傳聚合（`Player`、`Session`），不回傳 DTO；轉成 DTO 是 use case 的事
 - 先綁 in-memory 實作，換 Postgres 時只改 `attendance.module.ts`
@@ -181,7 +182,10 @@ LINE webhook
 2. `PlaySchedule.sessionWeekFor(now)` → `SessionId.of(groupId, week)` → `findById`，沒有就 `Session.open`
 3. `session.register(player.id, now)`：`AlreadyRegisteredError` 轉成 `already-registered`
 4. 存檔，回 `registered`
-5. 結果帶 `position`（名單上的順位）與 `playDate`（那一場的打球日，`PlaySchedule.playDateOf(week)`）；`line` 用它們回覆 `2026/11/25\n3. 小明`。目前只列這次報名的人，之後改成整場名單
+5. 結果帶 `playDate`（那一場的打球日，`PlaySchedule.playDateOf(week)`）、`roster`（整場名單的名字，依報名時間排序）與 `position`（這次報名的人在名單上的順位）。`registered` 與 `already-registered` 都帶完整名單
+   - 名字用 `PlayerRepository.findAllByIds(session.roster 的 id)` 一次查回來，再照 `session.roster` 的順序排（repository 不保證順序）
+   - session 裡有 `playerId` 卻找不到 `Player` 時丟錯（資料壞了），不回空白
+6. `line` 用 `playDate` 與 `roster` 回覆 `2026/11/25\n1. 小明\n2. 阿華`
 
 `now` 用 webhook 事件的 `occurredAt`；`PlayerId` 由 `PlayerIdGenerator` port（`application/ports/`）產生，測試可固定。
 
