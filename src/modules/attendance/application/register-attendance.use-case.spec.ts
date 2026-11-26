@@ -58,19 +58,20 @@ class RegisterAttendanceUseCase implements UseCase<
   }
 }
 
-const NOW = new Date('2026-11-25T04:00:00Z'); // 2026-W48
-const input = (kind: RegisterAttendanceInput['kind']) =>
+const NOW = new Date('2026-11-25T04:00:00Z'); // 台北週三 12:00，2026-W48
+const THURSDAY = new Date('2026-11-25T16:00:00Z'); // UTC 仍是週三，台北已是週四 00:00
+const input = (kind: RegisterAttendanceInput['kind'], now: Date = NOW) =>
   kind === 'self'
     ? RegisterAttendanceInput.self({
         groupId: 'G1',
         lineUserId: 'L1',
         displayName: 'MemberName',
-        now: NOW,
+        now,
       })
     : RegisterAttendanceInput.guest({
         groupId: 'G1',
         guestName: 'Guest',
-        now: NOW,
+        now,
       });
 
 class FixedPlayerIdGenerator extends PlayerIdGenerator {
@@ -147,6 +148,28 @@ describe('RegisterAttendanceUseCase', () => {
       expect(session?.roster.map((attendance) => attendance.id.value)).toEqual([
         'P1',
       ]);
+    });
+
+    it('registers to next week session from Thursday in Taipei', async () => {
+      const sessionRepository = InMemorySessionRepository.empty();
+      const useCase = new RegisterAttendanceUseCase(
+        sessionRepository,
+        InMemoryPlayerRepository.empty(),
+        new FixedPlayerIdGenerator(),
+      );
+
+      await useCase.execute(input('self', THURSDAY));
+
+      const nextWeek = await sessionRepository.findById(
+        SessionId.of('G1', WeekOf.parse('2026-W49')),
+      );
+      const thisWeek = await sessionRepository.findById(
+        SessionId.of('G1', WeekOf.parse('2026-W48')),
+      );
+      expect(nextWeek?.roster.map((attendance) => attendance.id.value)).toEqual(
+        ['P1'],
+      );
+      expect(thisWeek).toBeNull();
     });
   });
 });
