@@ -1,9 +1,3 @@
-interface MemberProfile {
-  userId: string;
-  lineId: string;
-  displayName: string;
-}
-
-export interface MemberProfileFetcher {
-  fetch(userId: string): Promise<MemberProfile>;
+export abstract class MemberProfileFetcher {
+  abstract fetchDisplayName(groupId: string, userId: string): Promise<string>;
 }
