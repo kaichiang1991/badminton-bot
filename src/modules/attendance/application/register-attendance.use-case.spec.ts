@@ -26,6 +26,14 @@ const input = (kind: RegisterAttendanceInput['kind'], now: Date = NOW) =>
         now,
       });
 
+const guest = (id: string, displayName: string) =>
+  Player.restore({
+    id: PlayerId.of(id),
+    groupId: 'G1',
+    displayName,
+    lineUserId: null,
+  });
+
 class FixedPlayerIdGenerator extends PlayerIdGenerator {
   private seq = 0;
   next() {
@@ -173,6 +181,7 @@ describe('RegisterAttendanceUseCase', () => {
         playerName: 'MemberName',
         position: 1,
         playDate: '2026-11-25',
+        roster: ['MemberName'],
       });
       const session = await sessionRepository.findById(
         SessionId.of('G1', WeekOf.parse('2026-W48')),
@@ -230,6 +239,7 @@ describe('RegisterAttendanceUseCase', () => {
         playerName: 'MemberName',
         position: 1,
         playDate: '2026-11-25',
+        roster: ['MemberName'],
       });
 
       const session = await sessionRepository.findById(sessionId);
@@ -258,6 +268,7 @@ describe('RegisterAttendanceUseCase', () => {
         playerName: 'MemberName',
         position: 1,
         playDate: '2026-11-25',
+        roster: ['MemberName'],
       });
     });
 
@@ -273,7 +284,7 @@ describe('RegisterAttendanceUseCase', () => {
       );
       const useCase = new RegisterAttendanceUseCase(
         sessionRepository,
-        InMemoryPlayerRepository.empty(),
+        InMemoryPlayerRepository.with(guest('P0', 'Earlier')),
         new FixedPlayerIdGenerator(),
       );
 
@@ -282,6 +293,85 @@ describe('RegisterAttendanceUseCase', () => {
       expect(result).toMatchObject({ status: 'registered', position: 2 });
       const session = await sessionRepository.findById(sessionId);
       expect(session?.roster.map((a) => a.id.value)).toEqual(['P0', 'P1']);
+    });
+  });
+
+  describe('roster', () => {
+    const sessionId = SessionId.of('G1', WeekOf.parse('2026-W48'));
+    const at = (iso: string) => new Date(iso);
+
+    it('lists everyone in registration order, not repository order', async () => {
+      // repository 裡的順序和報名順序相反
+      const playerRepository = InMemoryPlayerRepository.with(
+        guest('P8', 'Second'),
+        guest('P9', 'First'),
+      );
+      const useCase = new RegisterAttendanceUseCase(
+        InMemorySessionRepository.with(
+          Session.restore({
+            id: sessionId,
+            attendances: [
+              Attendance.of(PlayerId.of('P9'), at('2026-11-23T04:00:00Z')),
+              Attendance.of(PlayerId.of('P8'), at('2026-11-24T04:00:00Z')),
+            ],
+          }),
+        ),
+        playerRepository,
+        new FixedPlayerIdGenerator(),
+      );
+
+      const result = await useCase.execute(input('self'));
+
+      expect(result.roster).toEqual(['First', 'Second', 'MemberName']);
+      expect(result.position).toBe(3);
+    });
+
+    it('still lists everyone when the player is already registered', async () => {
+      const member = Player.restore({
+        id: PlayerId.of('P1'),
+        groupId: 'G1',
+        displayName: 'MemberName',
+        lineUserId: 'L1',
+      });
+      const useCase = new RegisterAttendanceUseCase(
+        InMemorySessionRepository.with(
+          Session.restore({
+            id: sessionId,
+            attendances: [
+              Attendance.of(PlayerId.of('P1'), at('2026-11-23T04:00:00Z')),
+              Attendance.of(PlayerId.of('P9'), at('2026-11-24T04:00:00Z')),
+            ],
+          }),
+        ),
+        InMemoryPlayerRepository.with(guest('P9', 'Friend'), member),
+        new FixedPlayerIdGenerator(),
+      );
+
+      const result = await useCase.execute(input('self'));
+
+      expect(result).toMatchObject({
+        status: 'already-registered',
+        roster: ['MemberName', 'Friend'],
+      });
+    });
+
+    it('throws when the session has a player that does not exist', async () => {
+      const useCase = new RegisterAttendanceUseCase(
+        InMemorySessionRepository.with(
+          Session.restore({
+            id: sessionId,
+            attendances: [
+              Attendance.of(PlayerId.of('GONE'), at('2026-11-23T04:00:00Z')),
+            ],
+          }),
+        ),
+        InMemoryPlayerRepository.empty(),
+        new FixedPlayerIdGenerator(),
+      );
+
+      await expect(useCase.execute(input('self'))).rejects.toThrow(
+        'Player not found: GONE',
+      );
     });
   });
 });

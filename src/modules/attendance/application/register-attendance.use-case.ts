@@ -16,15 +16,13 @@ const toDto = (
   player: Player,
   status: RegisterAttendanceResult['status'],
   playDate: string,
-  players: Player[],
+  roster: string[],
 ): RegisterAttendanceResult => ({
   status,
   playerName: player.displayName,
   position: session.roster.findIndex((a) => a.id.value === player.id.value) + 1,
   playDate,
-  roster: session.roster.map(
-    (a) => players.find((p) => p.id.equals(a.id))?.displayName ?? '',
-  ),
+  roster,
 });
 
 @Injectable()
@@ -88,15 +86,40 @@ export class RegisterAttendanceUseCase implements UseCase<
       session.register(player.id, input.now);
     } catch (e) {
       if (e instanceof AlreadyRegisteredError)
-        return toDto(session, player, 'already-registered', playDate, []);
+        return toDto(
+          session,
+          player,
+          'already-registered',
+          playDate,
+          await this.getSessionRosterNames(session),
+        );
       throw e;
     }
 
-    const allPlayers = await this.playerRepository.findAllByIds(
-      session.roster.map((a) => a.id),
-    );
     await this.sessionRepository.save(session);
 
-    return toDto(session, player, 'registered', playDate, allPlayers);
+    return toDto(
+      session,
+      player,
+      'registered',
+      playDate,
+      await this.getSessionRosterNames(session),
+    );
+  }
+
+  // todo: 收回session或者player
+  private async getSessionRosterNames(session: Session): Promise<string[]> {
+    const players = await this.playerRepository.findAllByIds(
+      session.roster.map((a) => a.id),
+    );
+    // findAllByIds 不保證順序，名單順序以 session.roster（報名時間）為準
+    return session.roster.map((attendance) => {
+      const found = players.find((p) => p.id.equals(attendance.id));
+      if (!found) {
+        // session 有這個人卻沒有 Player，代表資料壞了，不要回一行空白
+        throw new Error(`Player not found: ${attendance.id.value}`);
+      }
+      return found.displayName;
+    });
   }
 }

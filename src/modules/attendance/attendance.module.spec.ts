@@ -38,6 +38,7 @@ describe('AttendanceModule', () => {
       playerName: 'MemberName',
       position: 1,
       playDate: '2026-11-25',
+      roster: ['MemberName'],
     });
     expect(
       await moduleRef

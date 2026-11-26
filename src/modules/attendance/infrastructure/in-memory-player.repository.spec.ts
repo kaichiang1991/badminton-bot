@@ -86,6 +86,51 @@ describe('InMemoryPlayerRepository', () => {
     });
   });
 
+  describe('findAllByIds', () => {
+    it('finds every player whose id is given', async () => {
+      const a = member();
+      const b = guest();
+      const repository = InMemoryPlayerRepository.with(a, b);
+
+      const found = await repository.findAllByIds([a.id, b.id]);
+
+      expect(found).toHaveLength(2);
+      expect(found).toEqual(expect.arrayContaining([a, b]));
+    });
+
+    it('matches by value, not by PlayerId instance', async () => {
+      const player = member({ id: 'P1' });
+      const repository = InMemoryPlayerRepository.with(player);
+
+      expect(await repository.findAllByIds([PlayerId.of('P1')])).toEqual([
+        player,
+      ]);
+    });
+
+    it('skips ids that do not exist', async () => {
+      const player = member({ id: 'P1' });
+      const repository = InMemoryPlayerRepository.with(player);
+
+      expect(
+        await repository.findAllByIds([PlayerId.of('P1'), PlayerId.of('P404')]),
+      ).toEqual([player]);
+    });
+
+    it('leaves out players whose id is not given', async () => {
+      const repository = InMemoryPlayerRepository.with(member(), guest());
+
+      expect(await repository.findAllByIds([PlayerId.of('P2')])).toHaveLength(
+        1,
+      );
+    });
+
+    it('returns an empty array for no ids', async () => {
+      const repository = InMemoryPlayerRepository.with(member());
+
+      expect(await repository.findAllByIds([])).toEqual([]);
+    });
+  });
+
   describe('save', () => {
     it('makes a saved player findable', async () => {
       const repository = InMemoryPlayerRepository.empty();

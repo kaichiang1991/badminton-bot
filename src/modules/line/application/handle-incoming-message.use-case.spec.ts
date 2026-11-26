@@ -56,6 +56,8 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
     now: Date;
   }[] = [];
   position = 1;
+  /** 沒設定時，名單只有這次報名的人 */
+  roster: string[] | null = null;
   readonly guestCalls: { groupId: string; guestName: string; now: Date }[] = [];
 
   findMemberName(): Promise<string | null> {
@@ -74,6 +76,7 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
       playerName: p.displayName,
       position: this.position,
       playDate: '2026-11-25',
+      roster: this.roster ?? [p.displayName],
     });
   }
 
@@ -88,6 +91,7 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
       playerName: p.guestName,
       position: this.position,
       playDate: '2026-11-25',
+      roster: this.roster ?? [p.guestName],
     });
   }
 }
@@ -315,23 +319,25 @@ describe('HandleIncomingMessageUseCase', () => {
       });
     });
 
-    it('replies with the play date and the position of the registered player', async () => {
+    it('replies with the play date and the whole roster in order', async () => {
       attendance.position = 3;
+      attendance.roster = ['小明', '阿華', 'Kai'];
 
       await useCase.execute(text('+1 Kai'));
 
       expect(sender.replies).toEqual([
-        { replyToken: 'RT1', text: '2026/11/25\n3. Kai' },
+        { replyToken: 'RT1', text: '2026/11/25\n1. 小明\n2. 阿華\n3. Kai' },
       ]);
     });
 
-    it('keeps the play date and position when already registered', async () => {
+    it('keeps the play date and the whole roster when already registered', async () => {
       attendance.status = 'already-registered';
+      attendance.roster = ['Kai', '阿華'];
 
       await useCase.execute(text('+1 Kai'));
 
       expect(sender.replies[0]?.text).toBe(
-        'Kai 已經在名單上囉！\n2026/11/25\n1. Kai',
+        'Kai 已經在名單上囉！\n2026/11/25\n1. Kai\n2. 阿華',
       );
     });
 

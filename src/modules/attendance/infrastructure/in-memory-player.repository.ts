@@ -1,5 +1,6 @@
 import { PlayerRepository } from '../domain/ports/player.repository.js';
 import { Player } from '../domain/player.js';
+import { PlayerId } from '../domain/player-id.js';
 
 export class InMemoryPlayerRepository extends PlayerRepository {
   private constructor(private players: Player[]) {
@@ -37,8 +38,11 @@ export class InMemoryPlayerRepository extends PlayerRepository {
     );
   }
 
-  async findAllByIds(ids: Player['id'][]): Promise<Player[]> {
-    return this.players.filter((player) => ids.includes(player.id));
+  async findAllByIds(ids: PlayerId[]): Promise<Player[]> {
+    // PlayerId 是值物件，要用 equals 比，不能用 includes（比的是參考）
+    return this.players.filter((player) =>
+      ids.some((id) => id.equals(player.id)),
+    );
   }
 
   async save(player: Player): Promise<void> {

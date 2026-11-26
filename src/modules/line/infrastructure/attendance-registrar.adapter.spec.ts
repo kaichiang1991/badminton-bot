@@ -62,6 +62,7 @@ describe('AttendanceRegistrarAdapter', () => {
         playerName: '小明',
         position: 1,
         playDate: '2026-11-25',
+        roster: ['小明'],
       });
     });
 
@@ -73,6 +74,7 @@ describe('AttendanceRegistrarAdapter', () => {
         playerName: '小明',
         position: 1,
         playDate: '2026-11-25',
+        roster: ['小明'],
       });
     });
   });
@@ -88,6 +90,7 @@ describe('AttendanceRegistrarAdapter', () => {
         playerName: '阿華',
         position: 2,
         playDate: '2026-11-25',
+        roster: ['小明', '阿華'],
       });
     });
 
