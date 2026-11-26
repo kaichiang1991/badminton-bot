@@ -1,5 +1,6 @@
 import { ValueObject } from '../../../shared/domain/index.js';
 import { WeekOf } from './week-of.js';
+import { taipeiIsoWeekday } from './taipei-time.js';
 
 type PlayWeekDay = number;
 class PlaySchedule extends ValueObject<PlayWeekDay> {
@@ -27,9 +28,15 @@ class PlaySchedule extends ValueObject<PlayWeekDay> {
   }
 
   sessionWeekFor(now: Date) {
+    if (taipeiIsoWeekday(now) > this.playDay) {
+      return WeekOf.containing(now).next();
+    }
+
     return WeekOf.containing(now);
   }
 }
+
+const PLAY_SCHEDULE = PlaySchedule.weekly(3);
 
 describe('PlaySchedule', () => {
   it('create play schedule with week day', () => {
@@ -52,13 +59,18 @@ describe('PlaySchedule', () => {
     expect(PlaySchedule.weekly(7).playDay).toBe(7);
   });
 
-  describe('SessionWeekFor', () => {
-    it('shows this week before play day', () => {
-      const now = new Date('2026-11-23T00:00:00Z');
-      const schedule = PlaySchedule.weekly(3);
-      expect(
-        schedule.sessionWeekFor(now).equals(WeekOf.parse('2026-W48')),
-      ).toBe(true);
-    });
+  it.each([
+    ['Monday', '2026-11-22T16:00:00Z', '2026-W48'],
+    ['Wednesday 23:59', '2026-11-25T15:59:59Z', '2026-W48'],
+    ['Thursday 00:00', '2026-11-25T16:00:00Z', '2026-W49'],
+    ['Sunday 23:59', '2026-11-29T15:59:59Z', '2026-W49'],
+  ])('plays on Wednesday: %s (Taipei) → %s', (_, iso, expected) => {
+    expect(
+      PlaySchedule.weekly(3).sessionWeekFor(new Date(iso)).toString(),
+    ).toBe(expected);
+  });
+
+  it('PLAY_SCHEDULE set to 3 by now', () => {
+    expect(PLAY_SCHEDULE.playDay).toBe(3);
   });
 });
