@@ -93,13 +93,13 @@ export class HandleIncomingMessageUseCase implements UseCase<
   ): Promise<string> {
     if (command.type !== 'register') return '';
 
-    if (!!command.guestName) {
+    if (command.guestName) {
       return this.registrationReply(
         await this.registerGuest(command.guestName, event),
       );
     }
 
-    if (!event.userId) {
+    if (event.userId === null) {
       return MISSING_USER_ID_REPLY;
     }
 
