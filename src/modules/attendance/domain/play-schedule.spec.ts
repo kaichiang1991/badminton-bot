@@ -3,14 +3,22 @@ import { ValueObject } from '../../../shared/domain/index.js';
 type PlayWeekDay = number;
 class PlaySchedule extends ValueObject<PlayWeekDay> {
   static weekly(weekDay: number): PlaySchedule {
-    return new PlaySchedule(this.requireInWeekDay(weekDay));
+    this.requireInteger(weekDay);
+    this.requireInWeekDay(weekDay);
+
+    return new PlaySchedule(weekDay);
   }
 
-  static requireInWeekDay(weekDay: number): number {
-    if (weekDay < 1 || weekDay > 7) {
-      throw new Error('weekDay must be between 1 and 7');
+  static requireInteger(value: unknown): asserts value is number {
+    if (Number.isNaN(value) || !Number.isInteger(value)) {
+      throw new Error('Value must be an integer');
     }
-    return weekDay;
+  }
+
+  static requireInWeekDay(weekDay: number): void {
+    if (weekDay < 1 || weekDay > 7) {
+      throw new Error('WeekDay must be between 1 and 7');
+    }
   }
 
   get playDay(): PlayWeekDay {
@@ -27,6 +35,11 @@ describe('PlaySchedule', () => {
   it('throws error when week day is not between 1 and 7', () => {
     expect(() => PlaySchedule.weekly(0)).toThrow();
     expect(() => PlaySchedule.weekly(8)).toThrow();
+  });
+
+  it('throws error when week day is invalid', () => {
+    expect(() => PlaySchedule.weekly(NaN)).toThrow();
+    expect(() => PlaySchedule.weekly(3.5)).toThrow();
   });
 
   it('shows playDay with number 1 - 7', () => {
