@@ -19,35 +19,29 @@ class InMemoryPlayerRepository extends PlayerRepository {
     groupId: string,
     lineUserId: string,
   ): Promise<Player | null> {
-    const player = this.players.find(
-      (player) =>
-        player.groupId === groupId && player.lineUserId === lineUserId,
+    return (
+      this.players.find(
+        (player) =>
+          player.groupId === groupId && player.lineUserId === lineUserId,
+      ) ?? null
     );
-    if (!player) return null;
-
-    return player;
   }
 
   async findGuestByName(groupId: string, name: string): Promise<Player | null> {
-    const player = this.players.find(
-      (player) =>
-        player.groupId === groupId &&
-        player.displayName === name &&
-        !player.lineUserId,
+    return (
+      this.players.find(
+        (player) =>
+          player.groupId === groupId &&
+          player.displayName === name &&
+          !player.lineUserId,
+      ) ?? null
     );
-    if (!player) return null;
-
-    return player;
   }
 
   async save(player: Player): Promise<void> {
-    const existing = this.players.findIndex(
-      (p) => p.id.value === player.id.value,
-    );
-    if (existing > -1) {
-      this.players.splice(existing, 1);
-    }
-    this.players.push(player);
+    const index = this.players.findIndex((p) => p.id.equals(player.id));
+    if (index === -1) this.players.push(player);
+    else this.players[index] = player;
   }
 }
 
