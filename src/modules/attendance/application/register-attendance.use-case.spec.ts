@@ -81,16 +81,16 @@ class RegisterAttendanceUseCase implements UseCase<
       Session.open(sessionId, input.now);
 
     try {
-      session.register(player!.id, input.now);
+      session.register(player.id, input.now);
     } catch (e) {
       if (e instanceof AlreadyRegisteredError)
-        return toDto(session, player!, 'already-registered');
+        return toDto(session, player, 'already-registered');
       throw e;
     }
 
     await this.sessionRepository.save(session);
 
-    return toDto(session, player!, 'registered');
+    return toDto(session, player, 'registered');
   }
 }
 
