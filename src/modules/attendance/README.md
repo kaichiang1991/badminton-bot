@@ -130,7 +130,7 @@ await sessionRepository.save(session)
 5. ~~`application/find-member.use-case.ts`：`FindMemberUseCase`~~
 6. ~~`application/register-attendance.use-case.ts`：本人與代報都完成；`AlreadyRegisteredError` 轉成結果 DTO（`line` 不能 import `attendance` 的 domain）~~
 7. ~~`attendance.module.ts`：綁定介面到 in-memory 實作，export `FindMemberUseCase`、`RegisterAttendanceUseCase`~~
-8. `line`：`register` 時先 `FindMemberUseCase`，找不到才用 LINE profile API 取名字，再呼叫 `RegisterAttendanceUseCase`（取代現在的固定文字）← **下一步**
+8. `line`：`register` 時先 `FindMemberUseCase`，找不到才用 LINE profile API 取名字，再呼叫 `RegisterAttendanceUseCase`（取代現在的固定文字）← **進行中**：`line` 的 `AttendanceRegistrar` / `MemberProfileFetcher` port 與 adapter 已完成，剩 module 綁定與 `HandleIncomingMessageUseCase` 的流程（見 `src/modules/line/README.md`）
 
 ### 待整理
 

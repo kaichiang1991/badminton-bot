@@ -82,7 +82,7 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 - `shared/application/`：`UseCase<Input, Output>` interface，各 use case `implements` 它。
 - `modules/line/`：**已實作**。`POST /webhook` 驗簽 → 轉成內部事件 → 去重（記憶體）→ use case → reply。`attendance` 還沒做，文字訊息經 `MessageInterpreter` port 交給 conversation 解析：`ping` → `pong`，`+1` / `-1` 暫時回固定文字（不記錄報名）；另有進群招呼。細節與已知問題見 `src/modules/line/README.md`。
 - `modules/conversation/`：**實作中**，domain 的 `Matcher`、`CommandParser`（`+1` / `-1`、`ping`）已完成，application 的 `ParseCommandUseCase` 由 `ConversationModule` export（`ReplyRule` 已移除，回覆全部走 `Command`）。進度見 `src/modules/conversation/README.md`。
-- `modules/attendance/`：**實作中**，domain（`Player`、`Session`、`WeekOf`、`PlaySchedule` 等）、in-memory repository、`FindMemberUseCase`、`RegisterAttendanceUseCase`（本人 / 代報）已完成，由 `AttendanceModule` export；還沒接到 `line`。進度見 `src/modules/attendance/README.md`。
+- `modules/attendance/`：**實作中**，domain（`Player`、`Session`、`WeekOf`、`PlaySchedule` 等）、in-memory repository、`FindMemberUseCase`、`RegisterAttendanceUseCase`（本人 / 代報）已完成，由 `AttendanceModule` export。`line` 這邊的 `AttendanceRegistrar`、`MemberProfileFetcher`（LINE 群組成員 profile API）port 與 adapter 已完成，還沒綁進 `LineModule`、use case 也還沒用到。進度見 `src/modules/attendance/README.md`。
 - `modules/group/`：只有空的分層資料夾，**尚未實作**。`README.md` 記錄它要做的事。
 - `health/`：`GET /`、`GET /healthz`。
 - 設定：`@nestjs/config`，`AppModule` 用 `ConfigModule.forRoot({ isGlobal: true })` 讀 `.env`。
@@ -94,7 +94,7 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 
 0. ~~**`line` context：webhook 入口、驗簽、事件去重（記憶體）**~~（已完成）
 1. **`conversation` context**（進行中，`+1` / `-1`、`ping` 已接到 `HandleIncomingMessageUseCase`）：剩 `名單`（`show-roster`），回覆要等 `attendance` 的 `GetWeeklyRosterUseCase`
-2. **`attendance` context**（進行中，`RegisterAttendanceUseCase` 已完成）：下一步在 `line` 串接 `+1`（`FindMember` → 取得群組成員名字的 port → `RegisterAttendance`），之後 `CancelAttendanceUseCase`、`GetWeeklyRosterUseCase`
+2. **`attendance` context**（進行中，`RegisterAttendanceUseCase` 已完成）：`line` 串接 `+1` 進行中（port / adapter 完成，剩 `LineModule` 綁定與 `HandleIncomingMessageUseCase` 流程），之後 `CancelAttendanceUseCase`、`GetWeeklyRosterUseCase`
 3. **`group` context**：接 `join` / `leave` 事件
 4. **Postgres repository**：開 Neon / Supabase，實作各 context 的 repository 和去重 store，在各自的 module 換綁定
 5. **部署**：確認 Cloud Run 環境變數已設定、`gcloud run deploy`，把 Cloud Run 網址 + `/webhook` 填到 LINE Developers Console

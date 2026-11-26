@@ -4,6 +4,8 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 
 **狀態：已實作 webhook 到 reply 的整條流程。** `attendance` 還沒做，所以 use case 暫時只處理：文字訊息經 `MessageInterpreter` 解析成 `LineCommand` 後，`ping` 回 `pong`、`+1` / `-1` 回固定文字（不記錄報名）；進群招呼（程式裡標了 `TODO`）。回覆文字由 `replyTextFor` 用 `switch` 分派，`LineCommand` 新增種類卻沒處理時編譯會失敗。
 
+**`+1` 串接進行中**：`AttendanceRegistrar`、`MemberProfileFetcher` 的 port 與 adapter（含測試）已完成，還沒綁進 `line.module.ts`，`HandleIncomingMessageUseCase` 也還沒用到。
+
 ## 職責
 
 - `POST /webhook` 接收 LINE 事件
@@ -32,6 +34,10 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 | infrastructure | `line-messaging.client.ts` | `MessageSender` 實作，直接用 `fetch` 打 reply API（不用 `@line/bot-sdk`） |
 | infrastructure | `in-memory-processed-event.store.ts` | `ProcessedEventStore` 實作，記最近 5,000 筆 |
 | infrastructure | `conversation-message-interpreter.ts` | `MessageInterpreter` 實作：呼叫 conversation 的 `ParseCommandUseCase`，回傳 `LineCommand`（形狀和 `CommandDto` 一樣時直接回傳，不一樣時才寫轉換） |
+| application | `ports/attendance-registrar.ts` | port：`findMemberName`、`registerSelf`、`registerGuest`，回傳 line 自己的 `RegistrationOutcome`（`registered` / `already-registered`、`playerName`、`position`） |
+| application | `ports/member-profile-fetcher.ts` | port：`fetchDisplayName(groupId, userId)`，取群組成員在 LINE 的名字 |
+| infrastructure | `attendance-registrar.adapter.ts` | `AttendanceRegistrar` 實作：呼叫 attendance 的 `FindMemberUseCase`、`RegisterAttendanceUseCase`（結果形狀一樣，直接回傳） |
+| infrastructure | `member-profile-fetcher.adapter.ts` | `MemberProfileFetcher` 實作：`GET /v2/bot/group/{groupId}/member/{userId}`（不算訊息額度）；非 2xx 丟 `LineApiError`，沒有 `displayName` 丟錯 |
 
 port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，abstract class 可以直接當 Nest 的 DI token。
 
