@@ -11,28 +11,27 @@ class PlaySchedule extends ValueObject<PlayWeekDay> {
     return new PlaySchedule(weekDay);
   }
 
-  static requireInteger(value: unknown): asserts value is number {
-    if (Number.isNaN(value) || !Number.isInteger(value)) {
-      throw new Error('Value must be an integer');
+  private static requireInteger(value: unknown): asserts value is number {
+    if (!Number.isInteger(value)) {
+      throw new Error(`Value "${value}" must be an integer`);
     }
   }
 
-  static requireInWeekDay(weekDay: number): void {
+  private static requireInWeekDay(weekDay: number): void {
     if (weekDay < 1 || weekDay > 7) {
-      throw new Error('WeekDay must be between 1 and 7');
+      throw new Error(`WeekDay "${weekDay}" must be between 1 and 7.`);
     }
   }
 
-  get playDay(): PlayWeekDay {
+  get playWeekDay(): PlayWeekDay {
     return this.props;
   }
 
-  sessionWeekFor(now: Date) {
-    if (taipeiIsoWeekday(now) > this.playDay) {
-      return WeekOf.containing(now).next();
-    }
-
-    return WeekOf.containing(now);
+  sessionWeekFor(now: Date): WeekOf {
+    const currenWeek = WeekOf.containing(now);
+    return taipeiIsoWeekday(now) > this.playWeekDay
+      ? currenWeek.next()
+      : currenWeek;
   }
 }
 
@@ -55,8 +54,8 @@ describe('PlaySchedule', () => {
   });
 
   it('shows playDay with number 1 - 7', () => {
-    expect(PlaySchedule.weekly(1).playDay).toBe(1);
-    expect(PlaySchedule.weekly(7).playDay).toBe(7);
+    expect(PlaySchedule.weekly(1).playWeekDay).toBe(1);
+    expect(PlaySchedule.weekly(7).playWeekDay).toBe(7);
   });
 
   it.each([
@@ -71,6 +70,6 @@ describe('PlaySchedule', () => {
   });
 
   it('PLAY_SCHEDULE set to 3 by now', () => {
-    expect(PLAY_SCHEDULE.playDay).toBe(3);
+    expect(PLAY_SCHEDULE.playWeekDay).toBe(3);
   });
 });
