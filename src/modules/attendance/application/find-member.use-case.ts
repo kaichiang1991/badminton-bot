@@ -1,7 +1,7 @@
 import { UseCase } from '../../../shared/application/index.js';
 import { FindMemberInput } from './find-member.input.js';
 import { MemberDto } from './member.dto.js';
-import { PlayerRepository } from '../domain/ports/player-repository.js';
+import { PlayerRepository } from '../domain/ports/player.repository.js';
 import { Player } from '../domain/player.js';
 
 const toDto = (player: Player): MemberDto => ({

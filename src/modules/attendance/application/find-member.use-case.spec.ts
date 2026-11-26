@@ -1,5 +1,5 @@
 import { FindMemberInput } from './find-member.input.js';
-import { PlayerRepository } from '../domain/ports/player-repository.js';
+import { PlayerRepository } from '../domain/ports/player.repository.js';
 import { Player } from '../domain/player.js';
 import { PlayerId } from '../domain/player-id.js';
 import { FindMemberUseCase } from './find-member.use-case.js';
