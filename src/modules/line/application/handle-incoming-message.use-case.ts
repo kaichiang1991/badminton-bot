@@ -9,11 +9,16 @@ import type {
 import { MessageSender } from './ports/message-sender.js';
 import { ProcessedEventStore } from './ports/processed-event-store.js';
 import { MessageInterpreter } from './ports/message-interpreter.js';
-import { AttendanceRegistrar } from './ports/attendance-registrar.js';
+import {
+  AttendanceRegistrar,
+  RegistrationOutcome,
+} from './ports/attendance-registrar.js';
 import { MemberProfileFetcher } from './ports/member-profile-fetcher.js';
 import type { LineCommand } from './line-command.js';
 
 export const JOIN_GREETING = '大家好，我是羽球 bot 🏸';
+export const MISSING_USER_ID_REPLY =
+  '讀不到你的 LINE 帳號，請先加我為好友再 +1';
 
 /**
  * line context 的協調者：去重後依事件種類分派。
@@ -89,12 +94,20 @@ export class HandleIncomingMessageUseCase implements UseCase<
     if (command.type !== 'register') return '';
 
     if (!!command.guestName) {
-      await this.registerGuest(command.guestName, event);
-    } else {
-      await this.registerMember(event);
+      return this.registrationReply(
+        await this.registerGuest(command.guestName, event),
+      );
     }
 
-    return `新增一個人${command.guestName ? ` ${command.guestName}` : ''}`;
+    if (!event.userId) {
+      return MISSING_USER_ID_REPLY;
+    }
+
+    return this.registrationReply(
+      await this.registerMember(
+        event as TextMessageReceived & { userId: string },
+      ),
+    );
   }
 
   // TODO: 呼叫 group context 的 use case 記錄群組
@@ -105,22 +118,31 @@ export class HandleIncomingMessageUseCase implements UseCase<
   // TODO: 呼叫 group context 的 use case；leave 沒有 replyToken，不能回覆
   private async onBotLeft(_event: BotLeftGroup): Promise<void> {}
 
-  private async registerGuest(guestName: string, event: TextMessageReceived) {
-    await this.attendance.registerGuest({
+  private registrationReply(outcome: RegistrationOutcome): string {
+    return `新增一個人${outcome.playerName}`;
+  }
+
+  private async registerGuest(
+    guestName: string,
+    event: TextMessageReceived,
+  ): Promise<RegistrationOutcome> {
+    return await this.attendance.registerGuest({
       groupId: event.groupId,
       guestName,
       now: event.occurredAt,
     });
   }
 
-  private async registerMember(event: TextMessageReceived) {
+  private async registerMember(
+    event: TextMessageReceived & { userId: string },
+  ): Promise<RegistrationOutcome> {
     const displayName =
-      (await this.attendance.findMemberName(event.groupId, event.userId!)) ??
-      (await this.profiles.fetchDisplayName(event.groupId, event.userId!));
+      (await this.attendance.findMemberName(event.groupId, event.userId)) ??
+      (await this.profiles.fetchDisplayName(event.groupId, event.userId));
 
-    await this.attendance.registerSelf({
+    return await this.attendance.registerSelf({
       groupId: event.groupId,
-      lineUserId: event.userId!,
+      lineUserId: event.userId,
       displayName,
       now: event.occurredAt,
     });
