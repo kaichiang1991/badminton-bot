@@ -42,18 +42,19 @@ class RegisterAttendanceUseCase implements UseCase<
   }
 }
 
+const NOW = new Date('2026-11-25T04:00:00Z');
 const input = (kind: RegisterAttendanceInput['kind']) =>
   kind === 'self'
     ? RegisterAttendanceInput.self({
         groupId: 'G1',
         lineUserId: 'L1',
         displayName: 'MemberName',
-        now: new Date(),
+        now: NOW,
       })
     : RegisterAttendanceInput.guest({
         groupId: 'G1',
         guestName: 'Guest',
-        now: new Date(),
+        now: NOW,
       });
 
 class FixedPlayerIdGenerator extends PlayerIdGenerator {
@@ -87,7 +88,7 @@ describe('RegisterAttendanceUseCase', () => {
       });
     });
 
-    it("don't create a member and use restore id when player already exists", async () => {
+    it('reuses the existing member when player already exists', async () => {
       const existingPlayer = Player.restore({
         id: PlayerId.of('P1'),
         groupId: 'G1',
