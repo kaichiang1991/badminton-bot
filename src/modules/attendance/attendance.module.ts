@@ -1,16 +1,24 @@
 import { Module } from '@nestjs/common';
 import { FindMemberUseCase } from './application/find-member.use-case.js';
+import { PlayerRepository } from './domain/ports/player.repository.js';
+import { SessionRepository } from './domain/ports/session.repository.js';
+import { InMemoryPlayerRepository } from './infrastructure/in-memory-player.repository.js';
+import { InMemorySessionRepository } from './infrastructure/in-memory-session.repository.js';
 
 /**
  * 在這裡把 domain/ports 的 repository 綁到 infrastructure 的實作。
  * 對外只 export application 的 use case，domain 不對外。
  *
- * TODO: InMemoryPlayerRepository 完成後補上
- *   { provide: PlayerRepository, useValue: new InMemoryPlayerRepository() }
- * 在那之前 PlayerRepository 沒有綁定，這個 module 還不能被其他 module import。
+ * repository 先綁 in-memory，用 useValue 建一個實例讓整個 app 共用同一份資料；
+ * 換成 Postgres 時只改這兩行。
+ * Cloud Run 縮到 0 或重新部署時，in-memory 的資料會消失。
  */
 @Module({
-  providers: [FindMemberUseCase],
+  providers: [
+    FindMemberUseCase,
+    { provide: PlayerRepository, useValue: InMemoryPlayerRepository.empty() },
+    { provide: SessionRepository, useValue: InMemorySessionRepository.empty() },
+  ],
   exports: [FindMemberUseCase],
 })
 export class AttendanceModule {}
