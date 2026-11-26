@@ -56,11 +56,17 @@ export class HandleIncomingMessageUseCase implements UseCase<
   private async onTextMessage(event: TextMessageReceived): Promise<void> {
     const command = this.messageInterpreter.interpret(event.text);
     if (command) {
-      await this.sender.reply(event.replyToken, this.replyTextFor(command));
+      await this.sender.reply(
+        event.replyToken,
+        await this.handleCommand(command, event),
+      );
     }
   }
 
-  private replyTextFor(command: LineCommand): string {
+  private async handleCommand(
+    command: LineCommand,
+    event: TextMessageReceived,
+  ): Promise<string> {
     // 沒有 guestName 代表本人報名 / 取消，不接名字
     switch (command.type) {
       case 'register':
