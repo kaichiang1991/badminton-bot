@@ -10,6 +10,7 @@ import { Player } from '../domain/player.js';
 import { SessionId } from '../domain/session-id.js';
 import { WeekOf } from '../domain/week-of.js';
 import { Session } from '../domain/session.js';
+import { PLAY_SCHEDULE } from '../domain/play-schedule.js';
 
 class RegisterAttendanceUseCase implements UseCase<
   RegisterAttendanceInput,
@@ -43,16 +44,16 @@ class RegisterAttendanceUseCase implements UseCase<
     }
     //   todo: guest
 
-    let session = await this.sessionRepository.findById(
-      SessionId.of(input.groupId, WeekOf.containing(input.now)),
+    const sessionId = SessionId.of(
+      input.groupId,
+      PLAY_SCHEDULE.sessionWeekFor(input.now),
     );
-    if (!session) {
-      session = Session.open(
-        SessionId.of(input.groupId, WeekOf.containing(input.now)),
-        input.now,
-      );
-    }
 
+    const session =
+      (await this.sessionRepository.findById(sessionId)) ??
+      Session.open(sessionId, input.now);
+
+    session.register(player!.id, input.now);
     await this.sessionRepository.save(session);
   }
 }
@@ -143,7 +144,9 @@ describe('RegisterAttendanceUseCase', () => {
       const session = await sessionRepository.findById(
         SessionId.of('G1', WeekOf.parse('2026-W48')),
       );
-      expect(session).not.toBeNull();
+      expect(session?.roster.map((attendance) => attendance.id.value)).toEqual([
+        'P1',
+      ]);
     });
   });
 });
