@@ -8,7 +8,6 @@ class FakePlayerRepository extends PlayerRepository {
   private constructor(private readonly players: Player[]) {
     super();
   }
-
   static with(...players: Player[]): FakePlayerRepository {
     return new FakePlayerRepository(players);
   }
@@ -22,6 +21,14 @@ class FakePlayerRepository extends PlayerRepository {
         (p) => p.groupId === groupId && p.lineUserId === lineUserId,
       ) ?? null,
     );
+  }
+
+  findGuestByName(name: string): Promise<Player | null> {
+    throw new Error('Method not implemented.');
+  }
+
+  save(player: Player): Promise<void> {
+    throw new Error('Method not implemented.');
   }
 }
 

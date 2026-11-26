@@ -5,4 +5,8 @@ export abstract class PlayerRepository {
     groupId: string,
     lineUserId: string,
   ): Promise<Player | null>;
+
+  abstract findGuestByName(name: string): Promise<Player | null>;
+
+  abstract save(player: Player): Promise<void>;
 }
