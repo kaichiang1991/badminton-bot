@@ -47,7 +47,10 @@ const base = {
   groupId: 'C123',
 };
 
-function text(value: string, overrides: Partial<TextMessageReceived> = {}): InboundEvent {
+function text(
+  value: string,
+  overrides: Partial<TextMessageReceived> = {},
+): InboundEvent {
   return {
     ...base,
     kind: 'text-message',
@@ -89,11 +92,14 @@ describe('HandleIncomingMessageUseCase', () => {
     expect(sender.replies[0]?.text).toContain('Kai');
   });
 
-  it.each(['+1', '-1'])('replies without "undefined" when %s has no guestName', async (value) => {
-    await useCase.execute(text(value));
-    expect(sender.replies).toHaveLength(1);
-    expect(sender.replies[0]?.text).not.toContain('undefined');
-  });
+  it.each(['+1', '-1'])(
+    'replies without "undefined" when %s has no guestName',
+    async (value) => {
+      await useCase.execute(text(value));
+      expect(sender.replies).toHaveLength(1);
+      expect(sender.replies[0]?.text).not.toContain('undefined');
+    },
+  );
 
   it('replies pong exactly once to ping', async () => {
     await useCase.execute(text('ping'));
@@ -107,7 +113,9 @@ describe('HandleIncomingMessageUseCase', () => {
 
   it('greets the group when the bot joins', async () => {
     await useCase.execute({ ...base, kind: 'bot-joined', replyToken: 'RT2' });
-    expect(sender.replies).toEqual([{ replyToken: 'RT2', text: JOIN_GREETING }]);
+    expect(sender.replies).toEqual([
+      { replyToken: 'RT2', text: JOIN_GREETING },
+    ]);
   });
 
   it('does not reply when the bot leaves', async () => {
@@ -117,7 +125,9 @@ describe('HandleIncomingMessageUseCase', () => {
 
   it('handles the same eventId only once', async () => {
     await useCase.execute(text('ping'));
-    await useCase.execute(text('ping', { isRedelivery: true, replyToken: 'RT9' }));
+    await useCase.execute(
+      text('ping', { isRedelivery: true, replyToken: 'RT9' }),
+    );
     expect(sender.replies).toEqual([{ replyToken: 'RT1', text: 'pong' }]);
   });
 
