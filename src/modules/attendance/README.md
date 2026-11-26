@@ -39,10 +39,11 @@
 
 ## 職責
 
-- 群組成員用訊息報名或取消本週場次
+- 群組成員用訊息報名或取消目前場次
 - 成員可以代報不在群組的人（臨打、朋友）
-- 列出本週名單（依報名時間排序）
+- 列出目前場次的名單（依報名時間排序）
 - 規則：**一週一場、不設人數上限**
+- 打球日週三（寫死）：週四 00:00（台北時間）起，指令都針對下週三那場
 
 暫不做：費用分攤（之後另開 `billing` context）、人數上限 / 候補。
 
@@ -60,13 +61,19 @@ attendance
 - 範圍限定在一個群組，同一個 LINE 使用者在兩個群組會是兩個 Player
 - `member`：有 `lineUserId`，用「群組 + lineUserId」找
 - `guest`：沒有 `lineUserId`，用「群組 + 名字」找；同群組同名的 guest 視為同一人
-- guest 之後加入群組，可以 `linkLineAccount()` 綁定，之前的紀錄沿用
+- guest 之後加入群組，可以 `linkLineUser()` 綁定，之前的紀錄沿用
 
 **Session**
-- 識別：`groupId` + `WeekOf`（ISO 週，台北時間，週一開始，例如 `C123:2026-W48`）
+- 識別：`groupId` + `WeekOf`（打球日所在的 ISO 週，台北時間，週一開始，例如 `C123:2026-W48`）
 - 行為：`open`、`register`、`cancel`、`roster`
 - 不變條件：不能重複報名（`AlreadyRegisteredError`），只能取消已報名的人（`NotRegisteredError`）；取消後再報名會排到最後
-- 本週第一個 `+1` 出現時才建立，所以**不需要 cron**
+- 目前場次的第一個 `+1` 出現時才建立，所以**不需要 cron**
+
+**PlaySchedule（值物件）**
+- 打球日，目前寫死週三：`PlaySchedule.weekly(3)`（ISO 星期，週一 = 1）
+- `sessionWeekFor(now)`：台北時間的星期 ≤ 打球日 → 本週；> 打球日 → 下週
+- `register` / `cancel` / `名單` 都用它算目前場次
+- 之後改成每個群組用指令設定，存在 repository
 
 **Repository（port）**
 - `PlayerRepository`（`domain/ports/`）：`findById`、`findByGroupAndLineUserId`、`findGuestByName`、`findByIds`、`save`
@@ -88,22 +95,23 @@ attendance
 已經把這個判斷吸收進身分設計：
 
 ```
-week = WeekOf.containing(now)          // 現在是哪一週（台北時間）
+week = PLAY_SCHEDULE.sessionWeekFor(now)   // 目前場次是哪一週（週三打球：週四起算下週）
 sessionId = SessionId.of(groupId, week)
 session = await sessionRepository.findById(sessionId)
 if (session === null) {
-  session = Session.open(sessionId, now)   // 已超過上一場的那一週 → 自動開新場次
+  session = Session.open(sessionId, now)   // 上一場打完了 → 自動開新場次
 }
 session.register(playerId, now)
 await sessionRepository.save(session)
 ```
 
-- 還在同一週 → 找得到上次的 Session → 直接報名
-- 已經過了那一週 → `SessionId` 不同 → 找不到 → `Session.open` 開新場次
-- 所以不用存「上一次 session 的時間」、不用 cron，舊週的 Session 留著不動即可
+- 打球日（含）以前 → 找得到同一場 → 直接報名
+- 打球日隔天起 → `week` 變成下週 → `SessionId` 不同 → 找不到 → `Session.open` 開新場次
+- 所以不用存「上一次 session 的時間」、不用 cron，打完的 Session 留著不動即可
 
 ### 實作順序（register 這條路打通）
 
+0. `domain/play-schedule.ts`：`PlaySchedule` 值物件 + 寫死週三的常數
 1. `domain/ports/session.repository.ts`：`SessionRepository` 介面（`findById(id): Promise<Session | null>`、`save(session): Promise<void>`）
 2. `domain/ports/player.repository.ts`：`PlayerRepository` 介面（先只做 register 需要的 `findByGroupAndLineUserId`、`save`，其餘之後補），回傳 `Player`，不回傳 DTO
 3. `infrastructure/in-memory-session.repository.ts`：`Map<string, Session>`，key 用 `SessionId.toString()`

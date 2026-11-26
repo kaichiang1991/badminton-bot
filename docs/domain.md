@@ -7,6 +7,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 
 1. **解析群組指令並回覆**：群組訊息進來後，判斷是指令還是一般聊天（忽略）。回覆都需要查資料（動態），所以沒有固定文字的自動回覆；新增一種回覆就是新增一種指令。指令格式**寫死在程式**，改格式要重新部署。
 2. **記錄每週打球的人**：群組成員用訊息報名；不在群組的人（臨打、朋友）由成員代報。**一週一場、不設人數上限**。
+   - **打球日是週三**（目前寫死，之後改成可以用指令設定）。週四 00:00（台北時間）起，`+1` / `-1` / `名單` 都是針對**下週三**那場；週一到週三（含週三當天）針對本週三那場。
 3. 用 DDD 分層實作。
 
 暫不做：費用分攤（之後可能新增 `billing` context）、人數上限 / 候補。
@@ -18,11 +19,13 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | 球員 | 打球的人，範圍限定在一個群組 | `Player` |
 | 成員 | 有 LINE 帳號、在群組裡的球員 | `Player.type === 'member'` |
 | 臨打 / 代報對象 | 不在群組、由別人代為報名的球員 | `Player.type === 'guest'` |
-| 場次 | 某群組某一週的打球（一週一場） | `Session` |
+| 場次 | 某群組某一週的打球（一週一場），以打球日所在的週識別 | `Session` |
 | 週 | ISO 週，台北時間、週一開始，例如 `2026-W48` | `WeekOf` |
-| 報名 / 取消 | 球員加入 / 退出本週場次 | `Session.register()` / `cancel()` |
+| 打球日 | 每週打球的星期幾，目前固定週三 | `PlaySchedule` |
+| 目前場次 | 指令針對的那一場：打球日當天（含）以前是本週，打球日隔天起是下週 | `PlaySchedule.sessionWeekFor(now)` |
+| 報名 / 取消 | 球員加入 / 退出目前場次 | `Session.register()` / `cancel()` |
 | 代報者 | 發出報名訊息的人（暫不記錄） | — |
-| 名單 | 本週報名中的球員，依報名時間排序 | `Session.roster` |
+| 名單 | 目前場次報名中的球員，依報名時間排序 | `Session.roster` |
 | 指令 | 會觸發動作的訊息（`+1`、`-1`、`名單`、`ping`） | `Command` |
 
 ## 3. Context Map
@@ -73,14 +76,14 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 
 | 訊息 | 意思 |
 |---|---|
-| `+1` | 自己報名本週 |
+| `+1` | 自己報名目前場次 |
 | `+1 小明` / `小明 +1` / `小明+1` | 幫小明報名 |
 | `-1` / `-1 小明` / `小明 -1` / `小明-1` | 取消 |
 
 - 名字在後：和 `+1` 之間**要有空白**（`+1小明`、`+10` 不是指令）
 - 名字在前：空白可有可無，名字本身不能有空白（`今天 好累 +1` 不是指令）
 - 已知誤判：`1+1`、`B-1` 會被當成指令
-| `名單` | 列出本週名單 |
+| `名單` | 列出目前場次的名單 |
 | `ping` | 測試 bot 是否正常，回 `pong` |
 
 ## 5. `attendance`
@@ -116,7 +119,16 @@ attendance (bounded context)
   - 只能取消已報名的人，違反時丟 `NotRegisteredError`
   - 取消後可以再報名，報名時間會更新，所以排到名單最後
 - 事件：`SessionOpened`、`AttendanceRegistered`、`AttendanceCanceled`
-- 建立時機：本週第一個 `+1` 出現時（`Session.open`），所以**不需要 cron**
+- 建立時機：目前場次的第一個 `+1` 出現時（`Session.open`），所以**不需要 cron**
+
+### PlaySchedule（值物件）
+- 打球日（ISO 星期：週一 = 1 … 週日 = 7），目前寫死 `PlaySchedule.weekly(3)`（週三），放在 domain 的常數
+- `sessionWeekFor(now): WeekOf`：台北時間的星期 ≤ 打球日 → `WeekOf.containing(now)`；> 打球日 → 下一週
+  - 週三打球：週一到週三 → 本週；週四到週日 → 下週
+  - 例：`2026-11-26`（週四）→ `2026-W49`（12/2 那場），不是 `2026-W48`
+- `register`、`cancel`、`名單` 都用它算目前場次，三者一定要一致
+- `SessionId` 不變（`groupId` + `WeekOf`）：`WeekOf` 是打球日所在的週
+- 之後改成用指令設定：每個群組存自己的 `PlaySchedule`（由 repository 讀取），use case 改成依 `groupId` 取得，不再用常數
 
 ### 為什麼 Player 和 Session 是兩個聚合
 - 聚合是一致性邊界。Session 的不變條件只需要 `playerId`，不需要球員名字。
@@ -166,7 +178,7 @@ LINE webhook
 1. 找報名對象：
    - self：`findByGroupAndLineUserId`，沒有就 `Player.createMember` 並存檔
    - guest：`findGuestByName`，沒有就 `Player.createGuest` 並存檔
-2. `WeekOf.containing(now)` → `SessionId.of(groupId, week)` → `findById`，沒有就 `Session.open`
+2. `PlaySchedule.sessionWeekFor(now)` → `SessionId.of(groupId, week)` → `findById`，沒有就 `Session.open`
 3. `session.register(player.id, now)`：`AlreadyRegisteredError` 轉成 `already-registered`
 4. 存檔，回 `registered`
 
@@ -174,6 +186,6 @@ LINE webhook
 
 ## 7. 下一步
 
-1. `attendance`：repository（in-memory）、`FindMemberUseCase`、`RegisterAttendanceUseCase`，接到 `line`（含 `MemberProfileFetcher`）
+1. `attendance`：`PlaySchedule`、repository（in-memory）、`FindMemberUseCase`、`RegisterAttendanceUseCase`，接到 `line`（含 `MemberProfileFetcher`）
 2. `CancelAttendanceUseCase`、`GetWeeklyRosterUseCase`，`conversation` 補 `名單`
 3. Postgres repository
