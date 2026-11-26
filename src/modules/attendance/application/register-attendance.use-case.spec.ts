@@ -209,6 +209,37 @@ describe('RegisterAttendanceUseCase', () => {
       expect(next).not.toHaveBeenCalled();
       expect(save).not.toHaveBeenCalled();
     });
+
+    // 已知問題：guest 和 member 同名時會是兩個 Player（見 attendance/README.md）
+    it('creates a separate guest when a member has the same name', async () => {
+      const playerRepository = InMemoryPlayerRepository.with(
+        Player.restore({
+          id: PlayerId.of('P-member'),
+          groupId: 'G1',
+          displayName: 'Guest',
+          lineUserId: 'L9',
+        }),
+      );
+      const sessionRepository = InMemorySessionRepository.empty();
+      const useCase = new RegisterAttendanceUseCase(
+        sessionRepository,
+        playerRepository,
+        new FixedPlayerIdGenerator(),
+      );
+
+      await useCase.execute(input('guest'));
+
+      expect(
+        await playerRepository.findGuestByName('G1', 'Guest'),
+      ).toMatchObject({
+        id: PlayerId.of('P1'),
+        lineUserId: null,
+      });
+      const session = await sessionRepository.findById(
+        SessionId.of('G1', WeekOf.parse('2026-W48')),
+      );
+      expect(session?.roster.map((a) => a.id.value)).toEqual(['P1']);
+    });
   });
 
   describe('session', () => {
