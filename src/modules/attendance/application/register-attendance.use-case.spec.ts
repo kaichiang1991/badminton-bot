@@ -11,6 +11,17 @@ import { SessionId } from '../domain/session-id.js';
 import { WeekOf } from '../domain/week-of.js';
 import { Session } from '../domain/session.js';
 import { PLAY_SCHEDULE } from '../domain/play-schedule.js';
+import { RegisterAttendanceResult } from './register-attendance.result.js';
+
+const toDto = (
+  session: Session,
+  player: Player,
+  hasExisted: boolean,
+): RegisterAttendanceResult => ({
+  status: hasExisted ? 'already-registered' : 'registered',
+  playerName: player.displayName,
+  position: session.roster.findIndex((a) => a.id.value === player.id.value) + 1,
+});
 
 class RegisterAttendanceUseCase implements UseCase<
   RegisterAttendanceInput,
@@ -55,6 +66,8 @@ class RegisterAttendanceUseCase implements UseCase<
 
     session.register(player!.id, input.now);
     await this.sessionRepository.save(session);
+
+    return toDto(session, player!, !!existing);
   }
 }
 
@@ -140,8 +153,12 @@ describe('RegisterAttendanceUseCase', () => {
         new FixedPlayerIdGenerator(),
       );
 
-      await useCase.execute(input('self'));
-
+      const result = await useCase.execute(input('self'));
+      expect(result).toEqual({
+        status: 'registered',
+        playerName: 'MemberName',
+        position: 1,
+      });
       const session = await sessionRepository.findById(
         SessionId.of('G1', WeekOf.parse('2026-W48')),
       );
