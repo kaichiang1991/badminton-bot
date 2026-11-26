@@ -183,6 +183,32 @@ describe('RegisterAttendanceUseCase', () => {
         displayName: 'Guest',
       });
     });
+
+    it('reuses the duplicate name guest when player already exists', async () => {
+      const playerRepository = InMemoryPlayerRepository.with(
+        Player.restore({
+          id: PlayerId.of('P1'),
+          groupId: 'G1',
+          displayName: 'Guest',
+          lineUserId: null,
+        }),
+      );
+      const save = vi.spyOn(playerRepository, 'save');
+
+      const playerIdGenerator = new FixedPlayerIdGenerator();
+      const next = vi.spyOn(playerIdGenerator, 'next');
+
+      const useCase = new RegisterAttendanceUseCase(
+        InMemorySessionRepository.empty(),
+        playerRepository,
+        playerIdGenerator,
+      );
+
+      await useCase.execute(input('guest'));
+
+      expect(next).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+    });
   });
 
   describe('session', () => {
