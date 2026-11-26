@@ -75,7 +75,7 @@ export class HandleIncomingMessageUseCase implements UseCase<
     // 沒有 guestName 代表本人報名 / 取消，不接名字
     switch (command.type) {
       case 'register':
-        return this.register(command, event);
+        return this.register(command.guestName, event);
       case 'cancel':
         return `減少一個人${command.guestName ? ` ${command.guestName}` : ''}`;
       case 'ping':
@@ -88,26 +88,20 @@ export class HandleIncomingMessageUseCase implements UseCase<
   }
 
   private async register(
-    command: LineCommand,
+    guestName: string | undefined,
     event: TextMessageReceived,
   ): Promise<string> {
-    if (command.type !== 'register') return '';
-
-    if (command.guestName) {
-      return this.registrationReply(
-        await this.registerGuest(command.guestName, event),
-      );
+    if (guestName) {
+      return this.registrationReply(await this.registerGuest(guestName, event));
     }
 
-    if (event.userId === null) {
+    // 檢查完 null，TypeScript 會把 userId 收窄成 string
+    const { userId } = event;
+    if (userId === null) {
       return MISSING_USER_ID_REPLY;
     }
 
-    return this.registrationReply(
-      await this.registerMember(
-        event as TextMessageReceived & { userId: string },
-      ),
-    );
+    return this.registrationReply(await this.registerMember(userId, event));
   }
 
   // TODO: 呼叫 group context 的 use case 記錄群組
@@ -138,15 +132,16 @@ export class HandleIncomingMessageUseCase implements UseCase<
   }
 
   private async registerMember(
-    event: TextMessageReceived & { userId: string },
+    userId: string,
+    event: TextMessageReceived,
   ): Promise<RegistrationOutcome> {
     const displayName =
-      (await this.attendance.findMemberName(event.groupId, event.userId)) ??
-      (await this.profiles.fetchDisplayName(event.groupId, event.userId));
+      (await this.attendance.findMemberName(event.groupId, userId)) ??
+      (await this.profiles.fetchDisplayName(event.groupId, userId));
 
     return await this.attendance.registerSelf({
       groupId: event.groupId,
-      lineUserId: event.userId,
+      lineUserId: userId,
       displayName,
       now: event.occurredAt,
     });
