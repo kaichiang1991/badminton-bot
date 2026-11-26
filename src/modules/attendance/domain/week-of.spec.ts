@@ -91,6 +91,34 @@ describe('WeekOf', () => {
     });
   });
 
+  describe('dateOf', () => {
+    it.each([
+      ['2026-W48', 1, '2026-11-23'],
+      ['2026-W48', 3, '2026-11-25'],
+      ['2026-W48', 7, '2026-11-29'],
+      ['2026-W49', 3, '2026-12-02'],
+      // W01 的週一可能在前一年：2026-W01 是 2025/12/29（一）～ 2026/1/4（日）
+      ['2026-W01', 1, '2025-12-29'],
+      ['2026-W01', 3, '2025-12-31'],
+      // W53 的後半可能在下一年：2026-W53 是 2026/12/28（一）～ 2027/1/3（日）
+      ['2026-W53', 3, '2026-12-30'],
+      ['2026-W53', 7, '2027-01-03'],
+    ])('%s weekday %i → %s', (week, weekday, expected) => {
+      expect(WeekOf.parse(week).dateOf(weekday)).toBe(expected);
+    });
+
+    it('is the inverse of containing', () => {
+      const week = WeekOf.parse('2027-W01');
+      // 台北 2027/1/6（三）12:00
+      expect(WeekOf.containing(new Date('2027-01-06T04:00:00Z')).equals(week)).toBe(true);
+      expect(week.dateOf(3)).toBe('2027-01-06');
+    });
+
+    it.each([0, 8, 1.5, NaN])('throws for weekday %s', (weekday) => {
+      expect(() => WeekOf.parse('2026-W48').dateOf(weekday)).toThrow();
+    });
+  });
+
   describe('equals', () => {
     it('is equal when year and week are the same', () => {
       const a = WeekOf.containing(new Date('2026-11-23T00:00:00Z'));

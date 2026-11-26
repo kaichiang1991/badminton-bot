@@ -38,6 +38,10 @@ export class PlaySchedule extends ValueObject<PlayWeekDay> {
       ? currentWeek.next()
       : currentWeek;
   }
+
+  playDateOf(week: WeekOf): string {
+    return week.dateOf(this.playWeekDay);
+  }
 }
 
 export const PLAY_SCHEDULE = PlaySchedule.weekly(3);

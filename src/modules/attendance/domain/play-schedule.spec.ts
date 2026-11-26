@@ -1,4 +1,5 @@
 import { PLAY_SCHEDULE, PlaySchedule } from './play-schedule.js';
+import { WeekOf } from './week-of.js';
 
 describe('PlaySchedule', () => {
   it('throws error when week day is not between 1 and 7', () => {
@@ -58,6 +59,25 @@ describe('PlaySchedule', () => {
     expect(
       PlaySchedule.weekly(playDay).sessionWeekFor(new Date(iso)).toString(),
     ).toBe(expected);
+  });
+
+  it.each([
+    [3, '2026-W48', '2026-11-25'],
+    [6, '2026-W48', '2026-11-28'],
+    [3, '2026-W53', '2026-12-30'],
+  ])('plays on day %i: play date of %s is %s', (playDay, week, expected) => {
+    expect(PlaySchedule.weekly(playDay).playDateOf(WeekOf.parse(week))).toBe(
+      expected,
+    );
+  });
+
+  it('play date of the session week is never before now (Taipei)', () => {
+    // 台北週四 00:00 → 下週三
+    const schedule = PlaySchedule.weekly(3);
+    const now = new Date('2026-11-25T16:00:00Z');
+    expect(schedule.playDateOf(schedule.sessionWeekFor(now))).toBe(
+      '2026-12-02',
+    );
   });
 
   it('PLAY_SCHEDULE set to 3 by now', () => {

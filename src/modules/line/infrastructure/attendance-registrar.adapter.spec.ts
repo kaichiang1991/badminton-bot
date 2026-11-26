@@ -61,6 +61,7 @@ describe('AttendanceRegistrarAdapter', () => {
         status: 'registered',
         playerName: '小明',
         position: 1,
+        playDate: '2026-11-25',
       });
     });
 
@@ -71,6 +72,7 @@ describe('AttendanceRegistrarAdapter', () => {
         status: 'already-registered',
         playerName: '小明',
         position: 1,
+        playDate: '2026-11-25',
       });
     });
   });
@@ -85,6 +87,7 @@ describe('AttendanceRegistrarAdapter', () => {
         status: 'registered',
         playerName: '阿華',
         position: 2,
+        playDate: '2026-11-25',
       });
     });
 

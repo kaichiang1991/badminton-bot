@@ -172,6 +172,7 @@ describe('RegisterAttendanceUseCase', () => {
         status: 'registered',
         playerName: 'MemberName',
         position: 1,
+        playDate: '2026-11-25',
       });
       const session = await sessionRepository.findById(
         SessionId.of('G1', WeekOf.parse('2026-W48')),
@@ -228,6 +229,7 @@ describe('RegisterAttendanceUseCase', () => {
         status: 'already-registered',
         playerName: 'MemberName',
         position: 1,
+        playDate: '2026-11-25',
       });
 
       const session = await sessionRepository.findById(sessionId);
@@ -255,6 +257,7 @@ describe('RegisterAttendanceUseCase', () => {
         status: 'registered',
         playerName: 'MemberName',
         position: 1,
+        playDate: '2026-11-25',
       });
     });
 

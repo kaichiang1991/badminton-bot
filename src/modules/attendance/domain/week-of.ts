@@ -49,6 +49,24 @@ export class WeekOf extends ValueObject<WeekOfProps> {
       : new WeekOf({ year: this.props.year + 1, week: 1 });
   }
 
+  /**
+   * 這一週的某個星期幾是哪一天，回傳台北的日期 `YYYY-MM-DD`。
+   * isoWeekday：週一 = 1 … 週日 = 7。
+   *
+   * 1/4 一定落在當年的 W01，所以從 1/4 往回推到週一，就是 W01 的第一天。
+   */
+  dateOf(isoWeekday: number): string {
+    if (!Number.isInteger(isoWeekday) || isoWeekday < 1 || isoWeekday > 7) {
+      throw new Error(`WeekDay "${isoWeekday}" must be between 1 and 7.`);
+    }
+    const jan4 = new Date(Date.UTC(this.props.year, 0, 4));
+    const firstMonday = jan4.getTime() - (isoWeekdayOfUtc(jan4) - 1) * DAY_MS;
+    const daysFromFirstMonday = (this.props.week - 1) * 7 + (isoWeekday - 1);
+    return new Date(firstMonday + daysFromFirstMonday * DAY_MS)
+      .toISOString()
+      .slice(0, 10);
+  }
+
   toString(): string {
     return `${this.props.year}-W${String(this.props.week).padStart(2, '0')}`;
   }

@@ -15,10 +15,12 @@ const toDto = (
   session: Session,
   player: Player,
   status: RegisterAttendanceResult['status'],
+  playDate: string,
 ): RegisterAttendanceResult => ({
   status,
   playerName: player.displayName,
   position: session.roster.findIndex((a) => a.id.value === player.id.value) + 1,
+  playDate,
 });
 
 @Injectable()
@@ -70,10 +72,9 @@ export class RegisterAttendanceUseCase implements UseCase<
       await this.playerRepository.save(player);
     }
 
-    const sessionId = SessionId.of(
-      input.groupId,
-      PLAY_SCHEDULE.sessionWeekFor(input.now),
-    );
+    const week = PLAY_SCHEDULE.sessionWeekFor(input.now);
+    const sessionId = SessionId.of(input.groupId, week);
+    const playDate = PLAY_SCHEDULE.playDateOf(week);
 
     const session =
       (await this.sessionRepository.findById(sessionId)) ??
@@ -83,12 +84,12 @@ export class RegisterAttendanceUseCase implements UseCase<
       session.register(player.id, input.now);
     } catch (e) {
       if (e instanceof AlreadyRegisteredError)
-        return toDto(session, player, 'already-registered');
+        return toDto(session, player, 'already-registered', playDate);
       throw e;
     }
 
     await this.sessionRepository.save(session);
 
-    return toDto(session, player, 'registered');
+    return toDto(session, player, 'registered', playDate);
   }
 }
