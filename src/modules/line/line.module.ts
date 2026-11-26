@@ -11,6 +11,11 @@ import { LineMessagingClient } from './infrastructure/line-messaging.client.js';
 import { lineConfig } from './line.config.js';
 import { LineSignatureGuard } from './presentation/line-signature.guard.js';
 import { LineWebhookController } from './presentation/line-webhook.controller.js';
+import { AttendanceModule } from '../attendance/attendance.module.js';
+import { AttendanceRegistrar } from './application/ports/attendance-registrar.js';
+import { AttendanceRegistrarAdapter } from './infrastructure/attendance-registrar.adapter.js';
+import { MemberProfileFetcherAdapter } from './infrastructure/member-profile-fetcher.adapter.js';
+import { MemberProfileFetcher } from './application/ports/member-profile-fetcher.js';
 
 /**
  * 在這裡把 application 的 port 綁到 infrastructure 的實作。
@@ -18,14 +23,26 @@ import { LineWebhookController } from './presentation/line-webhook.controller.js
  * 其他 context（conversation）只在這裡 import，並透過 infrastructure 的 adapter 接到 port。
  */
 @Module({
-  imports: [ConfigModule.forFeature(lineConfig), ConversationModule],
+  imports: [
+    ConfigModule.forFeature(lineConfig),
+    ConversationModule,
+    AttendanceModule,
+  ],
   controllers: [LineWebhookController],
   providers: [
     LineSignatureGuard,
     HandleIncomingMessageUseCase,
     { provide: MessageSender, useClass: LineMessagingClient },
     { provide: MessageInterpreter, useClass: ConversationMessageInterpreter },
-    { provide: ProcessedEventStore, useValue: new InMemoryProcessedEventStore() },
+    {
+      provide: ProcessedEventStore,
+      useValue: new InMemoryProcessedEventStore(),
+    },
+    {
+      provide: AttendanceRegistrar,
+      useClass: AttendanceRegistrarAdapter,
+    },
+    { provide: MemberProfileFetcher, useClass: MemberProfileFetcherAdapter },
   ],
 })
 export class LineModule {}
