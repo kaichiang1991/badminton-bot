@@ -52,10 +52,24 @@ class RegisterAttendanceUseCase implements UseCase<
           lineUserId: input.lineUserId!,
           now: input.now,
         });
-
-      !existing && (await this.playerRepository.save(player));
+    } else {
+      existing = await this.playerRepository.findGuestByName(
+        input.groupId,
+        input.name,
+      );
+      player =
+        existing ??
+        Player.createGuest({
+          id: this.playerIdGenerator.next(),
+          groupId: input.groupId,
+          displayName: input.name,
+          now: input.now,
+        });
     }
-    //   todo: guest
+
+    if (!existing) {
+      await this.playerRepository.save(player);
+    }
 
     const sessionId = SessionId.of(
       input.groupId,
@@ -150,8 +164,26 @@ describe('RegisterAttendanceUseCase', () => {
     });
   });
 
-  // todo
-  it.todo('register guest');
+  describe('Guest Registration', () => {
+    it('creates a guest when player does not exist', async () => {
+      const playerRepository = InMemoryPlayerRepository.empty();
+      const useCase = new RegisterAttendanceUseCase(
+        InMemorySessionRepository.empty(),
+        playerRepository,
+        new FixedPlayerIdGenerator(),
+      );
+
+      await useCase.execute(input('guest'));
+
+      expect(
+        await playerRepository.findGuestByName('G1', 'Guest'),
+      ).toMatchObject({
+        id: PlayerId.of('P1'),
+        groupId: 'G1',
+        displayName: 'Guest',
+      });
+    });
+  });
 
   describe('session', () => {
     it('creates a session and register when no session exists', async () => {
