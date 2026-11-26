@@ -2,7 +2,7 @@
 
 記錄每週打球的人：球員（`Player`）、每週場次（`Session`）、報名與取消。
 
-**狀態：實作中**（domain 完成；接下來是 repository 介面與 application 的 use case）
+**狀態：實作中**（domain、in-memory repository、`FindMemberUseCase`、`RegisterAttendanceUseCase` 完成；接下來是 `line` 串接 `+1`，之後 `CancelAttendanceUseCase`、`GetWeeklyRosterUseCase`）
 
 ## 已完成
 
@@ -36,6 +36,18 @@
   - `cancel(playerId, now)`：未報名丟 `NotRegisteredError`，記錄 `AttendanceCanceled`；取消後再報名排到最後（移除後重新 push）
   - `roster` getter：回傳依 `registeredAt` 排序的 `Attendance` copy，外部改不到內部狀態
   - `restore({ id, attendances })`：從 repository 還原，不驗證、不記錄事件，傳入的陣列會複製一份
+- `domain/play-schedule.ts`：`PlaySchedule` 值物件與 `PLAY_SCHEDULE`（寫死週三），`sessionWeekFor(now)` 算目前場次的週
+- `domain/ports/`：`PlayerRepository`（`findByGroupAndLineUserId`、`findGuestByName`、`save`）、`SessionRepository`（`findById`、`save`）
+- `infrastructure/`：`InMemoryPlayerRepository`、`InMemorySessionRepository`（`empty()` / `with(...)`，測試也直接用它們當 fake）、`UuidPlayerIdGenerator`
+- `application/ports/player-id-generator.ts`：`PlayerIdGenerator` port，測試用固定序號的 fake
+- `application/find-member.use-case.ts`：`FindMemberUseCase`，`FindMemberInput.of({ groupId, lineUserId })` → `MemberDto | null`
+- `application/register-attendance.use-case.ts`：`RegisterAttendanceUseCase`
+  - `RegisterAttendanceInput.self({ groupId, lineUserId, displayName, now })` / `.guest({ groupId, guestName, now })`
+  - self 用 `findByGroupAndLineUserId`、guest 用 `findGuestByName` 找 Player，找不到才 `createMember` / `createGuest` 並存檔（既有的不重存）
+  - `PLAY_SCHEDULE.sessionWeekFor(now)` 算 `SessionId`，找不到就 `Session.open`
+  - 回傳 `RegisterAttendanceResult`：`{ status: 'registered' | 'already-registered', playerName, position }`；`AlreadyRegisteredError` 在 use case 內轉成 `already-registered`，此時不存 session（`register` 先檢查再修改，session 沒變）
+  - `playerName` 用 repository 裡的名字，不是這次 input 的名字（`rename` 還沒做）
+- `attendance.module.ts`：repository 綁 in-memory（`useValue`，全 app 共用一份），`PlayerIdGenerator` 綁 `UuidPlayerIdGenerator`；export `FindMemberUseCase`、`RegisterAttendanceUseCase`
 
 ## 職責
 
@@ -76,14 +88,13 @@ attendance
 - 之後改成每個群組用指令設定，存在 repository
 
 **Repository（port）**
-- `PlayerRepository`（`domain/ports/`）：`findById`、`findByGroupAndLineUserId`、`findGuestByName`、`findByIds`、`save`
-- `SessionRepository`（`domain/ports/`）：`findById`、`save`
+- `PlayerRepository`（`domain/ports/`）：`findByGroupAndLineUserId`、`findGuestByName`、`save`（已完成）；`findById`、`findByIds`（`名單` 查名字用）之後補
+- `SessionRepository`（`domain/ports/`）：`findById`、`save`（已完成）
 
 ## 預計的 use case（application/）
 
-- `FindMemberUseCase`（`line` 判斷要不要查 LINE profile）
-
-- `RegisterAttendanceUseCase`（`+1` / `+1 小明`）
+- ~~`FindMemberUseCase`（`line` 判斷要不要查 LINE profile）~~（已完成）
+- ~~`RegisterAttendanceUseCase`（`+1` / `+1 小明`）~~（已完成）
 - `CancelAttendanceUseCase`（`-1` / `-1 小明`）
 - `GetWeeklyRosterUseCase`（`名單`）
 
@@ -111,15 +122,22 @@ await sessionRepository.save(session)
 
 ### 實作順序（register 這條路打通）
 
-0. `domain/play-schedule.ts`：`PlaySchedule` 值物件 + 寫死週三的常數
-1. `domain/ports/session.repository.ts`：`SessionRepository` 介面（`findById(id): Promise<Session | null>`、`save(session): Promise<void>`）
-2. `domain/ports/player.repository.ts`：`PlayerRepository` 介面（先只做 register 需要的 `findByGroupAndLineUserId`、`save`，其餘之後補），回傳 `Player`，不回傳 DTO
-3. `infrastructure/in-memory-session.repository.ts`：`Map<string, Session>`，key 用 `SessionId.toString()`
-4. `infrastructure/in-memory-player.repository.ts`
-5. `application/find-member.use-case.ts`：`FindMemberUseCase`，`FindMemberInput.of({ groupId, lineUserId })` → `MemberDto | null`（`application/member.dto.ts`）
-6. `application/register-attendance.use-case.ts`：上面的流程（先做本人 `+1`，`guestName` 代報之後補）；`AlreadyRegisteredError` 在 use case 內 catch，改回傳結果 DTO（`line` 不能 import `attendance` 的 domain）
-7. `attendance.module.ts`：綁定介面到 in-memory 實作，export `FindMemberUseCase`、`RegisterAttendanceUseCase`
-8. `line`：`register` 時先 `FindMemberUseCase`，找不到才用 LINE profile API 取名字，再呼叫 `RegisterAttendanceUseCase`（取代現在的固定文字）
+0. ~~`domain/play-schedule.ts`：`PlaySchedule` 值物件 + 寫死週三的常數~~
+1. ~~`domain/ports/session.repository.ts`：`SessionRepository` 介面~~
+2. ~~`domain/ports/player.repository.ts`：`PlayerRepository` 介面，回傳 `Player`，不回傳 DTO~~
+3. ~~`infrastructure/in-memory-session.repository.ts`：`Map<string, Session>`，key 用 `SessionId.toString()`~~
+4. ~~`infrastructure/in-memory-player.repository.ts`~~
+5. ~~`application/find-member.use-case.ts`：`FindMemberUseCase`~~
+6. ~~`application/register-attendance.use-case.ts`：本人與代報都完成；`AlreadyRegisteredError` 轉成結果 DTO（`line` 不能 import `attendance` 的 domain）~~
+7. ~~`attendance.module.ts`：綁定介面到 in-memory 實作，export `FindMemberUseCase`、`RegisterAttendanceUseCase`~~
+8. `line`：`register` 時先 `FindMemberUseCase`，找不到才用 LINE profile API 取名字，再呼叫 `RegisterAttendanceUseCase`（取代現在的固定文字）← **下一步**
+
+### 待整理
+
+- `RegisterAttendanceUseCase.execute` 可以抽成 `findOrCreateMember` / `findOrCreateGuest`
+- `RegisterAttendanceInput` 的 `lineUserId` 是 optional，self 分支要用 `!`；可改成 discriminated union
+- `findGuestByName` 照原樣比對名字，目前靠 `CommandParser` 先 trim；其他呼叫端傳入前後有空白的名字會重複建立 guest
+- 同一個 `lineUserId` 在不同群組是不同 Player，目前只有一個群組在用，還沒有測試
 
 ### 報名對象的 displayName
 
@@ -129,7 +147,8 @@ await sessionRepository.save(session)
 
 ## infrastructure/
 
-- 先做 in-memory repository，之後換成 Postgres
+- 目前是 in-memory repository，之後換成 Postgres（只改 `attendance.module.ts` 的綁定）
+- Cloud Run 縮到 0 或重新部署時，in-memory 的資料會消失
 
 ## 被誰呼叫
 
