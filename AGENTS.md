@@ -50,6 +50,13 @@ src/
 
 Dependency rule: presentation → application → domain ← infrastructure. `domain/` must not import from `@nestjs/*`, `application/`, `infrastructure/` or `presentation/`.
 
+Ports 放哪裡:
+- Repository 介面（存取自己 context 的聚合）放 `domain/`，例如 `domain/player.repository.ts`。
+- 其他 use case 需要的外部能力（LINE API、id 產生器、其他 context 的 adapter）放 `application/ports/`。
+- 兩者都用 abstract class，直接當 Nest 的 DI token。
+
+Use case input: 一律用 class + `private constructor` + static factory 產生（範例 `conversation/application/parse-command.input.ts` 的 `ParseCommandInput.of(text)`），不用 interface 或 type literal。有多種形狀時用多個 factory（例如 `RegisterAttendanceInput.self(...)` / `.guest(...)`）。Input 只帶資料，不放邏輯。
+
 Contexts（各自的 `README.md` 記錄職責與狀態）:
 - `line`（已實作）: LINE webhook 與 Messaging API 的入口與 adapter。協調 conversation 與 attendance。
 - `group`（尚未實作）: bot 所在的 LINE 群組（加入 / 離開）。
