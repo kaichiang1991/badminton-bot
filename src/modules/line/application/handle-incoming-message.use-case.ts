@@ -91,6 +91,7 @@ export class HandleIncomingMessageUseCase implements UseCase<
     if (!!command.guestName) {
       await this.registerGuest(command.guestName, event);
     } else {
+      await this.registerMember(event);
     }
 
     return `新增一個人${command.guestName ? ` ${command.guestName}` : ''}`;
@@ -108,6 +109,19 @@ export class HandleIncomingMessageUseCase implements UseCase<
     await this.attendance.registerGuest({
       groupId: event.groupId,
       guestName,
+      now: event.occurredAt,
+    });
+  }
+
+  private async registerMember(event: TextMessageReceived) {
+    const displayName =
+      (await this.attendance.findMemberName(event.groupId, event.userId!)) ??
+      (await this.profiles.fetchDisplayName(event.groupId, event.userId!));
+
+    await this.attendance.registerSelf({
+      groupId: event.groupId,
+      lineUserId: event.userId!,
+      displayName,
       now: event.occurredAt,
     });
   }

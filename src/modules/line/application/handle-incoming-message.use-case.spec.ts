@@ -254,7 +254,7 @@ describe('HandleIncomingMessageUseCase', () => {
       });
     });
 
-    describe('without a guestName（本人）', () => {
+    describe('without a guestName', () => {
       it('fetches the LINE display name for a first-time member', async () => {
         attendance.memberName = null;
 
