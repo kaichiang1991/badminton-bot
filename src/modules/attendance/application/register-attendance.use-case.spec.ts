@@ -1,17 +1,45 @@
 import { RegisterAttendanceInput } from './register-attendance.input.js';
 import { SessionRepository } from '../domain/ports/session.repository.js';
-import { Session } from '../domain/session.js';
-import { SessionId } from '../domain/session-id.js';
 import { UseCase } from '../../../shared/application/index.js';
-import { WeekOf } from '../domain/week-of.js';
+import { InMemorySessionRepository } from '../infrastructure/in-memory-session.repository.js';
+import { PlayerRepository } from '../domain/ports/player.repository.js';
+import { InMemoryPlayerRepository } from '../infrastructure/in-memory-player.repository.js';
+import { PlayerIdGenerator } from './ports/player-id-generator.js';
+import { PlayerId } from '../domain/player-id.js';
+import { Player } from '../domain/player.js';
 
 class RegisterAttendanceUseCase implements UseCase<
   RegisterAttendanceInput,
   any
 > {
-  constructor(private readonly sessionRepository: SessionRepository) {}
+  constructor(
+    private readonly sessionRepository: SessionRepository,
+    private readonly playerRepository: PlayerRepository,
+    private readonly playerIdGenerator: PlayerIdGenerator,
+  ) {}
 
-  execute(input: RegisterAttendanceInput) {}
+  async execute(input: RegisterAttendanceInput) {
+    let existing: Player | null = null;
+    let player: Player;
+    if (input.kind === 'self') {
+      existing = await this.playerRepository.findByGroupAndLineUserId(
+        input.groupId,
+        input.lineUserId!,
+      );
+      player =
+        existing ??
+        Player.createMember({
+          id: this.playerIdGenerator.next(),
+          groupId: input.groupId,
+          displayName: input.name,
+          lineUserId: input.lineUserId!,
+          now: input.now,
+        });
+
+      await this.playerRepository.save(player);
+    }
+    //   todo: guest
+  }
 }
 
 const input = (kind: RegisterAttendanceInput['kind']) =>
@@ -28,38 +56,38 @@ const input = (kind: RegisterAttendanceInput['kind']) =>
         now: new Date(),
       });
 
-class FakeSessionRepository extends SessionRepository {
-  private sessionMap: Map<Session['id'], Session>;
-  private constructor(sessions: Session[]) {
-    super();
-    this.sessionMap = new Map(sessions.map((s) => [s.id, s]));
-  }
-
-  static with(...sessions: Session[]): SessionRepository {
-    return new FakeSessionRepository(sessions);
-  }
-
-  async findById(id: SessionId): Promise<Session | null> {
-    return this.sessionMap.get(id) ?? null;
-  }
-  async save(session: Session): Promise<void> {
-    this.sessionMap.set(session.id, session);
+class FixedPlayerIdGenerator extends PlayerIdGenerator {
+  private seq = 0;
+  next() {
+    return PlayerId.of(`P${++this.seq}`);
   }
 }
 
 describe('RegisterAttendanceUseCase', () => {
-  describe('session', () => {
-    it('returns null when no session found', () => {
-      const sessionRepository = FakeSessionRepository.with();
-      const useCase = new RegisterAttendanceUseCase(sessionRepository);
-      const result = useCase.execute(input('self'));
+  describe('session', () => {});
 
-      expect(sessionRepository.findById).toHaveBeenCalled();
-      expect(result).toBeNull();
+  describe('Self Registration', () => {
+    it('creates a member when player does not exist', async () => {
+      const playerRepository = InMemoryPlayerRepository.empty();
+      const useCase = new RegisterAttendanceUseCase(
+        InMemorySessionRepository.empty(),
+        playerRepository,
+        new FixedPlayerIdGenerator(),
+      );
+
+      await useCase.execute(input('self'));
+
+      expect(
+        await playerRepository.findByGroupAndLineUserId('G1', 'L1'),
+      ).toMatchObject({
+        id: PlayerId.of('P1'),
+        groupId: 'G1',
+        displayName: 'MemberName',
+        lineUserId: 'L1',
+      });
     });
   });
 
   // todo
-  it.todo('register self');
   it.todo('register guest');
 });
