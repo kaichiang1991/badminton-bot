@@ -2,7 +2,7 @@ import { PlayerId } from '../domain/player-id.js';
 import { SessionId } from '../domain/session-id.js';
 import { Session } from '../domain/session.js';
 import { WeekOf } from '../domain/week-of.js';
-import { InMemorySessionRepository } from './in-memory-session-repository.js';
+import { InMemorySessionRepository } from './in-memory-session.repository.js';
 
 const NOW = new Date('2026-11-23T04:00:00Z');
 
@@ -37,15 +37,23 @@ describe('InMemorySessionRepository', () => {
     });
 
     it('returns null for another week of the same group', async () => {
-      const repository = InMemorySessionRepository.with(openSession('G1', '2026-W48'));
+      const repository = InMemorySessionRepository.with(
+        openSession('G1', '2026-W48'),
+      );
 
-      expect(await repository.findById(sessionIdOf('G1', '2026-W49'))).toBeNull();
+      expect(
+        await repository.findById(sessionIdOf('G1', '2026-W49')),
+      ).toBeNull();
     });
 
     it('returns null for the same week of another group', async () => {
-      const repository = InMemorySessionRepository.with(openSession('G1', '2026-W48'));
+      const repository = InMemorySessionRepository.with(
+        openSession('G1', '2026-W48'),
+      );
 
-      expect(await repository.findById(sessionIdOf('G2', '2026-W48'))).toBeNull();
+      expect(
+        await repository.findById(sessionIdOf('G2', '2026-W48')),
+      ).toBeNull();
     });
   });
 
@@ -70,8 +78,12 @@ describe('InMemorySessionRepository', () => {
       await repository.save(w48);
       await repository.save(w49);
 
-      expect(await repository.findById(sessionIdOf('G1', '2026-W48'))).toBe(w48);
-      expect(await repository.findById(sessionIdOf('G1', '2026-W49'))).toBe(w49);
+      expect(await repository.findById(sessionIdOf('G1', '2026-W48'))).toBe(
+        w48,
+      );
+      expect(await repository.findById(sessionIdOf('G1', '2026-W49'))).toBe(
+        w49,
+      );
     });
   });
 });
