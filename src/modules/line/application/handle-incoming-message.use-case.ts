@@ -119,6 +119,10 @@ export class HandleIncomingMessageUseCase implements UseCase<
   private async onBotLeft(_event: BotLeftGroup): Promise<void> {}
 
   private registrationReply(outcome: RegistrationOutcome): string {
+    if (outcome.status === 'already-registered') {
+      return `${outcome.playerName} 已經在名單上囉！`;
+    }
+
     return `新增一個人${outcome.playerName}`;
   }
 
