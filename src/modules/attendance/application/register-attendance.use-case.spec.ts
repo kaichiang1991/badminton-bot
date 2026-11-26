@@ -13,6 +13,7 @@ import { Session } from '../domain/session.js';
 import { PLAY_SCHEDULE } from '../domain/play-schedule.js';
 import { RegisterAttendanceResult } from './register-attendance.result.js';
 import { AlreadyRegisteredError } from '../domain/session-errors.js';
+import { Attendance } from '../domain/attendance.js';
 
 const toDto = (
   session: Session,
@@ -250,6 +251,29 @@ describe('RegisterAttendanceUseCase', () => {
         playerName: 'MemberName',
         position: 1,
       });
+    });
+
+    it('appends to existing session with other players', async () => {
+      const sessionId = SessionId.of('G1', WeekOf.parse('2026-W48'));
+      const sessionRepository = InMemorySessionRepository.with(
+        Session.restore({
+          id: sessionId,
+          attendances: [
+            Attendance.of(PlayerId.of('P0'), new Date('2026-11-24T04:00:00Z')),
+          ],
+        }),
+      );
+      const useCase = new RegisterAttendanceUseCase(
+        sessionRepository,
+        InMemoryPlayerRepository.empty(),
+        new FixedPlayerIdGenerator(),
+      );
+
+      const result = await useCase.execute(input('self'));
+
+      expect(result).toMatchObject({ status: 'registered', position: 2 });
+      const session = await sessionRepository.findById(sessionId);
+      expect(session?.roster.map((a) => a.id.value)).toEqual(['P0', 'P1']);
     });
   });
 });
