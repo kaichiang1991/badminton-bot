@@ -1,3 +1,4 @@
+import { Injectable } from '@nestjs/common';
 import { UseCase } from '../../../shared/application/index.js';
 import { FindMemberInput } from './find-member.input.js';
 import { MemberDto } from './member.dto.js';
@@ -9,6 +10,7 @@ const toDto = (player: Player): MemberDto => ({
   displayName: player.displayName,
 });
 
+@Injectable()
 export class FindMemberUseCase implements UseCase<
   FindMemberInput,
   Promise<MemberDto | null>
