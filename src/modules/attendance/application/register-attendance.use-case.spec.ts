@@ -12,13 +12,14 @@ import { WeekOf } from '../domain/week-of.js';
 import { Session } from '../domain/session.js';
 import { PLAY_SCHEDULE } from '../domain/play-schedule.js';
 import { RegisterAttendanceResult } from './register-attendance.result.js';
+import { AlreadyRegisteredError } from '../domain/session-errors.js';
 
 const toDto = (
   session: Session,
   player: Player,
-  hasExisted: boolean,
+  status: RegisterAttendanceResult['status'],
 ): RegisterAttendanceResult => ({
-  status: hasExisted ? 'already-registered' : 'registered',
+  status,
   playerName: player.displayName,
   position: session.roster.findIndex((a) => a.id.value === player.id.value) + 1,
 });
@@ -64,10 +65,17 @@ class RegisterAttendanceUseCase implements UseCase<
       (await this.sessionRepository.findById(sessionId)) ??
       Session.open(sessionId, input.now);
 
-    session.register(player!.id, input.now);
+    try {
+      session.register(player!.id, input.now);
+    } catch (e) {
+      if (e instanceof AlreadyRegisteredError)
+        return toDto(session, player!, 'already-registered');
+      throw e;
+    }
+
     await this.sessionRepository.save(session);
 
-    return toDto(session, player!, !!existing);
+    return toDto(session, player!, 'registered');
   }
 }
 
@@ -187,6 +195,61 @@ describe('RegisterAttendanceUseCase', () => {
         ['P1'],
       );
       expect(thisWeek).toBeNull();
+    });
+
+    it('returns already-registered when player is already in session', async () => {
+      const existingPlayer = Player.restore({
+        id: PlayerId.of('P1'),
+        groupId: 'G1',
+        displayName: 'MemberName',
+        lineUserId: 'L1',
+      });
+      const sessionId = SessionId.of('G1', WeekOf.parse('2026-W48'));
+      const existingSession = Session.open(sessionId, NOW);
+      existingSession.register(PlayerId.of('P1'), NOW);
+      const sessionRepository = InMemorySessionRepository.with(existingSession);
+      const save = vi.spyOn(sessionRepository, 'save');
+
+      const useCase = new RegisterAttendanceUseCase(
+        sessionRepository,
+        InMemoryPlayerRepository.with(existingPlayer),
+        new FixedPlayerIdGenerator(),
+      );
+
+      const result = await useCase.execute(input('self'));
+      expect(save).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        status: 'already-registered',
+        playerName: 'MemberName',
+        position: 1,
+      });
+
+      const session = await sessionRepository.findById(sessionId);
+      expect(session?.roster.map((attendance) => attendance.id.value)).toEqual([
+        'P1',
+      ]);
+    });
+
+    it('returns registered when existing member is not yet in session', async () => {
+      const existingPlayer = Player.restore({
+        id: PlayerId.of('P1'),
+        groupId: 'G1',
+        displayName: 'MemberName',
+        lineUserId: 'L1',
+      });
+      const useCase = new RegisterAttendanceUseCase(
+        InMemorySessionRepository.empty(),
+        InMemoryPlayerRepository.with(existingPlayer),
+        new FixedPlayerIdGenerator(),
+      );
+
+      const result = await useCase.execute(input('self'));
+
+      expect(result).toEqual({
+        status: 'registered',
+        playerName: 'MemberName',
+        position: 1,
+      });
     });
   });
 });
