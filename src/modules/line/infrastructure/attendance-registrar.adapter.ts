@@ -21,13 +21,10 @@ export class AttendanceRegistrarAdapter extends AttendanceRegistrar {
     groupId: string,
     lineUserId: string,
   ): Promise<string | null> {
-    return (
-      (
-        await this.findMemberUseCase.execute(
-          FindMemberInput.of({ groupId, lineUserId }),
-        )
-      )?.displayName ?? null
+    const member = await this.findMemberUseCase.execute(
+      FindMemberInput.of({ groupId, lineUserId }),
     );
+    return member?.displayName ?? null;
   }
 
   async registerSelf(p: {
@@ -36,10 +33,8 @@ export class AttendanceRegistrarAdapter extends AttendanceRegistrar {
     displayName: string;
     now: Date;
   }): Promise<RegistrationOutcome> {
-    return await this.registerAttendanceUseCase.execute(
-      RegisterAttendanceInput.self({
-        ...p,
-      }),
+    return this.registerAttendanceUseCase.execute(
+      RegisterAttendanceInput.self(p),
     );
   }
 
@@ -49,9 +44,7 @@ export class AttendanceRegistrarAdapter extends AttendanceRegistrar {
     now: Date;
   }): Promise<RegistrationOutcome> {
     return this.registerAttendanceUseCase.execute(
-      RegisterAttendanceInput.guest({
-        ...p,
-      }),
+      RegisterAttendanceInput.guest(p),
     );
   }
 }

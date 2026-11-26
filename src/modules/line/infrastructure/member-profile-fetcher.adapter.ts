@@ -18,7 +18,7 @@ export class MemberProfileFetcherAdapter extends MemberProfileFetcher {
 
   async fetchDisplayName(groupId: string, userId: string): Promise<string> {
     const response = await fetch(
-      `${LINE_API_BASE}/v2/bot/group/${groupId}/member/${userId}`,
+      `${LINE_API_BASE}/group/${groupId}/member/${userId}`,
       {
         headers: {
           Authorization: `Bearer ${this.config.channelAccessToken}`,
@@ -34,7 +34,7 @@ export class MemberProfileFetcherAdapter extends MemberProfileFetcher {
 
     const body = (await response.json()) as { displayName?: unknown };
     if (typeof body.displayName !== 'string')
-      throw new Error('LINE API response is not a string');
+      throw new Error('LINE profile response has no displayName');
 
     return body.displayName;
   }
