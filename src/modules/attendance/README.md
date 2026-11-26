@@ -69,10 +69,12 @@ attendance
 - 本週第一個 `+1` 出現時才建立，所以**不需要 cron**
 
 **Repository（port）**
-- `PlayerRepository`：`findById`、`findByLineUserId`、`findGuestByName`、`findByIds`、`save`
-- `SessionRepository`：`findById`、`save`
+- `PlayerRepository`（`domain/ports/`）：`findById`、`findByGroupAndLineUserId`、`findGuestByName`、`findByIds`、`save`
+- `SessionRepository`（`domain/ports/`）：`findById`、`save`
 
 ## 預計的 use case（application/）
+
+- `FindMemberUseCase`（`line` 判斷要不要查 LINE profile）
 
 - `RegisterAttendanceUseCase`（`+1` / `+1 小明`）
 - `CancelAttendanceUseCase`（`-1` / `-1 小明`）
@@ -102,13 +104,20 @@ await sessionRepository.save(session)
 
 ### 實作順序（register 這條路打通）
 
-1. `domain/session.repository.ts`：`SessionRepository` 介面（`findById(id): Promise<Session | null>`、`save(session): Promise<void>`）
-2. `domain/player.repository.ts`：`PlayerRepository` 介面（先只做 register 需要的 `findByLineUserId`、`save`，其餘之後補）
+1. `domain/ports/session.repository.ts`：`SessionRepository` 介面（`findById(id): Promise<Session | null>`、`save(session): Promise<void>`）
+2. `domain/ports/player.repository.ts`：`PlayerRepository` 介面（先只做 register 需要的 `findByGroupAndLineUserId`、`save`，其餘之後補），回傳 `Player`，不回傳 DTO
 3. `infrastructure/in-memory-session.repository.ts`：`Map<string, Session>`，key 用 `SessionId.toString()`
 4. `infrastructure/in-memory-player.repository.ts`
-5. `application/register-attendance.use-case.ts`：上面的流程（先做本人 `+1`，`guestName` 代報之後補）
-6. `attendance.module.ts`：綁定介面到 in-memory 實作，export `RegisterAttendanceUseCase`
-7. `line`：`MessageInterpreter` adapter 在 `Command.type === 'register'` 時改呼叫 `RegisterAttendanceUseCase`（取代現在的固定文字），並處理 `AlreadyRegisteredError` 的回覆文字
+5. `application/find-member.use-case.ts`：`FindMemberUseCase`，`FindMemberInput.of({ groupId, lineUserId })` → `MemberDto | null`（`application/member.dto.ts`）
+6. `application/register-attendance.use-case.ts`：上面的流程（先做本人 `+1`，`guestName` 代報之後補）；`AlreadyRegisteredError` 在 use case 內 catch，改回傳結果 DTO（`line` 不能 import `attendance` 的 domain）
+7. `attendance.module.ts`：綁定介面到 in-memory 實作，export `FindMemberUseCase`、`RegisterAttendanceUseCase`
+8. `line`：`register` 時先 `FindMemberUseCase`，找不到才用 LINE profile API 取名字，再呼叫 `RegisterAttendanceUseCase`（取代現在的固定文字）
+
+### 報名對象的 displayName
+
+- `+1`（本人，`member`）：LINE 的群組成員 profile API 取得的 displayName，只有 Player 不存在時才查；由 `line` 協調（`FindMemberUseCase` → profile API → `RegisterAttendanceUseCase`），`attendance` 不認識 LINE
+- `+1 小明`（代報，`guest`）：用訊息裡的名字，`findGuestByName` 找不到就 `Player.createGuest`
+- 已知問題：guest 名字和 member 同名時會是兩個 Player
 
 ## infrastructure/
 

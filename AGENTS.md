@@ -41,7 +41,7 @@ src/
 ├── shared/domain/          Entity、ValueObject、AggregateRoot、DomainEvent 基底類別
 ├── shared/application/     UseCase<Input, Output> interface（use case 用 implements 統一形狀）
 └── modules/<context>/      一個 bounded context 一個資料夾
-    ├── domain/             聚合、值物件、領域事件、repository 介面（不依賴 Nest 和任何框架）
+    ├── domain/             聚合、值物件、領域事件；ports/ 放 repository 介面（不依賴 Nest 和任何框架）
     ├── application/        use case：協調 domain 物件與 repository，一個 use case 一個 class
     ├── infrastructure/     repository 實作、外部 API client（LINE、DB）
     ├── presentation/       controller、guard、DTO（HTTP 進來的入口）
@@ -51,7 +51,7 @@ src/
 Dependency rule: presentation → application → domain ← infrastructure. `domain/` must not import from `@nestjs/*`, `application/`, `infrastructure/` or `presentation/`.
 
 Ports 放哪裡:
-- Repository 介面（存取自己 context 的聚合）放 `domain/`，例如 `domain/player.repository.ts`。
+- Repository 介面（存取自己 context 的聚合）放 `domain/ports/`，例如 `domain/ports/player.repository.ts`。
 - 其他 use case 需要的外部能力（LINE API、id 產生器、其他 context 的 adapter）放 `application/ports/`。
 - 兩者都用 abstract class，直接當 Nest 的 DI token。
 

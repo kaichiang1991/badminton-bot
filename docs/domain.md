@@ -21,8 +21,8 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | 場次 | 某群組某一週的打球（一週一場） | `Session` |
 | 週 | ISO 週，台北時間、週一開始，例如 `2026-W48` | `WeekOf` |
 | 報名 / 取消 | 球員加入 / 退出本週場次 | `Session.register()` / `cancel()` |
-| 代報者 | 發出報名訊息的人 | `Attendance.registeredBy` |
-| 名單 | 本週報名中的球員，依報名時間排序 | `Session.roster()` |
+| 代報者 | 發出報名訊息的人（暫不記錄） | — |
+| 名單 | 本週報名中的球員，依報名時間排序 | `Session.roster` |
 | 指令 | 會觸發動作的訊息（`+1`、`-1`、`名單`、`ping`） | `Command` |
 
 ## 3. Context Map
@@ -50,7 +50,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | `line` | Anti-Corruption Layer：驗簽、`webhookEventId` 去重、把 LINE JSON 轉成內部訊息、reply / push。**不放業務邏輯** | 去重紀錄 | 已實作（`ping` 回 `pong`，`+1` / `-1` 暫時回固定文字） |
 | `group` | bot 進出群組 | 是 | 未實作 |
 | `conversation` | 解析指令 | 否 | 實作中 |
-| `attendance` | 球員、每週場次、報名 | 是 | 未實作 |
+| `attendance` | 球員、每週場次、報名 | 是 | 實作中（domain 完成） |
 
 **context 之間的規則**
 - 跨 context 只傳 ID（字串）和 DTO，不引用其他 context 的聚合或值物件。所以 `attendance` 的 `groupId` 是 `string`，不是 `group` 的 `GroupId`。
@@ -97,20 +97,25 @@ attendance (bounded context)
 - 欄位：`id: PlayerId`、`groupId`、`displayName`、`lineUserId | null`
 - `type` 由 `lineUserId` 推導：有值就是 `member`，`null` 就是 `guest`
 - 工廠方法：`createMember()`、`createGuest()`；還原用 `restore()`
-- 行為：`rename()`、`linkLineAccount()`（guest 加入群組後綁定，之前的紀錄沿用；不能改綁到另一個帳號）
+- 行為：`linkLineUser()`（guest 加入群組後綁定，之前的紀錄沿用；不能改綁到另一個帳號）、`rename()`（暫緩）
 - 事件：`PlayerCreated`、`PlayerLinkedToLine`
 - 識別規則：member 用「群組 + lineUserId」找，guest 用「群組 + 名字」找。**同群組同名的 guest 視為同一人**
-- 範圍限定在群組：同一個 LINE 使用者在兩個群組，會是兩個 Player
+- 範圍限定在群組：同一個 LINE 使用者在兩個群組，會是兩個 Player，所以查詢一律要帶 `groupId`
+- displayName 來源：
+  - member（`+1`）：LINE 群組成員 profile API 的 displayName，只在 Player 不存在時查
+  - guest（`+1 小明`）：訊息裡的名字
+- 已知問題：guest 名字和 member 同名時會是兩個 Player（名字不唯一，不自動合併）
 
 ### Session（聚合根）
 - 識別：`SessionId` = `groupId` + `WeekOf`，例如 `C123:2026-W48`
-- 內含 `Attendance`（entity，身分是 `PlayerId`）：`registeredBy`、`registeredAt`、`status: registered | canceled`
-- 行為：`open()`、`register(playerId, registeredBy, now)`、`cancel(playerId)`、`roster()`
+- 內含 `Attendance`（entity，身分是 `PlayerId`）：`registeredAt`。取消就從 Session 移除，不留 `canceled` 狀態
+- 行為：`open(id, now)`、`register(playerId, now)`、`cancel(playerId, now)`、`roster`（getter，依 `registeredAt` 排序）；還原用 `restore()`
+- 不記錄代報者（`registeredBy`）：目前沒有需求用到，`+1 小明` 因此不需要查代報者的 Player；之後要做再加
 - 不變條件：
   - 同一人不能重複報名，違反時丟 `AlreadyRegisteredError`
   - 只能取消已報名的人，違反時丟 `NotRegisteredError`
   - 取消後可以再報名，報名時間會更新，所以排到名單最後
-- 事件：`PlayerRegistered`、`PlayerCanceled`
+- 事件：`SessionOpened`、`AttendanceRegistered`、`AttendanceCanceled`
 - 建立時機：本週第一個 `+1` 出現時（`Session.open`），所以**不需要 cron**
 
 ### 為什麼 Player 和 Session 是兩個聚合
@@ -118,10 +123,17 @@ attendance (bounded context)
 - Player 跨很多週存在；改名、綁 LINE 和任何一場 Session 都無關。
 - 一個 use case（例如 `+1`）會依序存 Player 和 Session 兩個聚合，但不放在同一個 domain 交易裡。
 
-### Repository（port）
-- `PlayerRepository`：`findById`、`findByLineUserId`、`findGuestByName`、`findByIds`、`save`
+### Repository（port，`domain/ports/`）
+- `PlayerRepository`：`findById`、`findByGroupAndLineUserId`、`findGuestByName`、`findByIds`、`save`
 - `SessionRepository`：`findById`、`save`
+- 回傳聚合（`Player`、`Session`），不回傳 DTO；轉成 DTO 是 use case 的事
 - 先綁 in-memory 實作，換 Postgres 時只改 `attendance.module.ts`
+
+### Use case（application/）
+- `FindMemberUseCase`：`FindMemberInput.of({ groupId, lineUserId })` → `MemberDto | null`，給 `line` 判斷要不要查 LINE profile
+- `RegisterAttendanceUseCase`：`RegisterAttendanceInput.self(...)` / `.guest(...)` → 結果 DTO（`registered` / `already-registered`）
+- `CancelAttendanceUseCase`、`GetWeeklyRosterUseCase`
+- domain 的錯誤（`AlreadyRegisteredError` 等）在 use case 內 catch，轉成結果 DTO：其他 context 不能 import `attendance` 的 domain
 
 ## 6. 一則訊息的流程
 
@@ -132,23 +144,36 @@ LINE webhook
      1. 去重（webhookEventId）
      2. conversation 的 ParseCommandUseCase（CommandParser.parse(text)）
      3a. Command
-         register    → RegisterAttendanceUseCase  ┐
-         cancel      → CancelAttendanceUseCase    ├ attendance/application
-         show-roster → GetWeeklyRosterUseCase      ┘
+         register    → （見下方）RegisterAttendanceUseCase  ┐
+         cancel      → CancelAttendanceUseCase              ├ attendance/application
+         show-roster → GetWeeklyRosterUseCase                ┘
          ping        → 直接回 pong
-         → 組回覆文字（含 AlreadyRegistered / NotRegistered 的錯誤提示）
+         → 依結果 DTO 組回覆文字（含已報名 / 未報名的提示）
      3b. null → 不回
  → line/infrastructure: reply(replyToken, text)
 ```
 
-**RegisterAttendanceUseCase（`+1` / `+1 小明`）**
-1. 找代報者：`findByLineUserId(groupId, userId)`，沒有就用 LINE 的 group member profile API 取名字，再 `Player.createMember` 並存檔
-2. 有 `guestName` 時：`findGuestByName`，沒有就 `Player.createGuest` 並存檔；否則報名對象就是代報者本人
-3. `WeekOf.containing(now)` → `SessionId.of(groupId, week)` → `findById`，沒有就 `Session.open`
-4. `session.register(target.id, registrant.id, now)`，然後存檔
+**`+1`（本人）**：由 `line` 協調，`attendance` 不認識 LINE
+1. `line`：`event.userId` 是 `null` 就無法報名本人（回提示或不回）
+2. `line` → `FindMemberUseCase(groupId, userId)`：找到就用它的 `displayName`
+3. 找不到：`line` 的 `MemberProfileFetcher` 打 LINE 群組成員 profile API 取 displayName（不算訊息額度）
+4. `line` → `RegisterAttendanceUseCase`（`RegisterAttendanceInput.self({ groupId, lineUserId, displayName, now })`）
+
+**`+1 小明`（代報）**：不需要 `userId`、不呼叫 LINE API
+- `line` → `RegisterAttendanceUseCase`（`RegisterAttendanceInput.guest({ groupId, guestName, now })`）
+
+**RegisterAttendanceUseCase 內部**
+1. 找報名對象：
+   - self：`findByGroupAndLineUserId`，沒有就 `Player.createMember` 並存檔
+   - guest：`findGuestByName`，沒有就 `Player.createGuest` 並存檔
+2. `WeekOf.containing(now)` → `SessionId.of(groupId, week)` → `findById`，沒有就 `Session.open`
+3. `session.register(player.id, now)`：`AlreadyRegisteredError` 轉成 `already-registered`
+4. 存檔，回 `registered`
+
+`now` 用 webhook 事件的 `occurredAt`；`PlayerId` 由 `PlayerIdGenerator` port（`application/ports/`）產生，測試可固定。
 
 ## 7. 下一步
 
-1. `conversation`：`Command`、`CommandParser`，接到 `HandleIncomingMessageUseCase`
-2. `attendance`：domain 與 `RegisterAttendanceUseCase`、`CancelAttendanceUseCase`、`GetWeeklyRosterUseCase`
+1. `attendance`：repository（in-memory）、`FindMemberUseCase`、`RegisterAttendanceUseCase`，接到 `line`（含 `MemberProfileFetcher`）
+2. `CancelAttendanceUseCase`、`GetWeeklyRosterUseCase`，`conversation` 補 `名單`
 3. Postgres repository
