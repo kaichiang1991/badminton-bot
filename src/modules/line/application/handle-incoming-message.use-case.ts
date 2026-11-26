@@ -9,6 +9,8 @@ import type {
 import { MessageSender } from './ports/message-sender.js';
 import { ProcessedEventStore } from './ports/processed-event-store.js';
 import { MessageInterpreter } from './ports/message-interpreter.js';
+import { AttendanceRegistrar } from './ports/attendance-registrar.js';
+import { MemberProfileFetcher } from './ports/member-profile-fetcher.js';
 import type { LineCommand } from './line-command.js';
 
 export const JOIN_GREETING = '大家好，我是羽球 bot 🏸';
@@ -26,6 +28,8 @@ export class HandleIncomingMessageUseCase implements UseCase<
     private readonly processedEvents: ProcessedEventStore,
     private readonly sender: MessageSender,
     private readonly messageInterpreter: MessageInterpreter,
+    private readonly attendance: AttendanceRegistrar,
+    private readonly profiles: MemberProfileFetcher,
   ) {}
 
   /**

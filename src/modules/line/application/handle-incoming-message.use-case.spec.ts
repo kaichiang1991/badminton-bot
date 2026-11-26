@@ -4,6 +4,11 @@ import {
 } from './handle-incoming-message.use-case.js';
 import type { InboundEvent, TextMessageReceived } from './inbound-event.js';
 import type { LineCommand } from './line-command.js';
+import {
+  AttendanceRegistrar,
+  type RegistrationOutcome,
+} from './ports/attendance-registrar.js';
+import { MemberProfileFetcher } from './ports/member-profile-fetcher.js';
 import { MessageInterpreter } from './ports/message-interpreter.js';
 import { MessageSender } from './ports/message-sender.js';
 import { ProcessedEventStore } from './ports/processed-event-store.js';
@@ -40,6 +45,61 @@ class FakeMessageInterpreter extends MessageInterpreter {
   }
 }
 
+/** 報名結果固定用傳入的名字、第 1 位；memberName / status 可以在測試裡改。 */
+class FakeAttendanceRegistrar extends AttendanceRegistrar {
+  memberName: string | null = null;
+  status: RegistrationOutcome['status'] = 'registered';
+  readonly selfCalls: {
+    groupId: string;
+    lineUserId: string;
+    displayName: string;
+    now: Date;
+  }[] = [];
+  readonly guestCalls: { groupId: string; guestName: string; now: Date }[] =
+    [];
+
+  findMemberName(): Promise<string | null> {
+    return Promise.resolve(this.memberName);
+  }
+
+  registerSelf(p: {
+    groupId: string;
+    lineUserId: string;
+    displayName: string;
+    now: Date;
+  }): Promise<RegistrationOutcome> {
+    this.selfCalls.push(p);
+    return Promise.resolve({
+      status: this.status,
+      playerName: p.displayName,
+      position: 1,
+    });
+  }
+
+  registerGuest(p: {
+    groupId: string;
+    guestName: string;
+    now: Date;
+  }): Promise<RegistrationOutcome> {
+    this.guestCalls.push(p);
+    return Promise.resolve({
+      status: this.status,
+      playerName: p.guestName,
+      position: 1,
+    });
+  }
+}
+
+class FakeMemberProfileFetcher extends MemberProfileFetcher {
+  displayName = 'LINE 名字';
+  readonly calls: { groupId: string; userId: string }[] = [];
+
+  fetchDisplayName(groupId: string, userId: string): Promise<string> {
+    this.calls.push({ groupId, userId });
+    return Promise.resolve(this.displayName);
+  }
+}
+
 const base = {
   eventId: 'EVT1',
   isRedelivery: false,
@@ -65,9 +125,13 @@ describe('HandleIncomingMessageUseCase', () => {
   let store: FakeProcessedEventStore;
   let sender: FakeMessageSender;
   let interpreter: FakeMessageInterpreter;
+  let attendance: FakeAttendanceRegistrar;
+  let profiles: FakeMemberProfileFetcher;
   let useCase: HandleIncomingMessageUseCase;
 
   beforeEach(() => {
+    attendance = new FakeAttendanceRegistrar();
+    profiles = new FakeMemberProfileFetcher();
     store = new FakeProcessedEventStore();
     sender = new FakeMessageSender();
     interpreter = new FakeMessageInterpreter({
@@ -77,7 +141,13 @@ describe('HandleIncomingMessageUseCase', () => {
       '-1': { type: 'cancel' },
       ping: { type: 'ping' },
     });
-    useCase = new HandleIncomingMessageUseCase(store, sender, interpreter);
+    useCase = new HandleIncomingMessageUseCase(
+      store,
+      sender,
+      interpreter,
+      attendance,
+      profiles,
+    );
   });
 
   it('replies once with the guestName when registering', async () => {
@@ -139,11 +209,23 @@ describe('HandleIncomingMessageUseCase', () => {
   it('does not retry an event whose reply failed', async () => {
     const failing = new FakeMessageSender();
     failing.reply = () => Promise.reject(new Error('LINE down'));
-    useCase = new HandleIncomingMessageUseCase(store, failing, interpreter);
+    useCase = new HandleIncomingMessageUseCase(
+      store,
+      failing,
+      interpreter,
+      attendance,
+      profiles,
+    );
 
     await expect(useCase.execute(text('ping'))).rejects.toThrow('LINE down');
 
-    useCase = new HandleIncomingMessageUseCase(store, sender, interpreter);
+    useCase = new HandleIncomingMessageUseCase(
+      store,
+      sender,
+      interpreter,
+      attendance,
+      profiles,
+    );
     await useCase.execute(text('ping'));
     expect(sender.replies).toEqual([]);
   });
