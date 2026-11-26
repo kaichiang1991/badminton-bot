@@ -1,33 +1,37 @@
-export class RegisterSelfInput {
-  readonly kind = 'self';
-  private constructor(
-    readonly groupId: string,
-    readonly lineUserId: string,
-    readonly displayName: string,
-    readonly now: Date,
-  ) {}
+export class RegisterAttendanceInput {
+  readonly kind: 'self' | 'guest';
 
-  static of(p: {
+  private constructor(
+    kind: 'self' | 'guest',
+    readonly params: {
+      groupId: string;
+      lineUserId?: string;
+      name: string;
+      now: Date;
+    },
+  ) {
+    this.kind = kind;
+  }
+
+  static self(p: {
     groupId: string;
     lineUserId: string;
     displayName: string;
     now: Date;
   }) {
-    return new RegisterSelfInput(p.groupId, p.lineUserId, p.displayName, p.now);
+    return new RegisterAttendanceInput('self', {
+      groupId: p.groupId,
+      lineUserId: p.lineUserId,
+      name: p.displayName,
+      now: p.now,
+    });
+  }
+
+  static guest(p: { groupId: string; guestName: string; now: Date }) {
+    return new RegisterAttendanceInput('guest', {
+      groupId: p.groupId,
+      name: p.guestName,
+      now: p.now,
+    });
   }
 }
-
-export class RegisterGuestInput {
-  readonly kind = 'guest';
-  private constructor(
-    readonly groupId: string,
-    readonly guestName: string,
-    readonly now: Date,
-  ) {}
-
-  static of(p: { groupId: string; guestName: string; now: Date }) {
-    return new RegisterGuestInput(p.groupId, p.guestName, p.now);
-  }
-}
-
-export type RegisterAttendanceInput = RegisterSelfInput | RegisterGuestInput;

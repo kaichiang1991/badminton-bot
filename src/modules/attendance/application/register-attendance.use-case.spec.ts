@@ -1,18 +1,14 @@
-import {
-  RegisterAttendanceInput,
-  RegisterGuestInput,
-  RegisterSelfInput,
-} from './register-attendance.input.js';
+import { RegisterAttendanceInput } from './register-attendance.input.js';
 
 const input = (kind: RegisterAttendanceInput['kind']) =>
   kind === 'self'
-    ? RegisterSelfInput.of({
+    ? RegisterAttendanceInput.self({
         groupId: 'G1',
         lineUserId: 'L1',
         displayName: 'MemberName',
         now: new Date(),
       })
-    : RegisterGuestInput.of({
+    : RegisterAttendanceInput.guest({
         groupId: 'G1',
         guestName: 'Guest',
         now: new Date(),
