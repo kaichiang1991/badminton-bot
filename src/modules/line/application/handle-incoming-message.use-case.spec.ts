@@ -55,6 +55,7 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
     displayName: string;
     now: Date;
   }[] = [];
+  position = 1;
   readonly guestCalls: { groupId: string; guestName: string; now: Date }[] = [];
 
   findMemberName(): Promise<string | null> {
@@ -71,7 +72,8 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
     return Promise.resolve({
       status: this.status,
       playerName: p.displayName,
-      position: 1,
+      position: this.position,
+      playDate: '2026-11-25',
     });
   }
 
@@ -84,7 +86,8 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
     return Promise.resolve({
       status: this.status,
       playerName: p.guestName,
-      position: 1,
+      position: this.position,
+      playDate: '2026-11-25',
     });
   }
 }
@@ -310,6 +313,26 @@ describe('HandleIncomingMessageUseCase', () => {
         expect(attendance.selfCalls).toEqual([]);
         expect(sender.replies).toEqual([]);
       });
+    });
+
+    it('replies with the play date and the position of the registered player', async () => {
+      attendance.position = 3;
+
+      await useCase.execute(text('+1 Kai'));
+
+      expect(sender.replies).toEqual([
+        { replyToken: 'RT1', text: '2026/11/25\n3. Kai' },
+      ]);
+    });
+
+    it('keeps the play date and position when already registered', async () => {
+      attendance.status = 'already-registered';
+
+      await useCase.execute(text('+1 Kai'));
+
+      expect(sender.replies[0]?.text).toBe(
+        'Kai 已經在名單上囉！\n2026/11/25\n1. Kai',
+      );
     });
 
     it('replies differently when the player is already registered', async () => {
