@@ -1,9 +1,9 @@
 import { ValueObject } from '../../../shared/domain/index.js';
+import { isoWeekdayOfUtc, toTaipeiFields } from './taipei-time.js';
 
 type WeekOfProps = { year: number; week: number };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000;
 const WEEK_PATTERN = /^(\d{4})-W(\d{2})$/;
 
 /**
@@ -19,10 +19,7 @@ export class WeekOf extends ValueObject<WeekOfProps> {
 
   /** 某個時間點（以台北時間來看）所在的週。 */
   static containing(now: Date): WeekOf {
-    if (Number.isNaN(now.getTime())) {
-      throw new Error('Invalid date');
-    }
-    return new WeekOf(WeekOf.isoWeekOf(now.getTime() + TAIPEI_OFFSET_MS));
+    return new WeekOf(WeekOf.isoWeekOf(toTaipeiFields(now).getTime()));
   }
 
   static parse(value: string): WeekOf {
@@ -67,8 +64,8 @@ export class WeekOf extends ValueObject<WeekOfProps> {
       date.getUTCMonth(),
       date.getUTCDate(),
     );
-    // getUTCDay：週日 = 0；換成週一 = 0 … 週日 = 6
-    const dayOfWeek = (date.getUTCDay() + 6) % 7;
+    // 週一 = 0 … 週日 = 6，方便算回同一週的週四
+    const dayOfWeek = isoWeekdayOfUtc(date) - 1;
     // 同一週的週四決定這週屬於哪一年
     const thursday = new Date(midnight + (3 - dayOfWeek) * DAY_MS);
     const year = thursday.getUTCFullYear();
