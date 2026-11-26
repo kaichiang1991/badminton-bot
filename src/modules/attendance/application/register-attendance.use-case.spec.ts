@@ -7,6 +7,9 @@ import { InMemoryPlayerRepository } from '../infrastructure/in-memory-player.rep
 import { PlayerIdGenerator } from './ports/player-id-generator.js';
 import { PlayerId } from '../domain/player-id.js';
 import { Player } from '../domain/player.js';
+import { SessionId } from '../domain/session-id.js';
+import { WeekOf } from '../domain/week-of.js';
+import { Session } from '../domain/session.js';
 
 class RegisterAttendanceUseCase implements UseCase<
   RegisterAttendanceInput,
@@ -39,10 +42,22 @@ class RegisterAttendanceUseCase implements UseCase<
       !existing && (await this.playerRepository.save(player));
     }
     //   todo: guest
+
+    let session = await this.sessionRepository.findById(
+      SessionId.of(input.groupId, WeekOf.containing(input.now)),
+    );
+    if (!session) {
+      session = Session.open(
+        SessionId.of(input.groupId, WeekOf.containing(input.now)),
+        input.now,
+      );
+    }
+
+    await this.sessionRepository.save(session);
   }
 }
 
-const NOW = new Date('2026-11-25T04:00:00Z');
+const NOW = new Date('2026-11-25T04:00:00Z'); // 2026-W48
 const input = (kind: RegisterAttendanceInput['kind']) =>
   kind === 'self'
     ? RegisterAttendanceInput.self({
@@ -65,8 +80,6 @@ class FixedPlayerIdGenerator extends PlayerIdGenerator {
 }
 
 describe('RegisterAttendanceUseCase', () => {
-  describe('session', () => {});
-
   describe('Self Registration', () => {
     it('creates a member when player does not exist', async () => {
       const playerRepository = InMemoryPlayerRepository.empty();
@@ -115,4 +128,22 @@ describe('RegisterAttendanceUseCase', () => {
 
   // todo
   it.todo('register guest');
+
+  describe('session', () => {
+    it('creates a session and register when no session exists', async () => {
+      const sessionRepository = InMemorySessionRepository.empty();
+      const useCase = new RegisterAttendanceUseCase(
+        sessionRepository,
+        InMemoryPlayerRepository.empty(),
+        new FixedPlayerIdGenerator(),
+      );
+
+      await useCase.execute(input('self'));
+
+      const session = await sessionRepository.findById(
+        SessionId.of('G1', WeekOf.parse('2026-W48')),
+      );
+      expect(session).not.toBeNull();
+    });
+  });
 });
