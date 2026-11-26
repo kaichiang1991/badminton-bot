@@ -1,36 +1,8 @@
 import { FindMemberInput } from './find-member.input.js';
-import { UseCase } from '../../../shared/application/index.js';
 import { PlayerRepository } from '../domain/ports/player-repository.js';
 import { Player } from '../domain/player.js';
 import { PlayerId } from '../domain/player-id.js';
-
-interface MemberDto {
-  lineUserId: string;
-  displayName: string;
-}
-
-const toDto = (player: Player): MemberDto => ({
-  lineUserId: player.lineUserId!,
-  displayName: player.displayName,
-});
-
-class FindMemberUseCase implements UseCase<
-  FindMemberInput,
-  Promise<MemberDto | null>
-> {
-  constructor(private readonly playerRepository: PlayerRepository) {}
-
-  async execute(input: FindMemberInput): Promise<MemberDto | null> {
-    const player = await this.playerRepository.findByGroupAndLineUserId(
-      input.groupId,
-      input.lineUserId,
-    );
-
-    if (!player) return null;
-
-    return toDto(player);
-  }
-}
+import { FindMemberUseCase } from './find-member.use-case.js';
 
 type PlayerResult = 'found' | 'not-found';
 class FakePlayerRepository extends PlayerRepository {
