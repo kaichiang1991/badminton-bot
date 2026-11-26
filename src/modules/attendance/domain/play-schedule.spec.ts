@@ -1,4 +1,5 @@
 import { ValueObject } from '../../../shared/domain/index.js';
+import { WeekOf } from './week-of.js';
 
 type PlayWeekDay = number;
 class PlaySchedule extends ValueObject<PlayWeekDay> {
@@ -24,6 +25,10 @@ class PlaySchedule extends ValueObject<PlayWeekDay> {
   get playDay(): PlayWeekDay {
     return this.props;
   }
+
+  sessionWeekFor(now: Date) {
+    return WeekOf.containing(now);
+  }
 }
 
 describe('PlaySchedule', () => {
@@ -45,5 +50,15 @@ describe('PlaySchedule', () => {
   it('shows playDay with number 1 - 7', () => {
     expect(PlaySchedule.weekly(1).playDay).toBe(1);
     expect(PlaySchedule.weekly(7).playDay).toBe(7);
+  });
+
+  describe('SessionWeekFor', () => {
+    it('shows this week before play day', () => {
+      const now = new Date('2026-11-23T00:00:00Z');
+      const schedule = PlaySchedule.weekly(3);
+      expect(
+        schedule.sessionWeekFor(now).equals(WeekOf.parse('2026-W48')),
+      ).toBe(true);
+    });
   });
 });
