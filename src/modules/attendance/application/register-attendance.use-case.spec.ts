@@ -1,8 +1,6 @@
 import { RegisterAttendanceInput } from './register-attendance.input.js';
-import { SessionRepository } from '../domain/ports/session.repository.js';
-import { UseCase } from '../../../shared/application/index.js';
+import { RegisterAttendanceUseCase } from './register-attendance.use-case.js';
 import { InMemorySessionRepository } from '../infrastructure/in-memory-session.repository.js';
-import { PlayerRepository } from '../domain/ports/player.repository.js';
 import { InMemoryPlayerRepository } from '../infrastructure/in-memory-player.repository.js';
 import { PlayerIdGenerator } from './ports/player-id-generator.js';
 import { PlayerId } from '../domain/player-id.js';
@@ -10,89 +8,7 @@ import { Player } from '../domain/player.js';
 import { SessionId } from '../domain/session-id.js';
 import { WeekOf } from '../domain/week-of.js';
 import { Session } from '../domain/session.js';
-import { PLAY_SCHEDULE } from '../domain/play-schedule.js';
-import { RegisterAttendanceResult } from './register-attendance.result.js';
-import { AlreadyRegisteredError } from '../domain/session-errors.js';
 import { Attendance } from '../domain/attendance.js';
-
-const toDto = (
-  session: Session,
-  player: Player,
-  status: RegisterAttendanceResult['status'],
-): RegisterAttendanceResult => ({
-  status,
-  playerName: player.displayName,
-  position: session.roster.findIndex((a) => a.id.value === player.id.value) + 1,
-});
-
-class RegisterAttendanceUseCase implements UseCase<
-  RegisterAttendanceInput,
-  any
-> {
-  constructor(
-    private readonly sessionRepository: SessionRepository,
-    private readonly playerRepository: PlayerRepository,
-    private readonly playerIdGenerator: PlayerIdGenerator,
-  ) {}
-
-  async execute(input: RegisterAttendanceInput) {
-    let existing: Player | null = null;
-    let player: Player;
-    if (input.kind === 'self') {
-      existing = await this.playerRepository.findByGroupAndLineUserId(
-        input.groupId,
-        input.lineUserId!,
-      );
-      player =
-        existing ??
-        Player.createMember({
-          id: this.playerIdGenerator.next(),
-          groupId: input.groupId,
-          displayName: input.name,
-          lineUserId: input.lineUserId!,
-          now: input.now,
-        });
-    } else {
-      existing = await this.playerRepository.findGuestByName(
-        input.groupId,
-        input.name,
-      );
-      player =
-        existing ??
-        Player.createGuest({
-          id: this.playerIdGenerator.next(),
-          groupId: input.groupId,
-          displayName: input.name,
-          now: input.now,
-        });
-    }
-
-    if (!existing) {
-      await this.playerRepository.save(player);
-    }
-
-    const sessionId = SessionId.of(
-      input.groupId,
-      PLAY_SCHEDULE.sessionWeekFor(input.now),
-    );
-
-    const session =
-      (await this.sessionRepository.findById(sessionId)) ??
-      Session.open(sessionId, input.now);
-
-    try {
-      session.register(player.id, input.now);
-    } catch (e) {
-      if (e instanceof AlreadyRegisteredError)
-        return toDto(session, player, 'already-registered');
-      throw e;
-    }
-
-    await this.sessionRepository.save(session);
-
-    return toDto(session, player, 'registered');
-  }
-}
 
 const NOW = new Date('2026-11-25T04:00:00Z'); // 台北週三 12:00，2026-W48
 const THURSDAY = new Date('2026-11-25T16:00:00Z'); // UTC 仍是週三，台北已是週四 00:00

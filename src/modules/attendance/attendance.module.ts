@@ -1,9 +1,12 @@
 import { Module } from '@nestjs/common';
 import { FindMemberUseCase } from './application/find-member.use-case.js';
+import { PlayerIdGenerator } from './application/ports/player-id-generator.js';
+import { RegisterAttendanceUseCase } from './application/register-attendance.use-case.js';
 import { PlayerRepository } from './domain/ports/player.repository.js';
 import { SessionRepository } from './domain/ports/session.repository.js';
 import { InMemoryPlayerRepository } from './infrastructure/in-memory-player.repository.js';
 import { InMemorySessionRepository } from './infrastructure/in-memory-session.repository.js';
+import { UuidPlayerIdGenerator } from './infrastructure/uuid-player-id-generator.js';
 
 /**
  * 在這裡把 domain/ports 的 repository 綁到 infrastructure 的實作。
@@ -16,9 +19,11 @@ import { InMemorySessionRepository } from './infrastructure/in-memory-session.re
 @Module({
   providers: [
     FindMemberUseCase,
+    RegisterAttendanceUseCase,
     { provide: PlayerRepository, useValue: InMemoryPlayerRepository.empty() },
     { provide: SessionRepository, useValue: InMemorySessionRepository.empty() },
+    { provide: PlayerIdGenerator, useClass: UuidPlayerIdGenerator },
   ],
-  exports: [FindMemberUseCase],
+  exports: [FindMemberUseCase, RegisterAttendanceUseCase],
 })
 export class AttendanceModule {}
