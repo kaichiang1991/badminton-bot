@@ -10,6 +10,8 @@ import { SessionRepository } from '../domain/ports/session.repository.js';
 import { PlayerRepository } from '../domain/ports/player.repository.js';
 import { Player } from '../domain/player.js';
 import { PLAY_SCHEDULE } from '../domain/play-schedule.js';
+import { PlayerId } from '../domain/player-id.js';
+import { Attendance } from '../domain/attendance.js';
 
 class CancelAttendanceUseCase implements UseCase<
   CancelAttendanceInput,
@@ -84,6 +86,13 @@ const sessionWithNoRoster = Session.open(
   SessionId.of('G1', WeekOf.parse('2026-W48')),
   NOW,
 );
+const memberPlayer = Player.createMember({
+  id: PlayerId.of('P1'),
+  groupId: 'G1',
+  displayName: 'Member',
+  lineUserId: 'L1',
+  now: NOW,
+});
 
 describe('CancelAttendanceUseCase', () => {
   it("returns 'not-registered' when the player hasn't registered", async () => {
@@ -95,6 +104,23 @@ describe('CancelAttendanceUseCase', () => {
     const result = await useCase.execute(input('self'));
 
     expect(result.status).toBe('not-registered');
+    expect(result.roster).toEqual([]);
+  });
+
+  it("returns 'canceled' and roster after canceling when player(member) has registered", async () => {
+    useCase = new CancelAttendanceUseCase(
+      InMemorySessionRepository.with(
+        Session.restore({
+          id: SessionId.of('G1', WeekOf.parse('2026-W48')),
+          attendances: [Attendance.of(memberPlayer.id, NOW)],
+        }),
+      ),
+      InMemoryPlayerRepository.with(memberPlayer),
+    );
+
+    const result = await useCase.execute(input('self'));
+
+    expect(result.status).toBe('canceled');
     expect(result.roster).toEqual([]);
   });
 });
