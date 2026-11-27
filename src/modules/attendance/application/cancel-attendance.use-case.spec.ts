@@ -112,6 +112,10 @@ const guestPlayer = Player.createGuest({
 });
 
 describe('CancelAttendanceUseCase', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("returns 'not-registered' when the player hasn't registered", async () => {
     useCase = new CancelAttendanceUseCase(
       InMemorySessionRepository.with(sessionWithNoRoster),
@@ -176,5 +180,55 @@ describe('CancelAttendanceUseCase', () => {
 
     expect(result.status).toBe('canceled');
     expect(result.roster).toEqual([guestPlayer.displayName]);
+  });
+
+  it("returns 'not-registered' when the player exists but is not in this week's roster", async () => {
+    const sessionRepository = InMemorySessionRepository.with(
+      Session.restore({
+        id: SessionId.of('G1', WeekOf.parse('2026-W48')),
+        attendances: [Attendance.of(guestPlayer.id, NOW)],
+      }),
+    );
+    const save = vi.spyOn(sessionRepository, 'save');
+    useCase = new CancelAttendanceUseCase(
+      sessionRepository,
+      InMemoryPlayerRepository.with(memberPlayer, guestPlayer),
+    );
+
+    const result = await useCase.execute(input('self'));
+
+    expect(result.status).toBe('not-registered');
+    expect(result.roster).toEqual([guestPlayer.displayName]);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("returns 'not-registered' with empty roster when the player exists but this week's session hasn't been opened", async () => {
+    const sessionRepository = InMemorySessionRepository.empty();
+    useCase = new CancelAttendanceUseCase(
+      sessionRepository,
+      InMemoryPlayerRepository.with(memberPlayer),
+    );
+
+    const result = await useCase.execute(input('self'));
+
+    expect(result.status).toBe('not-registered');
+    expect(result.roster).toEqual([]);
+    expect(
+      await sessionRepository.findById(
+        SessionId.of('G1', WeekOf.parse('2026-W48')),
+      ),
+    ).toBeNull();
+  });
+
+  it("doesn't open a session when this week's session doesn't exist", async () => {
+    const open = vi.spyOn(Session, 'open');
+    useCase = new CancelAttendanceUseCase(
+      InMemorySessionRepository.empty(),
+      InMemoryPlayerRepository.with(memberPlayer),
+    );
+
+    await useCase.execute(input('self'));
+
+    expect(open).not.toHaveBeenCalled();
   });
 });
