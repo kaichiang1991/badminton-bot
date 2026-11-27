@@ -5,6 +5,7 @@ import { SessionRepository } from '../domain/ports/session.repository.js';
 import { SeasonRepository } from '../domain/ports/season.repository.js';
 import { SessionId } from '../domain/session-id.js';
 import { PLAY_SCHEDULE } from '../domain/play-schedule.js';
+import { SessionOpened } from '../domain/session-events.js';
 
 export type CurrentSession =
   | { kind: 'paused'; week: WeekOf }
@@ -20,14 +21,21 @@ export class CurrentSessionResolver {
   async resolve(groupId: string, now: Date): Promise<CurrentSession> {
     const week = PLAY_SCHEDULE.sessionWeekFor(now);
     let sessionId = SessionId.of(groupId, week);
-    const session = await this.sessionRepository.findById(sessionId);
+    const session =
+      (await this.sessionRepository.findById(sessionId)) ??
+      Session.open(sessionId, now);
     const season = await this.seasonRepository.findCurrent(groupId, week);
+    const hasOpenEvent = session
+      .pullEvents()
+      .some((event) => event instanceof SessionOpened);
 
-    return this.resolveOpenSession(
-      !session,
-      week,
-      session ?? Session.open(sessionId, now),
-    );
+    if (!season) {
+      return this.resolveOpenSession(!!hasOpenEvent, week, session);
+    }
+
+    return season.isPaused(week)
+      ? this.resolvePausedSession(week)
+      : this.resolveOpenSession(!!hasOpenEvent, week, session);
   }
 
   private resolveOpenSession(
@@ -40,6 +48,13 @@ export class CurrentSessionResolver {
       isNew,
       week,
       session,
+    };
+  }
+
+  private resolvePausedSession(week: WeekOf): CurrentSession {
+    return {
+      kind: 'paused',
+      week,
     };
   }
 }
