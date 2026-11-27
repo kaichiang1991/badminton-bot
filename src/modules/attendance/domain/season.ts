@@ -123,4 +123,8 @@ export class Season extends AggregateRoot<SeasonId> {
 
     return lastWeek;
   }
+
+  isPlayWeek(week: WeekOf) {
+    return week.isBefore(this.lastWeek());
+  }
 }
