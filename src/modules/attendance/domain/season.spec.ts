@@ -25,8 +25,8 @@ class Season extends AggregateRoot<SeasonId> {
   }): Season {
     return new Season(
       param.id,
-      param.groupId,
-      WeekOf.parse(param.firstWeek),
+      Season.requireNonBlank(param.groupId, 'groupId'),
+      WeekOf.parse(Season.requireNonBlank(param.firstWeek, 'firstWeek')),
       param.count,
       [],
     );
@@ -41,11 +41,18 @@ class Season extends AggregateRoot<SeasonId> {
   }) {
     return new Season(
       param.id,
-      param.groupId,
-      WeekOf.parse(param.firstWeek),
+      Season.requireNonBlank(param.groupId, 'groupId'),
+      WeekOf.parse(Season.requireNonBlank(param.firstWeek, 'firstWeek')),
       param.count,
       param.memberIds.map(PlayerId.of),
     );
+  }
+
+  private static requireNonBlank(value: string, field: string): string {
+    if (value.trim().length === 0) {
+      throw new Error(`${field} cannot be empty`);
+    }
+    return value;
   }
 
   get firstWeek(): string {
