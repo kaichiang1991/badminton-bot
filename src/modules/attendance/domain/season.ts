@@ -139,9 +139,16 @@ export class Season extends AggregateRoot<SeasonId> {
     }
   }
 
-  pause(week: WeekOf, now: Date) {
+  pause(week: WeekOf, currentWeek: WeekOf, now: Date) {
     this.requireNotPaused(week);
     this.requireIsPlayWeek(week);
+    this.requireWeekIsNotBeforeCurrent(week, currentWeek);
+  }
+
+  private requireWeekIsNotBeforeCurrent(week: WeekOf, currentWeek: WeekOf) {
+    if (week.isBefore(currentWeek)) {
+      throw new CannotPauseError(week.toString(), 'already-played');
+    }
   }
 
   private requireIsPlayWeek(week: WeekOf) {
