@@ -7,7 +7,12 @@ import {
   SeasonOpened,
   SeasonWeekPaused,
 } from './season-events.js';
-import { AlreadySeasonMemberError, CannotPauseError } from './season-errors.js';
+import {
+  AlreadySeasonMemberError,
+  CannotPauseError,
+  CannotResumeError,
+  CannotResumeReason,
+} from './season-errors.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z');
 const w = (value: string) => WeekOf.parse(value);
@@ -40,7 +45,7 @@ const thrownBy = (fn: () => void): unknown => {
   throw new Error('expected to throw');
 };
 
-const openSeason =(params: { groupId?: string; count?: number } = {}) =>
+const openSeason = (params: { groupId?: string; count?: number } = {}) =>
   Season.open({
     id: SeasonId.of('S1'),
     groupId: params.groupId ?? 'G1',
@@ -423,6 +428,32 @@ describe('Season', () => {
 
     it('rejects a week that has been played', () => {
       expectCannotPause('2026-W49', '2026-W50', 'already-played');
+    });
+  });
+
+  describe('resume', () => {
+    let season: Season;
+
+    const expectCannotResume = (
+      week: string,
+      currentWeek: string,
+      reason: CannotResumeReason,
+    ) => {
+      const error = thrownBy(() => season.resume(w(week), w(currentWeek), NOW));
+
+      expect(error).toBeInstanceOf(CannotResumeError);
+      expect(error).toMatchObject({ week, reason });
+      // 先檢查、再修改：丟錯時狀態不變、不記錄事件
+      expect(season.pausedWeeks.map(String)).toEqual(['2026-W48']);
+      expect(season.pullEvents()).toEqual([]);
+    };
+
+    beforeEach(() => {
+      season = seasonWith({ count: 3, paused: ['2026-W48'] });
+    });
+
+    it('rejects a week that has not been paused', () => {
+      expectCannotResume('2026-W49', '2026-W49', 'not-paused');
     });
   });
 });
