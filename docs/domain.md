@@ -154,7 +154,7 @@ attendance (bounded context)
   - 已打次數（`playedCount(currentWeek)`）：打球週早於 `currentWeek` 的數量；`currentWeek` 由呼叫端用 `PlaySchedule.sessionWeekFor(now)` 算，domain 不碰時區
 - 行為：
   - `open(...)`：開季
-  - `reschedule(firstWeek, count, currentWeek, now)`：第一場打之前可以重下 `/season` 覆蓋，保留成員與暫停；之後丟錯
+  - `reschedule(firstWeek, count, currentWeek, now)`（暫緩，見 `src/modules/attendance/README.md` Step 4）：第一場打之前可以重下 `/season` 覆蓋，保留成員與暫停；之後丟錯
   - `addMember(playerId, now)`：已經是成員丟 `AlreadySeasonMemberError`
   - `pause(week, currentWeek, now)`：必須是季內、還沒打（≥ `currentWeek`）、還沒暫停的打球週；否則丟 `CannotPauseError`（`already-paused` / `not-a-play-week` / `already-played`）
   - `resume(week, currentWeek, now)`：必須是已暫停、還沒打的週；否則丟 `CannotResumeError`（`not-paused` / `already-played`）

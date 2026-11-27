@@ -40,7 +40,7 @@
 - `domain/season-id.ts`：`SeasonId`，跟 `PlayerId` 一樣只包裝字串、空白丟錯；不用 `groupId + firstWeek` 組成（`reschedule` 會改 `firstWeek`）
 - `domain/season-events.ts`：`SeasonOpened`（`seasonId`、`groupId`、`firstWeek` 字串、`count`）、`SeasonMemberAdded`、`SeasonWeekPaused`、`SeasonWeekResumed`（`week` 是字串）
 - `domain/season-errors.ts`：`AlreadySeasonMemberError`（帶 `playerId`）、`CannotPauseError`、`CannotResumeError`（帶 `week` 與 `reason`，`reason` 是字面值 union，`line` 之後依原因 `switch` 決定回覆）
-- `domain/season.ts`：`Season` 聚合根（`reschedule` 是 Step 4）
+- `domain/season.ts`：`Season` 聚合根（`reschedule` 是 Step 4，暫緩）
   - `open({ id, groupId, firstWeek, count, now })`：`groupId` 不能空白、`count` 必須是 ≥ 1 的整數，記錄 `SeasonOpened`
   - `restore({ id, groupId, firstWeek, count, memberIds, pausedWeeks })`：不驗證、不記錄事件，陣列複製一份
   - 只存 `firstWeek`、`count`、`memberIds`、`pausedWeeks`，其餘推算：
@@ -216,7 +216,7 @@ infrastructure/in-memory-roster.query.ts   ← 用 SessionRepository + PlayerRep
 | 1 | `domain/week-of.ts` | `WeekOf` 加比較：`compareTo`、`isBefore` | ✅ |
 | 2 | `domain/season*.ts` | `Season` 骨架：`open`、`restore`、推算 `playWeeks` / `lastWeek` / `isPlayWeek` / `playedCount` | ✅ |
 | 3 | `domain/season.ts` | `addMember`、`pause` / `resume` 與不變條件 | ✅ |
-| 4 | `domain/season.ts` | `reschedule`：第一場打之前才能改 | |
+| 4 | `domain/season.ts` | `reschedule`：第一場打之前才能改 | TODO（暫緩，少用；3-3 前沒有它，`/season` 在季進行中一律拒絕） |
 | 5 | `domain/ports` + `infrastructure` + `application/ports` | `SeasonRepository`（`findCurrent`、`save`）、in-memory 實作、`SeasonIdGenerator` | |
 | 6 | `domain/session.ts` | `Session.open(id, openAt, seasonMemberIds = [])`：開場時依序報名季租成員 | |
 | 7 | `application` + `line` | 共用的「找目前場次」；register / cancel 改用它；暫停週回 `paused`，`line` 回「這週暫停」 | |
@@ -255,14 +255,19 @@ Season 要判斷「這週在不在季內」「打過了沒」，都是週的大�
 - `resume(week, currentWeek, now)`：必須是已暫停、不早於 `currentWeek` 的週；否則丟 `CannotResumeError`。記錄 `SeasonWeekResumed`
 - 錯誤放 `domain/season-errors.ts`，具名 class（比照 `session-errors.ts`），application 層用 `instanceof` 分辨後轉成結果 DTO
 
-#### Step 4：`reschedule`
+#### Step 4：`reschedule`（TODO，暫緩）
+
+少用（開季設錯才需要），先跳過，Step 5 以後不依賴它。做的時候照下面：
 
 - `reschedule(firstWeek, count, currentWeek, now)`：
-  - 第一場已打過（`this.firstWeek.isBefore(currentWeek)`）丟錯
-  - `count` 驗證同 `open`
+  - `count` 從 `readonly count` 改成 `private _count` + getter
+  - 檢查全部通過才改狀態：
+    - `playedCount(currentWeek) > 0` → `CannotRescheduleError('already-started')`（不用 `firstWeek.isBefore(currentWeek)`：第一週被暫停時，一場都沒打也會被擋）
+    - 新的 `firstWeek` 早於 `currentWeek` → `'first-week-passed'`（否則過去的週會變成「已打」）
+    - `count` 驗證同 `open`（`requirePositiveInteger`）
   - 成員保留
-  - 暫停週只保留「新範圍內」的；其他丟掉。寫測試把這個行為鎖住
-  - 記錄 `SeasonRescheduled`
+  - 暫停週只保留新範圍內的：先設好 `_firstWeek`、`_count`，再 `filter((w) => !w.isBefore(firstWeek) && w.isBefore(this.lastWeek))`（範圍外的暫停週碰不到 `playWeeks` 的迴圈，不影響 `lastWeek`）。寫測試把這個行為鎖住
+  - 記錄 `SeasonRescheduled(seasonId, firstWeek, count, occurredAt)`
 
 #### Step 5：Repository 與 id 產生器
 
