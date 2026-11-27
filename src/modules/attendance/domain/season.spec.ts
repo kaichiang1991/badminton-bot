@@ -23,7 +23,7 @@ class Season extends AggregateRoot<SeasonId> {
     count: number;
     now: Date;
   }): Season {
-    let season = new Season(
+    const season = new Season(
       params.id,
       Season.requireNonBlank(params.groupId, 'groupId'),
       params.firstWeek,
@@ -42,21 +42,22 @@ class Season extends AggregateRoot<SeasonId> {
     return season;
   }
 
-  static restore(param: {
+  /** 從 repository 還原：不驗證、不記錄事件，陣列複製一份。 */
+  static restore(params: {
     id: SeasonId;
     groupId: string;
     firstWeek: WeekOf;
     count: number;
     memberIds: PlayerId[];
     pauseWeeks: WeekOf[];
-  }) {
+  }): Season {
     return new Season(
-      param.id,
-      Season.requireNonBlank(param.groupId, 'groupId'),
-      param.firstWeek,
-      param.count,
-      param.memberIds,
-      param.pauseWeeks,
+      params.id,
+      params.groupId,
+      params.firstWeek,
+      params.count,
+      [...params.memberIds],
+      [...params.pauseWeeks],
     );
   }
 
@@ -141,6 +142,20 @@ describe('Season', () => {
       '2026-W49',
       '2026-W50',
     ]);
+  });
+
+  it('copies the arrays passed to restore', () => {
+    const memberIds = [p('P1')];
+    const season = Season.restore({
+      id: SeasonId.of('S1'),
+      groupId: 'G1',
+      firstWeek: WeekOf.parse('2026-W48'),
+      count: 12,
+      memberIds,
+      pauseWeeks: [],
+    });
+    memberIds.push(p('P2'));
+    expect(season.memberIds.map(String)).toEqual(['P1']);
   });
 
   it('get if the week is paused', () => {
