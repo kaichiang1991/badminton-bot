@@ -201,6 +201,15 @@ describe('Season', () => {
 
     it('is true when the week is in the season', () => {
       expect(season.isPlayWeek(w('2026-W48'))).toBe(true);
+      expect(season.isPlayWeek(w('2026-W50'))).toBe(false);
+    });
+
+    it('is false before first week', () => {
+      expect(season.isPlayWeek(w('2026-W47'))).toBe(false);
+    });
+
+    it('is false after the last week', () => {
+      expect(season.isPlayWeek(w('2026-W51'))).toBe(false);
     });
   });
 });
