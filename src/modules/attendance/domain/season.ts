@@ -153,22 +153,15 @@ export class Season extends AggregateRoot<SeasonId> {
     // 先查 already-paused：已暫停的週不在 playWeeks 裡，否則會被判成 not-a-play-week
     this.requireNotPaused(week);
     this.requirePlayWeek(week);
-    this.requireNotPlayed('pause', week, currentWeek);
+    if (this.isAlreadyPlayed(week, currentWeek))
+      throw new CannotPauseError(week.toString(), 'already-played');
 
     this._pausedWeeks.push(week);
     this.record(new SeasonWeekPaused(this.id.value, week.toString(), now));
   }
 
-  private requireNotPlayed(
-    behavior: 'pause' | 'resume',
-    week: WeekOf,
-    currentWeek: WeekOf,
-  ): void {
-    if (week.isBefore(currentWeek)) {
-      throw behavior === 'pause'
-        ? new CannotPauseError(week.toString(), 'already-played')
-        : new CannotResumeError(week.toString(), 'already-played');
-    }
+  private isAlreadyPlayed(week: WeekOf, currentWeek: WeekOf) {
+    return week.isBefore(currentWeek);
   }
 
   private requirePlayWeek(week: WeekOf): void {
@@ -185,7 +178,9 @@ export class Season extends AggregateRoot<SeasonId> {
 
   resume(week: WeekOf, currentWeek: WeekOf, now: Date): void {
     this.requirePaused(week);
-    this.requireNotPlayed('resume', week, currentWeek);
+    if (this.isAlreadyPlayed(week, currentWeek)) {
+      throw new CannotResumeError(week.toString(), 'already-played');
+    }
 
     this._pausedWeeks = this._pausedWeeks.filter((w) => !w.equals(week));
     this.record(new SeasonWeekResumed(this.id.value, week.toString(), now));
