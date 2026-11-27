@@ -7,7 +7,7 @@
 
 - 一個 **LINE 群組 bot**，用 LINE 官方帳號 + Messaging API 加進一般 LINE 群組。
 - 同時也是練手專案：練 **NestJS、DDD 分層、Docker 化、Cloud Run 部署**。寫法以「清楚示範概念」優先，不要為了省幾行而犧牲分層。
-- bot 功能已確定：**解析群組指令並回覆**（回覆都是查資料的動態內容，沒有固定文字的自動回覆）、**記錄每週打球的人**。需求、通用語言、bounded context 與 domain model 見 `docs/domain.md`。超出那份文件的功能（費用、人數上限等），先問使用者再設計。
+- bot 功能已確定：**解析群組指令並回覆**（回覆都是查資料的動態內容，沒有固定文字的自動回覆）、**記錄每週打球的人**、**季租**（規劃中：季租成員每場自動報名、整團暫停順延）。需求、通用語言、bounded context 與 domain model 見 `docs/domain.md`。超出那份文件的功能（費用、人數上限等），先問使用者再設計。
 
 ## 2. 技術選擇與原因
 
@@ -95,11 +95,15 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 0. ~~**`line` context：webhook 入口、驗簽、事件去重（記憶體）**~~（已完成）
 1. **`conversation` context**（進行中，`+1` / `-1`、`ping` 已接到 `HandleIncomingMessageUseCase`）：剩 `名單`（`show-roster`），回覆要等 `attendance` 的 `GetWeeklyRosterUseCase`
 2. **`attendance` context**（進行中，`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 已完成，`line` 的 `+1` / `-1` 已接上、待實測）：接下來 `GetWeeklyRosterUseCase`（之前先抽 `RosterQuery`，見 `src/modules/attendance/README.md`）
-3. **`group` context**：接 `join` / `leave` 事件
-4. **Postgres repository**：開 Neon / Supabase，實作各 context 的 repository 和去重 store，在各自的 module 換綁定
-5. **部署**：確認 Cloud Run 環境變數已設定、`gcloud run deploy`，把 Cloud Run 網址 + `/webhook` 填到 LINE Developers Console
-6. **cron endpoint + Cloud Scheduler**（有定時通知需求時）
-7. 之後要做費用時，新增 `billing` context
+3. **季租**（已定案、待實作，規格見 `docs/domain.md` §5 `Season` 與 §7）：
+   1. 移除 `Player.type`（舊的 member / guest 是「有沒有 LINE 帳號」，不是季租），清理 member / guest 命名
+   2. `attendance` 新增 `Season` 聚合與 `SeasonRepository`（in-memory）；開場改成 `+1` / `-1` / `名單` 任一個都會開場，並自動報名季租成員，暫停週不開場
+   3. 季租管理指令 `/season`、`/add`（@mention）、`/pause`、`/resume`、`/detail`：`conversation` 解析，`line` 傳入 mentionees 並接上 use case
+4. **`group` context**：接 `join` / `leave` 事件
+5. **Postgres repository**：開 Neon / Supabase，實作各 context 的 repository 和去重 store，在各自的 module 換綁定（名單同時間排序用 serial 欄位）
+6. **部署**：確認 Cloud Run 環境變數已設定、`gcloud run deploy`，把 Cloud Run 網址 + `/webhook` 填到 LINE Developers Console
+7. **cron endpoint + Cloud Scheduler**（有定時通知需求時）
+8. 之後要做費用時，新增 `billing` context
 
 ## 9. 工作方式
 

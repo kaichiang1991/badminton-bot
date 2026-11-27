@@ -8,7 +8,8 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 1. **解析群組指令並回覆**：群組訊息進來後，判斷是指令還是一般聊天（忽略）。回覆都需要查資料（動態），所以沒有固定文字的自動回覆；新增一種回覆就是新增一種指令。指令格式**寫死在程式**，改格式要重新部署。
 2. **記錄每週打球的人**：群組成員用訊息報名；不在群組的人（臨打、朋友）由成員代報。**一週一場、不設人數上限**。
    - **打球日是週三**（目前寫死，之後改成可以用指令設定）。週四 00:00（台北時間）起，`+1` / `-1` / `名單` 都是針對**下週三**那場；週一到週三（含週三當天）針對本週三那場。
-3. 用 DDD 分層實作。
+3. **季租**（規劃中）：群組以「季」租場地，一季 = 起始日 + 次數。季租成員每場**自動報名**，不來的人自己 `-1`；其他人是臨打，要自己 `+1`。整團停打的週用 `/pause` 暫停，那週不算次數，最後一場往後延。
+4. 用 DDD 分層實作。
 
 暫不做：費用分攤（之後可能新增 `billing` context）、人數上限 / 候補。
 
@@ -16,9 +17,12 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 
 | 詞 | 意思 | 程式裡 |
 |---|---|---|
-| 球員 | 打球的人，範圍限定在一個群組 | `Player` |
-| 成員 | 有 LINE 帳號、在群組裡的球員 | `Player.type === 'member'` |
-| 臨打 / 代報對象 | 不在群組、由別人代為報名的球員 | `Player.type === 'guest'` |
+| 球員 | 打球的人，範圍限定在一個群組。可能有 LINE 帳號（`lineUserId`），也可能只有名字（由別人代報） | `Player` |
+| 季 | 群組租場地的一段期間：起始日 + 次數 N，涵蓋 N 個非暫停的打球日。同一群組同時只有一季 | `Season` |
+| 目前這一季 | 最後一場還沒打完的那一季（包含還沒開始的） | `SeasonRepository.findCurrent` |
+| 季租成員 | 這一季付了季租的球員，每場自動報名。只能是有 LINE 帳號的球員 | `Season.memberIds` |
+| 臨打 | 不是目前這一季季租成員的球員，要自己 `+1`（或被代報） | — |
+| 暫停 | 整團某週停打（例如休館），那週不開場、不算季的次數 | `Season.pausedWeeks` |
 | 場次 | 某群組某一週的打球（一週一場），以打球日所在的週識別 | `Session` |
 | 週 | ISO 週，台北時間、週一開始，例如 `2026-W48` | `WeekOf` |
 | 打球日 | 每週打球的星期幾，目前固定週三 | `PlaySchedule` |
@@ -26,7 +30,9 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | 報名 / 取消 | 球員加入 / 退出目前場次 | `Session.register()` / `cancel()` |
 | 代報者 | 發出報名訊息的人（暫不記錄） | — |
 | 名單 | 目前場次報名中的球員，依報名時間排序 | `Session.roster` |
-| 指令 | 會觸發動作的訊息（`+1`、`-1`、`名單`、`ping`） | `Command` |
+| 指令 | 會觸發動作的訊息（`+1`、`-1`、`名單`、`ping`、`/season` 等季租管理指令） | `Command` |
+
+> 舊版的「成員 / guest」（`Player.type`，由有沒有 `lineUserId` 推導）已廢除：有沒有 LINE 帳號只影響**怎麼找到這個球員**，和季租無關。
 
 ## 3. Context Map
 
@@ -44,7 +50,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
      └────────┘  └──┬─────────────┘
                     │ Command
              ┌──────▼──────────┐
-             │ attendance      │  Player、Session
+             │ attendance      │  Player、Session、Season
              └─────────────────┘
 ```
 
@@ -53,7 +59,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | `line` | Anti-Corruption Layer：驗簽、`webhookEventId` 去重、把 LINE JSON 轉成內部訊息、reply / push。**不放業務邏輯** | 去重紀錄 | 已實作（`ping` 回 `pong`，`+1` / `-1` 交給 `attendance` 報名 / 取消） |
 | `group` | bot 進出群組 | 是 | 未實作 |
 | `conversation` | 解析指令 | 否 | 實作中 |
-| `attendance` | 球員、每週場次、報名 | 是 | 實作中（domain 完成） |
+| `attendance` | 球員、每週場次、報名、季租 | 是 | 實作中（`Season` 規劃中） |
 
 **context 之間的規則**
 - 跨 context 只傳 ID（字串）和 DTO，不引用其他 context 的聚合或值物件。所以 `attendance` 的 `groupId` 是 `string`，不是 `group` 的 `GroupId`。
@@ -69,45 +75,59 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | 類型 | 名稱 | 說明 |
 |---|---|---|
 | Value Object | `Matcher` | `keyword`（包含）/ `exact`（完全相等）/ `regex`；`match` 回傳 regex 的 named groups，`CommandParser` 用它取名字 |
-| Type | `Command` | `register{guestName?}` / `cancel{guestName?}` / `show-roster` / `ping` |
-| Domain Service | `CommandParser` | `parse(text): Command \| null`，`null` 代表一般聊天（忽略） |
+| Type | `Command` | `register{guestName?}` / `cancel{guestName?}` / `show-roster` / `ping`；規劃中：`open-season{startDate, count}` / `add-season-members{lineUserIds}` / `pause{date?}` / `resume{date?}` / `show-season` |
+| Domain Service | `CommandParser` | `parse(text, mentionedUserIds): Command \| null`，`null` 代表一般聊天（忽略） |
 
-**指令格式**（`+` / `-` 和數字 `1` 都接受半形與全形）
+**日常指令**（`+` / `-` 和數字 `1` 都接受半形與全形）
 
 | 訊息 | 意思 |
 |---|---|
 | `+1` | 自己報名目前場次 |
 | `+1 小明` / `小明 +1` / `小明+1` | 幫小明報名 |
 | `-1` / `-1 小明` / `小明 -1` / `小明-1` | 取消 |
+| `名單` | 列出目前場次的名單 |
+| `ping` | 測試 bot 是否正常，回 `pong` |
 
 - 名字在後：和 `+1` 之間**要有空白**（`+1小明`、`+10` 不是指令）
 - 名字在前：空白可有可無，名字本身不能有空白（`今天 好累 +1` 不是指令）
 - 已知誤判：`1+1`、`B-1` 會被當成指令
-| `名單` | 列出目前場次的名單 |
-| `ping` | 測試 bot 是否正常，回 `pong` |
+
+**季租管理指令**（規劃中）：用 `/` 開頭，和聊天內容與日常指令分開。群組裡任何人都能下。
+
+| 訊息 | 意思 |
+|---|---|
+| `/season 2026/12/2 12` | 開季：起始日、次數。第一場是起始日當天或之後的第一個打球日。回覆起始日、次數、推算的最後一場 |
+| `/add @A @B` | 把 mention 到的人加入目前這一季（一次可多人）。沒有 mention 就不是指令 |
+| `/pause` / `/pause 2026/12/30` | 暫停目前場次那週 / 指定的打球日 |
+| `/resume` / `/resume 2026/12/30` | 取消暫停 |
+| `/detail` | 目前這一季：期間（第一場～推算的最後一場）、已打 / 總次數、暫停的日期、成員（依加入順序） |
+
+- 不支援季中退租、刪季
+- mention：`line` 把 webhook 的 `mention.mentionees[].userId` 轉成 userId 清單，用 `ParseCommandInput.of(text, mentionedUserIds)` 傳進來；mention 到 bot 自己或 `@All` 的由 `line` 濾掉。`conversation` 不知道 LINE 的 mention 格式
 
 ## 5. `attendance`
 
 ```
 attendance (bounded context)
 ├── Player   (aggregate root)
-└── Session  (aggregate root)
-     ├── Attendance (entity，只能透過 Session 修改)
-     └── SessionId = groupId + WeekOf (value object)
+├── Session  (aggregate root)
+│    ├── Attendance (entity，只能透過 Session 修改)
+│    └── SessionId = groupId + WeekOf (value object)
+└── Season   (aggregate root，規劃中)
 ```
 
 ### Player（聚合根）
 - 欄位：`id: PlayerId`、`groupId`、`displayName`、`lineUserId | null`
-- `type` 由 `lineUserId` 推導：有值就是 `member`，`null` 就是 `guest`
-- 工廠方法：`createMember()`、`createGuest()`；還原用 `restore()`
-- 行為：`linkLineUser()`（guest 加入群組後綁定，之前的紀錄沿用；不能改綁到另一個帳號）、`rename()`（暫緩）
+- **不再有 `type`**（規劃中：移除 `Player.type`、`PlayerType`、`PlayerCreated.playerType`）。有沒有 `lineUserId` 只決定識別方式；季租與否看 `Season`
+- 工廠方法：`createMember()`、`createGuest()`；還原用 `restore()`（規劃中：改名，不再用 member / guest，例如「用 LINE 帳號建立」/「用名字建立」）
+- 行為：`linkLineUser()`（只有名字的球員之後綁定 LINE 帳號，之前的紀錄沿用；不能改綁到另一個帳號）、`rename()`（暫緩）
 - 事件：`PlayerCreated`、`PlayerLinkedToLine`
-- 識別規則：member 用「群組 + lineUserId」找，guest 用「群組 + 名字」找。**同群組同名的 guest 視為同一人**
+- 識別規則：有 LINE 帳號的用「群組 + lineUserId」找，沒有的用「群組 + 名字」找。**同群組同名、沒有 LINE 帳號的球員視為同一人**
 - 範圍限定在群組：同一個 LINE 使用者在兩個群組，會是兩個 Player，所以查詢一律要帶 `groupId`
 - displayName 來源：
-  - member（`+1`）：LINE 群組成員 profile API 的 displayName，只在 Player 不存在時查
-  - guest（`+1 小明`）：訊息裡的名字
-- 已知問題：guest 名字和 member 同名時會是兩個 Player（名字不唯一，不自動合併）
+  - 本人 `+1`、被 `/add @...`：LINE 群組成員 profile API 的 displayName，只在 Player 不存在時查
+  - 代報（`+1 小明`）：訊息裡的名字
+- 已知問題：代報的名字和有 LINE 帳號的球員同名時會是兩個 Player（名字不唯一，不自動合併）
 
 ### Session（聚合根）
 - 識別：`SessionId` = `groupId` + `WeekOf`，例如 `C123:2026-W48`
@@ -118,8 +138,33 @@ attendance (bounded context)
   - 同一人不能重複報名，違反時丟 `AlreadyRegisteredError`
   - 只能取消已報名的人，違反時丟 `NotRegisteredError`
   - 取消後可以再報名，報名時間會更新，所以排到名單最後
+- 名單排序：依 `registeredAt`，同時間依放入順序（JS `sort` 是穩定排序）。中間有人取消，後面的人順位自動往前。換 Postgres 時用 serial 欄位 `ORDER BY registered_at, seq` 保留放入順序，domain 不加序號
 - 事件：`SessionOpened`、`AttendanceRegistered`、`AttendanceCanceled`
 - 建立時機：目前場次的第一個 `+1` 出現時（`Session.open`），所以**不需要 cron**
+  - 規劃中：改成 `+1`、`-1`、`名單` **任一個**碰到目前場次、場次不存在時就開場（暫停週除外）。這樣季租成員在任何人 `+1` 之前先 `-1` 也能取消，`名單` 也看得到季租成員
+  - 規劃中：`Session.open(id, now, seasonMemberIds)` 開場時依加入季租的順序把季租成員報名進去（`registeredAt` = `now`），觸發開場的人之後才報名，所以排在季租成員後面
+  - 季租成員自己 `+1` 觸發開場：回 `registered`（對本人來說就是報名成功）；場次已開之後再 `+1` 才是 `already-registered`
+
+### Season（聚合根，規劃中）
+- 範圍限定在群組。欄位：`id`、`groupId`、`startDate`、`count`（次數 N）、`memberIds: PlayerId[]`（依加入順序）、`pausedWeeks: WeekOf[]`
+- 推算（不存）：
+  - 第一場：`startDate` 當天或之後的第一個打球日（起始日不必是週三）
+  - 季的打球週：從第一場起每週一場，跳過 `pausedWeeks`，共 N 週；最後一場 = 第 N 個非暫停的打球週
+  - 已打次數：打球週早於 `PlaySchedule.sessionWeekFor(now)` 的非暫停週數
+- 行為：
+  - `open(...)`：開季
+  - `reschedule(startDate, count, now)`：第一場打之前可以重下 `/season` 覆蓋，保留成員與暫停；之後丟錯
+  - `addMember(playerId)`：已經是成員就丟錯（或回已加入）
+  - `pause(week, now)`：必須是季內、還沒打（≥ 目前場次週）、還沒暫停的打球週
+  - `resume(week, now)`：必須是已暫停、還沒打的週
+- 不變條件：`count ≥ 1`；同一群組同時只有一季：目前這一季的最後一場打完之前，`/season` 不能建新的季（只能在第一場前覆蓋）
+- 季外（沒有目前這一季）：沒有自動報名、不能暫停，只有臨打 `+1`
+- 為什麼放在 `attendance` 而不是獨立 context：成員是 `PlayerId`、開場要帶季租名單、暫停影響場次，三者都和 Player / Session 綁在一起；拆開只會多出互相呼叫的 port。之後做 `billing` 有需要再拆
+
+**季中異動**
+- `/add` 時目前場次已開：也報名進目前場次（排最後）；已在名單上就略過
+- `/pause` 時目前場次已開：報名資料保留但不再使用，不提醒；那週的 `+1` / `-1` / `名單` 都回「這週暫停」
+- `/resume`：之後那週照常開場
 
 ### PlaySchedule（值物件）
 - 打球日（ISO 星期：週一 = 1 … 週日 = 7），目前寫死 `PlaySchedule.weekly(3)`（週三），放在 domain 的常數
@@ -139,6 +184,7 @@ attendance (bounded context)
 - `PlayerRepository`：`findById`（尚未實作）、`findByGroupAndLineUserId`、`findGuestByName`、`findAllByIds`、`save`
   - `findAllByIds(ids)`：一次找一批球員（組名單用），找不到的略過、不保證順序
 - `SessionRepository`：`findById`、`save`
+- `SeasonRepository`（規劃中）：`findCurrent(groupId, currentWeek)`（最後一場 ≥ `currentWeek` 的那一季，沒有回 `null`）、`save`
 - 回傳聚合（`Player`、`Session`），不回傳 DTO；轉成 DTO 是 use case 的事
 - 先綁 in-memory 實作，換 Postgres 時只改 `attendance.module.ts`
 
@@ -147,6 +193,9 @@ attendance (bounded context)
 - `RegisterAttendanceUseCase`：`RegisterAttendanceInput.self(...)` / `.guest(...)` → 結果 DTO（`registered` / `already-registered`）
 - `CancelAttendanceUseCase`：`CancelAttendanceInput.self(...)` / `.guest(...)` → 結果 DTO（`canceled` / `not-registered`）；找不到 Player 或這週沒開場都算 `not-registered`，不建立 Player、不開場次
 - `GetWeeklyRosterUseCase`
+- 規劃中：`OpenSeasonUseCase`、`AddSeasonMembersUseCase`（不存在的 Player 用 profile API 的名字建立，由 `line` 先查好帶進來，同 `+1`）、`PauseSessionUseCase`、`ResumeSessionUseCase`、`GetSeasonDetailUseCase`
+- 規劃中：「找目前場次，不存在就依季租開場」是 register / cancel / roster 共用的步驟，抽成一個 application 層的共用元件；暫停週回 `paused` 結果
+- 規劃中命名清理：`FindMemberUseCase`、`MemberDto`、`findGuestByName`、`RegisterAttendanceInput.guest` / `CancelAttendanceInput.guest` 裡的 member / guest 改成不會和季租混淆的名字（例如 `byLineUser` / `byName`）
 - domain 的錯誤（`AlreadyRegisteredError` 等）在 use case 內 catch，轉成結果 DTO：其他 context 不能 import `attendance` 的 domain
 
 ## 6. 一則訊息的流程
@@ -202,10 +251,20 @@ LINE webhook
 4. 存檔，回 `canceled`，結果帶 `playerName`（self 找不到 Player 時是 `null`）、`playDate`、`roster`（取消後的名單）
 5. `line`：`canceled` 只回名單；`not-registered` 前面多一行 `小明 不在名單上！`（`playerName` 是 `null` 時用 `你不在名單上！`）
 
+**季租對上面流程的影響**（規劃中）
+- RegisterAttendanceUseCase 第 2 步、CancelAttendanceUseCase 第 2 步都改成共用的「找目前場次」：
+  1. `SeasonRepository.findCurrent` 取目前這一季
+  2. 這週是暫停週 → 回 `paused`（`line` 回「這週暫停」），不開場
+  3. 找 session，沒有就 `Session.open(id, now, 這週是季的打球週 ? season.memberIds : [])`
+- 所以 `-1` 不再出現「這週沒開場」；本人 `-1` 找不到 Player 仍回 `not-registered`
+
 `now` 用 webhook 事件的 `occurredAt`；`PlayerId` 由 `PlayerIdGenerator` port（`application/ports/`）產生，測試可固定。
 
 ## 7. 下一步
 
 1. ~~`attendance`：`PlaySchedule`、repository（in-memory）、`FindMemberUseCase`、`RegisterAttendanceUseCase`，接到 `line`（含 `MemberProfileFetcher`）~~（已完成，`+1` 待接測試帳號實測）
 2. ~~`CancelAttendanceUseCase`，接到 `line` 的 `-1`~~（已完成，`-1` 待接測試帳號實測）、`GetWeeklyRosterUseCase`，`conversation` 補 `名單`
-3. Postgres repository
+3. 移除 `Player.type`，member / guest 命名清理
+4. `Season` 聚合、`SeasonRepository`（in-memory）、開場改成「任一指令開場 + 季租自動報名」
+5. 季租管理指令：`conversation` 解析 `/season`、`/add`、`/pause`、`/resume`、`/detail`（含 mention），`line` 傳入 mentionees 並接上各 use case
+6. Postgres repository
