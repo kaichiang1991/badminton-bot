@@ -2,9 +2,10 @@ import { AggregateRoot } from '../../../shared/domain/index.js';
 import { SeasonId } from './season-id.js';
 import { WeekOf } from './week-of.js';
 import { PlayerId } from './player-id.js';
+import { SeasonOpened } from './season-events.js';
 
 class Season extends AggregateRoot<SeasonId> {
-  constructor(
+  private constructor(
     id: SeasonId,
     readonly groupId: string,
     private _firstWeek: WeekOf,
@@ -15,20 +16,30 @@ class Season extends AggregateRoot<SeasonId> {
     super(id);
   }
 
-  static open(param: {
+  static open(params: {
     id: SeasonId;
     groupId: string;
-    firstWeek: string;
+    firstWeek: WeekOf;
     count: number;
     now: Date;
   }): Season {
-    return new Season(
-      param.id,
-      Season.requireNonBlank(param.groupId, 'groupId'),
-      WeekOf.parse(Season.requireNonBlank(param.firstWeek, 'firstWeek')),
-      param.count,
+    let season = new Season(
+      params.id,
+      Season.requireNonBlank(params.groupId, 'groupId'),
+      params.firstWeek,
+      Season.requirePositiveInteger(params.count, 'count'),
       [],
     );
+    season.record(
+      new SeasonOpened(
+        season.id.value,
+        season.groupId,
+        season.firstWeek,
+        season.count,
+        params.now,
+      ),
+    );
+    return season;
   }
 
   static restore(param: {
@@ -52,6 +63,13 @@ class Season extends AggregateRoot<SeasonId> {
   private static requireNonBlank(value: string, field: string): string {
     if (value.trim().length === 0) {
       throw new Error(`${field} cannot be empty`);
+    }
+    return value;
+  }
+
+  private static requirePositiveInteger(value: number, field: string): number {
+    if (!Number.isInteger(value) || value <= 0) {
+      throw new Error(`${field} must be a positive integer`);
     }
     return value;
   }
@@ -93,7 +111,7 @@ describe('Season', () => {
     const season = Season.open({
       id: SeasonId.of('S1'),
       groupId: 'G1',
-      firstWeek: '2026-W48',
+      firstWeek: WeekOf.parse('2026-W48'),
       count: 12,
       now: NOW,
     });
