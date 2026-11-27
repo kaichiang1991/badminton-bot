@@ -455,5 +455,9 @@ describe('Season', () => {
     it('rejects a week that has not been paused', () => {
       expectCannotResume('2026-W49', '2026-W49', 'not-paused');
     });
+
+    it('rejects a week that has been played', () => {
+      expectCannotResume('2026-W49', '2026-W50', 'already-played');
+    });
   });
 });
