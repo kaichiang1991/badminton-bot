@@ -2,7 +2,7 @@ import { AggregateRoot } from '../../../shared/domain/index.js';
 import { SeasonId } from './season-id.js';
 import { WeekOf } from './week-of.js';
 import { PlayerId } from './player-id.js';
-import { SeasonOpened } from './season-events.js';
+import { SeasonMemberAdded, SeasonOpened } from './season-events.js';
 
 /**
  * 季：群組租場地的一段期間，從 firstWeek 起涵蓋 count 個非暫停的打球週。
@@ -123,5 +123,10 @@ export class Season extends AggregateRoot<SeasonId> {
   /** 這週是不是季的打球週（季內、沒暫停）。 */
   isPlayWeek(week: WeekOf): boolean {
     return this.playWeeks.some((w) => w.equals(week));
+  }
+
+  addMember(playerId: PlayerId, now: Date) {
+    this.memberIds.push(playerId);
+    this.record(new SeasonMemberAdded(this.id.value, playerId.value, now));
   }
 }
