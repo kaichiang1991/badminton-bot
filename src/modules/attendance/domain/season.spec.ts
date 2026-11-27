@@ -65,6 +65,10 @@ class Season extends AggregateRoot<SeasonId> {
   get pauseWeeks(): WeekOf[] {
     return [...this._pauseWeeks];
   }
+
+  isPaused(week: WeekOf): boolean {
+    return this._pauseWeeks.some((w) => w.equals(week));
+  }
 }
 
 const NOW = new Date('2026-11-25T04:00:00Z');
@@ -102,13 +106,17 @@ describe('Season', () => {
     ]);
   });
 
-  it('returns pause weeks copy', () => {
+  it('get if the week is paused', () => {
     const season = Season.restore({
       id: SeasonId.of('S1'),
       groupId: 'G1',
       firstWeek: '2026-W48',
       count: 12,
-      memberIds: ['P1', 'P2'],
+      memberIds: ['P1'],
+      pauseWeeks: ['2026-W49'],
     });
+
+    expect(season.isPaused(WeekOf.parse('2026-W48'))).toBe(false);
+    expect(season.isPaused(WeekOf.parse('2026-W49'))).toBe(true);
   });
 });
