@@ -91,6 +91,47 @@ describe('WeekOf', () => {
     });
   });
 
+  describe('compareTo', () => {
+    it('is negative when this week is earlier in the same year', () => {
+      expect(WeekOf.parse('2026-W47').compareTo(WeekOf.parse('2026-W48'))).toBeLessThan(0);
+    });
+
+    it('is positive when this week is later in the same year', () => {
+      expect(WeekOf.parse('2026-W48').compareTo(WeekOf.parse('2026-W47'))).toBeGreaterThan(0);
+    });
+
+    it('is 0 for the same week', () => {
+      expect(WeekOf.parse('2026-W48').compareTo(WeekOf.parse('2026-W48'))).toBe(0);
+    });
+
+    it('compares the year before the week', () => {
+      // 2026-W53 的週數比 2027-W01 大，但年份較早
+      const lastOf2026 = WeekOf.parse('2026-W53');
+      const firstOf2027 = WeekOf.parse('2027-W01');
+      expect(lastOf2026.compareTo(firstOf2027)).toBeLessThan(0);
+      expect(firstOf2027.compareTo(lastOf2026)).toBeGreaterThan(0);
+    });
+  });
+
+  describe('isBefore', () => {
+    it('is true for an earlier week', () => {
+      expect(WeekOf.parse('2026-W47').isBefore(WeekOf.parse('2026-W48'))).toBe(true);
+    });
+
+    it('is false for the same week', () => {
+      expect(WeekOf.parse('2026-W48').isBefore(WeekOf.parse('2026-W48'))).toBe(false);
+    });
+
+    it('is false for a later week', () => {
+      expect(WeekOf.parse('2026-W49').isBefore(WeekOf.parse('2026-W48'))).toBe(false);
+    });
+
+    it('is true across a year boundary', () => {
+      expect(WeekOf.parse('2026-W53').isBefore(WeekOf.parse('2027-W01'))).toBe(true);
+      expect(WeekOf.parse('2027-W01').isBefore(WeekOf.parse('2026-W53'))).toBe(false);
+    });
+  });
+
   describe('dateOf', () => {
     it.each([
       ['2026-W48', 1, '2026-11-23'],

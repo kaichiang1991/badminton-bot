@@ -10,6 +10,7 @@
   - `WeekOf.containing(now)`：某個時間點在台北時間是哪一週；台北是 UTC+8 且沒有夏令時間，所以直接加 8 小時再用 UTC 算，不需要時間套件
   - `WeekOf.parse('2026-W48')`：從字串還原，格式或週數不合法（`2026-W00`、只有 52 週的年份給 `W53`）丟 `Invalid week`
   - `year`、`week`、`toString()`（`2026-W48`）
+  - `compareTo(other)`：先比年再比週，回負數 / 0 / 正數；`isBefore(other)`。不提供 `isAfter`，用 `other.isBefore(this)`
   - 一週屬於哪一年由該週的週四決定，所以 12 月底可能是下一年的 `W01`、1 月初可能是上一年的 `W53`
 - `domain/session-id.ts`：`SessionId`，場次的識別 = `groupId` + `WeekOf`
   - `SessionId.of(groupId, week)`，`groupId` 空白丟 `groupId cannot be empty`
@@ -195,7 +196,7 @@ infrastructure/in-memory-roster.query.ts   ← 用 SessionRepository + PlayerRep
 
 | # | 範圍 | 內容 | 狀態 |
 |---|---|---|---|
-| 1 | `domain/week-of.ts` | `WeekOf` 加比較：`compareTo`、`isBefore` | |
+| 1 | `domain/week-of.ts` | `WeekOf` 加比較：`compareTo`、`isBefore` | ✅ |
 | 2 | `domain/season*.ts` | `Season` 骨架：`open`、`restore`、推算 `playWeeks` / `lastWeek` / `isPlayWeek` / `playedCount` | |
 | 3 | `domain/season.ts` | `addMember`、`pause` / `resume` 與不變條件 | |
 | 4 | `domain/season.ts` | `reschedule`：第一場打之前才能改 | |

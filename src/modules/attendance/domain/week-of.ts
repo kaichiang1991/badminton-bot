@@ -49,6 +49,17 @@ export class WeekOf extends ValueObject<WeekOfProps> {
       : new WeekOf({ year: this.props.year + 1, week: 1 });
   }
 
+  /** 比較兩週的先後：this 較早回負數，同一週回 0，較晚回正數。 */
+  compareTo(other: WeekOf): number {
+    return this.props.year !== other.props.year
+      ? this.props.year - other.props.year
+      : this.props.week - other.props.week;
+  }
+
+  isBefore(other: WeekOf): boolean {
+    return this.compareTo(other) < 0;
+  }
+
   /**
    * 這一週的某個星期幾是哪一天，回傳台北的日期 `YYYY-MM-DD`。
    * isoWeekday：週一 = 1 … 週日 = 7。
