@@ -141,10 +141,17 @@ export class Season extends AggregateRoot<SeasonId> {
 
   pause(week: WeekOf) {
     this.requireNotPaused(week);
+    this.requireIsPlayWeek(week);
+  }
+
+  private requireIsPlayWeek(week: WeekOf) {
+    if (!this.isPlayWeek(week)) {
+      throw new CannotPauseError(week.toString(), 'not-a-play-week');
+    }
   }
 
   private requireNotPaused(week: WeekOf) {
-    if (this.isPlayWeek(week)) {
+    if (this.isPaused(week)) {
       throw new CannotPauseError(week.toString(), 'already-paused');
     }
   }
