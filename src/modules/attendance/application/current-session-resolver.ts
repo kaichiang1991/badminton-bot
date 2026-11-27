@@ -19,12 +19,16 @@ export class CurrentSessionResolver {
 
   async resolve(groupId: string, now: Date): Promise<CurrentSession> {
     const week = PLAY_SCHEDULE.sessionWeekFor(now);
-    const session = await this.sessionRepository.findById(
-      SessionId.of(groupId, week),
-    );
+    let sessionId = SessionId.of(groupId, week);
+    const session = await this.sessionRepository.findById(sessionId);
 
     if (!session) {
-      throw new Error('Session not found');
+      return {
+        kind: 'open',
+        isNew: true,
+        session: Session.open(sessionId, now),
+        week,
+      };
     }
 
     return {

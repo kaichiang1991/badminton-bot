@@ -4,6 +4,8 @@ import { InMemorySeasonRepository } from '../infrastructure/in-memory-season.rep
 import { Season } from '../domain/season.js';
 import { SeasonId } from '../domain/season-id.js';
 import { WeekOf } from '../domain/week-of.js';
+import { Session } from '../domain/session.js';
+import { SessionId } from '../domain/session-id.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z');
 function w(week: string) {
@@ -26,9 +28,13 @@ const seasonInGroup2 = Season.restore({
   memberIds: [],
   pausedWeeks: [],
 });
+const sessionInGroup1 = Session.restore({
+  id: SessionId.of('G1', w('2026-W48')),
+  attendances: [],
+});
 
 describe('CurrentSessionResolver', () => {
-  it('before first play', async () => {
+  it('new session created', async () => {
     const resolver = new CurrentSessionResolver(
       InMemorySessionRepository.with(),
       InMemorySeasonRepository.with(seasonInGroup1, seasonInGroup2),
@@ -36,10 +42,7 @@ describe('CurrentSessionResolver', () => {
 
     const session = await resolver.resolve('G1', NOW);
     expect(session).toMatchObject(
-      expect.objectContaining({
-        kind: 'open',
-        week: w('2026-W48'),
-      }),
+      expect.objectContaining({ kind: 'open', isNew: true }),
     );
   });
 });
