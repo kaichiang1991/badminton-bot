@@ -25,24 +25,21 @@ export class CurrentSessionResolver {
       (await this.sessionRepository.findById(sessionId)) ??
       Session.open(sessionId, now);
     const season = await this.seasonRepository.findCurrent(groupId, week);
-    const hasOpenEvent = session
-      .pullEvents()
-      .some((event) => event instanceof SessionOpened);
 
     if (!season) {
-      return this.resolveOpenSession(!!hasOpenEvent, week, session);
+      return this.resolveOpenSession(week, session);
     }
 
     return season.isPaused(week)
       ? this.resolvePausedSession(week)
-      : this.resolveOpenSession(!!hasOpenEvent, week, session);
+      : this.resolveOpenSession(week, session);
   }
 
-  private resolveOpenSession(
-    isNew: boolean,
-    week: WeekOf,
-    session: Session,
-  ): CurrentSession {
+  private resolveOpenSession(week: WeekOf, session: Session): CurrentSession {
+    const isNew = session
+      .pullEvents()
+      .some((event) => event instanceof SessionOpened);
+
     return {
       kind: 'open',
       isNew,
