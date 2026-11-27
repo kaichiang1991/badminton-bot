@@ -211,5 +211,11 @@ describe('Season', () => {
     it('is false after the last week', () => {
       expect(season.isPlayWeek(w('2026-W51'))).toBe(false);
     });
+
+    it('is false for a paused week', () => {
+      season.pause(w('2026-W48'));
+
+      expect(season.isPlayWeek(w('2026-W48'))).toBe(false);
+    });
   });
 });
