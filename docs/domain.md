@@ -50,7 +50,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 
 | Context | 職責 | 存資料 | 狀態 |
 |---|---|---|---|
-| `line` | Anti-Corruption Layer：驗簽、`webhookEventId` 去重、把 LINE JSON 轉成內部訊息、reply / push。**不放業務邏輯** | 去重紀錄 | 已實作（`ping` 回 `pong`，`+1` 交給 `attendance` 報名，`-1` 暫時回固定文字） |
+| `line` | Anti-Corruption Layer：驗簽、`webhookEventId` 去重、把 LINE JSON 轉成內部訊息、reply / push。**不放業務邏輯** | 去重紀錄 | 已實作（`ping` 回 `pong`，`+1` / `-1` 交給 `attendance` 報名 / 取消） |
 | `group` | bot 進出群組 | 是 | 未實作 |
 | `conversation` | 解析指令 | 否 | 實作中 |
 | `attendance` | 球員、每週場次、報名 | 是 | 實作中（domain 完成） |
@@ -188,10 +188,24 @@ LINE webhook
    - session 裡有 `playerId` 卻找不到 `Player` 時丟錯（資料壞了），不回空白
 6. `line` 用 `playDate` 與 `roster` 回覆 `2026/11/25\n1. 小明\n2. 阿華`
 
+**`-1`（本人）**：取消不建立 Player，不需要名字
+1. `line`：`event.userId` 是 `null` 就回 `MISSING_USER_ID_REPLY`
+2. `line` → `CancelAttendanceUseCase`（`CancelAttendanceInput.self({ groupId, lineUserId, now })`），不打 LINE profile API
+
+**`-1 小明`（代報）**：不需要 `userId`
+- `line` → `CancelAttendanceUseCase`（`CancelAttendanceInput.guest({ groupId, guestName, now })`）
+
+**CancelAttendanceUseCase 內部**
+1. 找取消對象（self：`findByGroupAndLineUserId`；guest：`findGuestByName`），找不到**不建立**
+2. 找這週的 session，沒有**不開場**
+3. Player 或 session 不存在 → `not-registered`；`session.cancel` 丟 `NotRegisteredError` → `not-registered`
+4. 存檔，回 `canceled`，結果帶 `playerName`（self 找不到 Player 時是 `null`）、`playDate`、`roster`（取消後的名單）
+5. `line`：`canceled` 只回名單；`not-registered` 前面多一行 `小明 不在名單上！`（`playerName` 是 `null` 時用 `你不在名單上！`）
+
 `now` 用 webhook 事件的 `occurredAt`；`PlayerId` 由 `PlayerIdGenerator` port（`application/ports/`）產生，測試可固定。
 
 ## 7. 下一步
 
 1. ~~`attendance`：`PlaySchedule`、repository（in-memory）、`FindMemberUseCase`、`RegisterAttendanceUseCase`，接到 `line`（含 `MemberProfileFetcher`）~~（已完成，`+1` 待接測試帳號實測）
-2. ~~`CancelAttendanceUseCase`~~（已完成，`line` 的 `-1` 待接上）、`GetWeeklyRosterUseCase`，`conversation` 補 `名單`
+2. ~~`CancelAttendanceUseCase`，接到 `line` 的 `-1`~~（已完成，`-1` 待接測試帳號實測）、`GetWeeklyRosterUseCase`，`conversation` 補 `名單`
 3. Postgres repository
