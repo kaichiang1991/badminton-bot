@@ -34,7 +34,7 @@ class Season extends AggregateRoot<SeasonId> {
       new SeasonOpened(
         season.id.value,
         season.groupId,
-        season.firstWeek,
+        season.firstWeek.toString(),
         season.count,
         params.now,
       ),
@@ -74,8 +74,8 @@ class Season extends AggregateRoot<SeasonId> {
     return value;
   }
 
-  get firstWeek(): string {
-    return this._firstWeek.toString();
+  get firstWeek(): WeekOf {
+    return this._firstWeek;
   }
   get memberIds(): PlayerId[] {
     return [...this._memberIds];
@@ -120,7 +120,7 @@ describe('Season', () => {
     });
 
     expect(season).toBeInstanceOf(Season);
-    expect(season.firstWeek).toBe('2026-W48');
+    expect(season.firstWeek.toString()).toBe('2026-W48');
     expect(season.count).toBe(12);
   });
 
@@ -135,7 +135,7 @@ describe('Season', () => {
     });
 
     expect(season).toBeInstanceOf(Season);
-    expect(season.firstWeek).toBe('2026-W48');
+    expect(season.firstWeek.toString()).toBe('2026-W48');
     expect(season.memberIds.map((p) => p.value)).toEqual(['P1', 'P2']);
     expect(season.pauseWeeks.map((w) => w.toString())).toEqual([
       '2026-W49',
