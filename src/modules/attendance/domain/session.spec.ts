@@ -32,6 +32,74 @@ describe('Session', () => {
     });
   });
 
+  describe('open with season members', () => {
+    const p = (value: string) => PlayerId.of(value);
+    const later = new Date('2026-11-25T05:00:00Z');
+
+    it('opens an empty session when no season members are given', () => {
+      const session = Session.open(sessionId, now, []);
+
+      expect(session.roster).toEqual([]);
+      expect(session.pullEvents().map((e) => e.eventName)).toEqual([
+        'SessionOpened',
+      ]);
+    });
+
+    it('registers season members in the given order at openAt', () => {
+      const session = Session.open(sessionId, now, [p('P2'), p('P1')]);
+
+      expect(session.roster.map((a) => a.id.value)).toEqual(['P2', 'P1']);
+      expect(session.roster.map((a) => a.registeredAt)).toEqual([now, now]);
+    });
+
+    it('records SessionOpened followed by one AttendanceRegistered per member', () => {
+      const events = Session.open(sessionId, now, [p('P2'), p('P1')]).pullEvents();
+
+      expect(events.map((e) => e.eventName)).toEqual([
+        'SessionOpened',
+        'AttendanceRegistered',
+        'AttendanceRegistered',
+      ]);
+      expect(events[1]).toMatchObject({
+        sessionId: 'C123:2026-W48',
+        playerId: 'P2',
+        occurredAt: now,
+      });
+      expect(events[2]).toMatchObject({ playerId: 'P1' });
+    });
+
+    it('puts a player registered at the same time after the season members', () => {
+      // Step 7：開場後立刻幫觸發者 register，時間和 openAt 相同，靠穩定排序排在最後
+      const session = Session.open(sessionId, now, [p('P1'), p('P2')]);
+
+      session.register(p('P3'), now);
+
+      expect(session.roster.map((a) => a.id.value)).toEqual(['P1', 'P2', 'P3']);
+    });
+
+    it('puts a player registered later after the season members', () => {
+      const session = Session.open(sessionId, now, [p('P1'), p('P2')]);
+
+      session.register(p('P3'), later);
+
+      expect(session.roster.map((a) => a.id.value)).toEqual(['P1', 'P2', 'P3']);
+    });
+
+    it('lets a season member cancel', () => {
+      const session = Session.open(sessionId, now, [p('P1'), p('P2')]);
+
+      session.cancel(p('P1'), later);
+
+      expect(session.roster.map((a) => a.id.value)).toEqual(['P2']);
+    });
+
+    it('rejects duplicated season member ids', () => {
+      expect(() => Session.open(sessionId, now, [p('P1'), p('P1')])).toThrow(
+        AlreadyRegisteredError,
+      );
+    });
+  });
+
   it('register a player', () => {
     const session = Session.open(sessionId, now);
     session.pullEvents();

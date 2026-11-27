@@ -25,9 +25,24 @@ export class Session extends AggregateRoot<SessionId> {
     super(sessionId);
   }
 
-  static open(sessionId: SessionId, openAt: Date): Session {
+  /**
+   * 開場，並依序幫季租成員報名（registeredAt 都是 openAt）。
+   *
+   * roster 是穩定排序：同時間的報名維持放入順序，所以季租成員照傳入順序排，
+   * 之後同一時間 register 的人排在他們後面。
+   * 重用 register：重複的 id 會丟 AlreadyRegisteredError（呼叫端保證不重複，
+   * open 是 factory，丟錯時外面拿不到報名一半的 session）。
+   */
+  static open(
+    sessionId: SessionId,
+    openAt: Date,
+    seasonMemberIds: PlayerId[] = [],
+  ): Session {
     const session = new Session(sessionId);
     session.record(new SessionOpened(sessionId.toString(), openAt));
+    for (const playerId of seasonMemberIds) {
+      session.register(playerId, openAt);
+    }
     return session;
   }
 

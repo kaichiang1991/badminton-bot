@@ -32,7 +32,9 @@
   - 沒有 `type`：有沒有 `lineUserId` 只決定識別方式，和季租無關（見 `docs/domain.md` §2）
 
 - `domain/session.ts`：`Session` 聚合根
-  - `Session.open(sessionId, openAt)`：記錄 `SessionOpened`
+  - `Session.open(sessionId, openAt, seasonMemberIds = [])`：記錄 `SessionOpened`，再依序 `register(id, openAt)` 季租成員（各記一個 `AttendanceRegistered`）
+    - `roster` 是穩定排序：同時間維持放入順序，所以季租成員照傳入順序，之後同一時間 `register` 的人排在後面（換 Postgres 時同時間要靠 serial 欄位排序）
+    - 傳入重複 id 丟 `AlreadyRegisteredError`，由呼叫端保證不重複（`Season.addMember` 已擋）
   - `register(playerId, now)`：重複報名丟 `AlreadyRegisteredError`，記錄 `AttendanceRegistered`
   - `cancel(playerId, now)`：未報名丟 `NotRegisteredError`，記錄 `AttendanceCanceled`；取消後再報名排到最後（移除後重新 push）
   - `roster` getter：回傳依 `registeredAt` 排序的 `Attendance` copy，外部改不到內部狀態
@@ -220,7 +222,7 @@ infrastructure/in-memory-roster.query.ts   ← 用 SessionRepository + PlayerRep
 | 3 | `domain/season.ts` | `addMember`、`pause` / `resume` 與不變條件 | ✅ |
 | 4 | `domain/season.ts` | `reschedule`：第一場打之前才能改 | TODO（暫緩，少用；3-3 前沒有它，`/season` 在季進行中一律拒絕） |
 | 5 | `domain/ports` + `infrastructure` + `application/ports` | `SeasonRepository`（`findCurrent`、`save`）、in-memory 實作、`SeasonIdGenerator` | ✅ |
-| 6 | `domain/session.ts` | `Session.open(id, openAt, seasonMemberIds = [])`：開場時依序報名季租成員 | |
+| 6 | `domain/session.ts` | `Session.open(id, openAt, seasonMemberIds = [])`：開場時依序報名季租成員 | ✅ |
 | 7 | `application` + `line` | 共用的「找目前場次」；register / cancel 改用它；暫停週回 `paused`，`line` 回「這週暫停」 | |
 
 #### Step 1：`WeekOf` 比較
