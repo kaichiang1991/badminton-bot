@@ -15,3 +15,34 @@ export class SeasonOpened implements DomainEvent {
     readonly occurredAt: Date,
   ) {}
 }
+
+export class SeasonMemberAdded implements DomainEvent {
+  readonly eventName = 'SeasonMemberAdded';
+
+  constructor(
+    readonly seasonId: string,
+    readonly playerId: string,
+    readonly occurredAt: Date,
+  ) {}
+}
+
+/** 整團某週停打：暫停是 Season 的狀態，不是 Session 的。 */
+export class SeasonWeekPaused implements DomainEvent {
+  readonly eventName = 'SeasonWeekPaused';
+
+  constructor(
+    readonly seasonId: string,
+    readonly week: string, // WeekOf.toString()
+    readonly occurredAt: Date,
+  ) {}
+}
+
+export class SeasonWeekResumed implements DomainEvent {
+  readonly eventName = 'SeasonWeekResumed';
+
+  constructor(
+    readonly seasonId: string,
+    readonly week: string, // WeekOf.toString()
+    readonly occurredAt: Date,
+  ) {}
+}
