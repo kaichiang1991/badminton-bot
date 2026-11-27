@@ -111,9 +111,15 @@ export class Season extends AggregateRoot<SeasonId> {
 
   lastWeek(): WeekOf {
     let lastWeek: WeekOf = this._firstWeek;
-    for (let i = 1; i < this.count; i++) {
+    let remainCount = this.count;
+
+    do {
+      if (!this.isPaused(lastWeek)) {
+        remainCount--;
+      }
+
       lastWeek = lastWeek.next();
-    }
+    } while (remainCount > 1);
 
     return lastWeek;
   }
