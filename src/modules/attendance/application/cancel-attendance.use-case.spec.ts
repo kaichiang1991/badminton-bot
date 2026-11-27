@@ -42,7 +42,7 @@ class CancelAttendanceUseCase implements UseCase<
       (await this.sessionRepository.findById(sessionId)) ??
       Session.open(sessionId, input.now);
 
-    if (!player) {
+    if (!player || session.roster.every((a) => !a.id.equals(player.id))) {
       return {
         status: 'not-registered',
         playDate,
