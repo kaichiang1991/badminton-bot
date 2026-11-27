@@ -6,7 +6,7 @@ export interface RegistrationOutcome {
   roster: string[];
 }
 
-export interface CancelationOutcome {
+export interface CancellationOutcome {
   status: 'not-registered' | 'canceled';
   playerName: string | null;
   playDate: string;
@@ -36,11 +36,11 @@ export abstract class AttendanceRegistrar {
     groupId: string;
     lineUserId: string;
     now: Date;
-  }): Promise<CancelationOutcome>;
+  }): Promise<CancellationOutcome>;
 
   abstract cancelGuest(p: {
     groupId: string;
     guestName: string;
     now: Date;
-  }): Promise<CancelationOutcome>;
+  }): Promise<CancellationOutcome>;
 }

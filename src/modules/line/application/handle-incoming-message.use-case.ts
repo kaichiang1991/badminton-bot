@@ -11,7 +11,7 @@ import { ProcessedEventStore } from './ports/processed-event-store.js';
 import { MessageInterpreter } from './ports/message-interpreter.js';
 import {
   AttendanceRegistrar,
-  CancelationOutcome,
+  CancellationOutcome,
   RegistrationOutcome,
 } from './ports/attendance-registrar.js';
 import { MemberProfileFetcher } from './ports/member-profile-fetcher.js';
@@ -158,13 +158,13 @@ export class HandleIncomingMessageUseCase implements UseCase<
       return MISSING_USER_ID_REPLY;
     }
 
-    return `減少一個人${guestName ? ` ${guestName}` : ''}`;
+    return this.cancellationReply(await this.cancelMember(userId, event));
   }
 
   private async cancelGuest(
     guestName: string,
     event: TextMessageReceived,
-  ): Promise<CancelationOutcome> {
+  ): Promise<CancellationOutcome> {
     return await this.attendance.cancelGuest({
       groupId: event.groupId,
       guestName,
@@ -172,14 +172,27 @@ export class HandleIncomingMessageUseCase implements UseCase<
     });
   }
 
-  cancellationReply(outcome: CancelationOutcome): string | PromiseLike<string> {
+  private async cancelMember(
+    userId: string,
+    event: TextMessageReceived,
+  ): Promise<CancellationOutcome> {
+    return await this.attendance.cancelSelf({
+      groupId: event.groupId,
+      lineUserId: userId,
+      now: event.occurredAt,
+    });
+  }
+
+  cancellationReply(
+    outcome: CancellationOutcome,
+  ): string | PromiseLike<string> {
     const roster = [
       outcome.playDate.replaceAll('-', '/'),
       ...outcome.roster.map((name, index) => `${index + 1}. ${name}`),
     ].join('\n');
 
     if (outcome.status === 'not-registered') {
-      return `${outcome.playerName} 沒有報名！\n${roster}`;
+      return `不在名單上！\n${roster}`;
     }
 
     return roster;

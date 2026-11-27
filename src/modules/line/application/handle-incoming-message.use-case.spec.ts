@@ -6,7 +6,7 @@ import type { InboundEvent, TextMessageReceived } from './inbound-event.js';
 import type { LineCommand } from './line-command.js';
 import {
   AttendanceRegistrar,
-  type CancelationOutcome,
+  type CancellationOutcome,
   type RegistrationOutcome,
 } from './ports/attendance-registrar.js';
 import { MemberProfileFetcher } from './ports/member-profile-fetcher.js';
@@ -97,7 +97,7 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
   }
 
   /** 取消結果；本人取消時 memberName 是 null 代表找不到 Player，一律 not-registered */
-  cancelStatus: CancelationOutcome['status'] = 'canceled';
+  cancelStatus: CancellationOutcome['status'] = 'canceled';
   readonly cancelSelfCalls: {
     groupId: string;
     lineUserId: string;
@@ -113,7 +113,7 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
     groupId: string;
     lineUserId: string;
     now: Date;
-  }): Promise<CancelationOutcome> {
+  }): Promise<CancellationOutcome> {
     this.cancelSelfCalls.push(p);
     return Promise.resolve({
       status: this.memberName === null ? 'not-registered' : this.cancelStatus,
@@ -127,7 +127,7 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
     groupId: string;
     guestName: string;
     now: Date;
-  }): Promise<CancelationOutcome> {
+  }): Promise<CancellationOutcome> {
     this.cancelGuestCalls.push(p);
     return Promise.resolve({
       status: this.cancelStatus,
@@ -437,7 +437,7 @@ describe('HandleIncomingMessageUseCase', () => {
         await useCase.execute(text('-1 Kai'));
 
         expect(sender.replies[0]?.text).toBe(
-          'Kai 不在名單上\n2026/11/25\n1. 小明',
+          '不在名單上！\n2026/11/25\n1. 小明',
         );
       });
     });
@@ -466,19 +466,17 @@ describe('HandleIncomingMessageUseCase', () => {
 
         await useCase.execute(text('-1'));
 
-        expect(sender.replies[0]?.text).toBe(
-          '阿凱 已取消報名\n2026/11/25\n1. 小明',
-        );
+        expect(sender.replies[0]?.text).toBe('2026/11/25\n1. 小明');
       });
 
-      it('replies "你" when the sender is not a known player', async () => {
+      it('replies when the sender is not a known player', async () => {
         attendance.memberName = null;
         attendance.roster = ['小明'];
 
         await useCase.execute(text('-1'));
 
         expect(sender.replies[0]?.text).toBe(
-          '你不在名單上\n2026/11/25\n1. 小明',
+          '不在名單上！\n2026/11/25\n1. 小明',
         );
       });
 

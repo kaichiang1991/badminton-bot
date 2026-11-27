@@ -1,6 +1,6 @@
 import {
   AttendanceRegistrar,
-  CancelationOutcome,
+  CancellationOutcome,
   RegistrationOutcome,
 } from '../application/ports/attendance-registrar.js';
 import { Injectable } from '@nestjs/common';
@@ -56,7 +56,7 @@ export class AttendanceRegistrarAdapter extends AttendanceRegistrar {
     groupId: string;
     lineUserId: string;
     now: Date;
-  }): Promise<CancelationOutcome> {
+  }): Promise<CancellationOutcome> {
     return this.cancelAttendanceUseCase.execute(CancelAttendanceInput.self(p));
   }
 
@@ -64,7 +64,7 @@ export class AttendanceRegistrarAdapter extends AttendanceRegistrar {
     groupId: string;
     guestName: string;
     now: Date;
-  }): Promise<CancelationOutcome> {
+  }): Promise<CancellationOutcome> {
     return this.cancelAttendanceUseCase.execute(CancelAttendanceInput.guest(p));
   }
 }
