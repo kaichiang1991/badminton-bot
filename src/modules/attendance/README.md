@@ -55,9 +55,11 @@
   - `resume(week, currentWeek, now)`：`not-paused` → `already-played`，記錄 `SeasonWeekResumed`
   - 都是先檢查再修改：丟錯時狀態不變、不記錄事件
 - `domain/play-schedule.ts`：`PlaySchedule` 值物件與 `PLAY_SCHEDULE`（寫死週三），`sessionWeekFor(now)` 算目前場次的週，`playDateOf(week)` 算那一週的打球日（`YYYY-MM-DD`，底層是 `WeekOf.dateOf(isoWeekday)`）
-- `domain/ports/`：`PlayerRepository`（`findByGroupAndLineUserId`、`findUnlinkedByName`、`findAllByIds`、`save`）、`SessionRepository`（`findById`、`save`）
-- `infrastructure/`：`InMemoryPlayerRepository`、`InMemorySessionRepository`（`empty()` / `with(...)`，測試也直接用它們當 fake）、`UuidPlayerIdGenerator`
+- `domain/ports/`：`PlayerRepository`（`findByGroupAndLineUserId`、`findUnlinkedByName`、`findAllByIds`、`save`）、`SessionRepository`（`findById`、`save`）、`SeasonRepository`（`findCurrent`、`save`）
+  - `findCurrent(groupId, currentWeek)`：`lastWeek` 不早於 `currentWeek` 的那一季（包含還沒開始的）。`lastWeek` 是推算的、不存 DB，Postgres 實作撈該群組所有季再用 `season.lastWeek` 過濾，不另存 `last_week` 欄位
+- `infrastructure/`：`InMemoryPlayerRepository`、`InMemorySessionRepository`、`InMemorySeasonRepository`（`empty()` / `with(...)`，測試也直接用它們當 fake）、`UuidPlayerIdGenerator`、`UuidSeasonIdGenerator`
 - `application/ports/player-id-generator.ts`：`PlayerIdGenerator` port，測試用固定序號的 fake
+- `application/ports/season-id-generator.ts`：`SeasonIdGenerator` port（3-3 的 `OpenSeasonUseCase` 才會用）
 - `application/find-player-by-line-user.use-case.ts`：`FindPlayerByLineUserUseCase`，`FindPlayerByLineUserInput.of({ groupId, lineUserId })` → `PlayerDto | null`
 - `application/register-attendance.use-case.ts`：`RegisterAttendanceUseCase`
   - `RegisterAttendanceInput.self({ groupId, lineUserId, displayName, now })` / `.proxy({ groupId, name, now })`（本人 / 代報）
@@ -75,7 +77,7 @@
     - 這週的 session 不存在：直接回 `roster: []`，**不 `Session.open`**（取消不該有開場次的副作用）
     - Player 存在但不在這週名單：`session.cancel` 丟的 `NotRegisteredError` 在 use case 內轉成結果（「沒報名不能取消」只由 domain 判斷，跟 register catch `AlreadyRegisteredError` 一致）
   - `playerName`：找得到 Player 用 repository 的名字；找不到時 guest 用指令裡的名字，self 是 `null`（`line` 回覆時自行處理）
-- `attendance.module.ts`：repository 綁 in-memory（`useValue`，全 app 共用一份），`PlayerIdGenerator` 綁 `UuidPlayerIdGenerator`；export `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`
+- `attendance.module.ts`：repository 綁 in-memory（`useValue`，全 app 共用一份），`PlayerIdGenerator` / `SeasonIdGenerator` 綁 UUID 實作；export `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`
   - `attendance.module.spec.ts` 確認 DI 綁定完整，以及 use case 之間共用同一份 repository（register 後 cancel 找得到）
 
 ## 職責
@@ -217,7 +219,7 @@ infrastructure/in-memory-roster.query.ts   ← 用 SessionRepository + PlayerRep
 | 2 | `domain/season*.ts` | `Season` 骨架：`open`、`restore`、推算 `playWeeks` / `lastWeek` / `isPlayWeek` / `playedCount` | ✅ |
 | 3 | `domain/season.ts` | `addMember`、`pause` / `resume` 與不變條件 | ✅ |
 | 4 | `domain/season.ts` | `reschedule`：第一場打之前才能改 | TODO（暫緩，少用；3-3 前沒有它，`/season` 在季進行中一律拒絕） |
-| 5 | `domain/ports` + `infrastructure` + `application/ports` | `SeasonRepository`（`findCurrent`、`save`）、in-memory 實作、`SeasonIdGenerator` | |
+| 5 | `domain/ports` + `infrastructure` + `application/ports` | `SeasonRepository`（`findCurrent`、`save`）、in-memory 實作、`SeasonIdGenerator` | ✅ |
 | 6 | `domain/session.ts` | `Session.open(id, openAt, seasonMemberIds = [])`：開場時依序報名季租成員 | |
 | 7 | `application` + `line` | 共用的「找目前場次」；register / cancel 改用它；暫停週回 `paused`，`line` 回「這週暫停」 | |
 

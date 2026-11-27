@@ -6,9 +6,23 @@ import { RegisterAttendanceUseCase } from './application/register-attendance.use
 import { RegisterAttendanceInput } from './application/register-attendance.input.js';
 import { CancelAttendanceUseCase } from './application/cancel-attendance.use-case.js';
 import { CancelAttendanceInput } from './application/cancel-attendance.input.js';
+import { SeasonRepository } from './domain/ports/season.repository.js';
+import { SeasonIdGenerator } from './application/ports/season-id-generator.js';
+import { InMemorySeasonRepository } from './infrastructure/in-memory-season.repository.js';
+import { UuidSeasonIdGenerator } from './infrastructure/uuid-season-id-generator.js';
 
 /** 確認 DI 綁定完整：少了 @Injectable 或 port 沒綁定時，compile() 會失敗 */
 describe('AttendanceModule', () => {
+  it('binds the season ports to their implementations', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AttendanceModule],
+    }).compile();
+
+    // 還沒有 use case 用到它們（Step 7 / 3-3 才用），先確認綁定存在
+    expect(moduleRef.get(SeasonRepository)).toBeInstanceOf(InMemorySeasonRepository);
+    expect(moduleRef.get(SeasonIdGenerator)).toBeInstanceOf(UuidSeasonIdGenerator);
+  });
+
   it('resolves FindPlayerByLineUserUseCase with the in-memory repository', async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AttendanceModule],

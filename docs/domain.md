@@ -185,7 +185,7 @@ attendance (bounded context)
 - `PlayerRepository`：`findById`（尚未實作）、`findByGroupAndLineUserId`、`findUnlinkedByName`（只找沒綁 LINE 的）、`findAllByIds`、`save`
   - `findAllByIds(ids)`：一次找一批球員（組名單用），找不到的略過、不保證順序
 - `SessionRepository`：`findById`、`save`
-- `SeasonRepository`（規劃中）：`findCurrent(groupId, currentWeek)`（最後一場 ≥ `currentWeek` 的那一季，沒有回 `null`）、`save`
+- `SeasonRepository`：`findCurrent(groupId, currentWeek)`（最後一場 ≥ `currentWeek` 的那一季，沒有回 `null`）、`save`。最後一場是推算的，Postgres 實作撈該群組所有季再在程式裡過濾
 - 回傳聚合（`Player`、`Session`），不回傳 DTO；轉成 DTO 是 use case 的事
 - 先綁 in-memory 實作，換 Postgres 時只改 `attendance.module.ts`
 

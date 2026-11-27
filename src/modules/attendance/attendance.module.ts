@@ -8,13 +8,17 @@ import { InMemoryPlayerRepository } from './infrastructure/in-memory-player.repo
 import { InMemorySessionRepository } from './infrastructure/in-memory-session.repository.js';
 import { UuidPlayerIdGenerator } from './infrastructure/uuid-player-id-generator.js';
 import { CancelAttendanceUseCase } from './application/cancel-attendance.use-case.js';
+import { SeasonIdGenerator } from './application/ports/season-id-generator.js';
+import { SeasonRepository } from './domain/ports/season.repository.js';
+import { InMemorySeasonRepository } from './infrastructure/in-memory-season.repository.js';
+import { UuidSeasonIdGenerator } from './infrastructure/uuid-season-id-generator.js';
 
 /**
  * 在這裡把 domain/ports 的 repository 綁到 infrastructure 的實作。
  * 對外只 export application 的 use case，domain 不對外。
  *
  * repository 先綁 in-memory，用 useValue 建一個實例讓整個 app 共用同一份資料；
- * 換成 Postgres 時只改這兩行。
+ * 換成 Postgres 時只改這幾行。
  * Cloud Run 縮到 0 或重新部署時，in-memory 的資料會消失。
  */
 @Module({
@@ -24,7 +28,9 @@ import { CancelAttendanceUseCase } from './application/cancel-attendance.use-cas
     CancelAttendanceUseCase,
     { provide: PlayerRepository, useValue: InMemoryPlayerRepository.empty() },
     { provide: SessionRepository, useValue: InMemorySessionRepository.empty() },
+    { provide: SeasonRepository, useValue: InMemorySeasonRepository.empty() },
     { provide: PlayerIdGenerator, useClass: UuidPlayerIdGenerator },
+    { provide: SeasonIdGenerator, useClass: UuidSeasonIdGenerator },
   ],
   exports: [
     FindPlayerByLineUserUseCase,
