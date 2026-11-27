@@ -296,8 +296,15 @@ Season 要判斷「這週在不在季內」「打過了沒」，都是週的大�
 - 新增共用元件 `application/current-session-resolver.ts`（`@Injectable` class，不是 use case）：
   1. `currentWeek = PLAY_SCHEDULE.sessionWeekFor(now)`
   2. `season = await seasonRepository.findCurrent(groupId, currentWeek)`
-  3. `season?.isPaused(currentWeek)` → 回 `{ kind: 'paused' }`（不開場；就算那週已經有 session，資料保留但不使用）
-  4. 找 session；沒有就 `Session.open(id, now, season?.isPlayWeek(currentWeek) ? season.memberIds : [])`，回 `{ kind: 'open', session, isNew }`
+  3. `season?.isPaused(currentWeek)` → 回 `{ kind: 'paused', week }`（不開場；就算那週已經有 session，資料保留但不使用）
+  4. 找 session；有就回 `{ kind: 'open', week, session, isNew: false }`
+  5. 沒有就 `Session.open(id, now, season?.isPlayWeek(currentWeek) ? season.memberIds : [])`，**resolver 自己 `sessionRepository.save`**，回 `{ kind: 'open', week, session, isNew: true }`
+  - 回傳型別 `CurrentSession` 是 discriminated union（`kind: 'paused' | 'open'`）
+    - 兩種都帶 `week`：`paused` 時沒有 session，use case 仍要用 `PLAY_SCHEDULE.playDateOf(week)` 算 `playDate`，不用自己再算一次週
+    - `isNew`：這次呼叫才開的場，只有 register 用（季租成員自己 `+1` 開場要回 `registered`）
+  - 開場由 resolver 存檔，不交給 use case：use case 在 `already-registered`（季租成員自己 `+1` 開場）、`not-registered`（開場後 `-1` 的人不在名單）時不存 session，交給它們存的話，帶著季租成員的新場次會消失。「任一指令都會開場」由 resolver 保證
+    - 代價：register / cancel 成功時同一個 session 存兩次（開場一次、異動後一次），可以接受
+    - 用條件 `isPlayWeek` 而不是「有季」：`findCurrent` 也會回還沒開始的季，那幾週不自動報名
 - `RegisterAttendanceUseCase`：
   - 改用 resolver；`paused` 直接回 `{ status: 'paused', playDate }`
   - 剛開場（`isNew`）而且報名者已被自動報進去（季租成員自己 `+1`）→ 回 `registered`，不是 `already-registered`
@@ -305,7 +312,8 @@ Season 要判斷「這週在不在季內」「打過了沒」，都是週的大�
 - 結果 DTO（`register-attendance.result.ts`、`cancel-attendance.result.ts`）的 `status` 加 `'paused'`；`paused` 時 `roster` 為空陣列
 - `line`：`RegistrationOutcome` / `CancellationOutcome` 的 `status` 加 `'paused'`；`HandleIncomingMessageUseCase` 遇到 `paused` 回 `YYYY/MM/DD 這週暫停`
 - `attendance.module.ts` 註冊 resolver
-- 測試：沒有季 → 行為跟現在一樣；季的打球週第一個 `+1` → 季租成員在前、觸發者在後；季租成員自己 `+1` 開場 → `registered`；季租成員在任何人 `+1` 前 `-1` → `canceled`；暫停週 `+1` / `-1` → `paused`；季開始前的週 → 不自動報名
+- resolver 的測試：沒有 session → 開場、`isNew: true`、repository 找得到那一場；已有 session → 回同一場、`isNew: false`；暫停週 → `paused`（已有 session 也一樣）；季的打球週開場 → 季租成員依序在 `roster`；季開始前的週、別的群組的季 → 不自動報名
+- use case 的測試：沒有季 → 行為跟現在一樣；季的打球週第一個 `+1` → 季租成員在前、觸發者在後；季租成員自己 `+1` 開場 → `registered`；季租成員在任何人 `+1` 前 `-1` → `canceled`；暫停週 `+1` / `-1` → `paused`；季開始前的週 → 不自動報名
 
 `名單`（`GetWeeklyRosterUseCase`）之後也要用同一個 resolver。
 
