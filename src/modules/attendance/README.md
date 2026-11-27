@@ -138,6 +138,29 @@ await sessionRepository.save(session)
 - `RegisterAttendanceInput` 的 `lineUserId` 是 optional，self 分支要用 `!`；可改成 discriminated union
 - `findGuestByName` 照原樣比對名字，目前靠 `CommandParser` 先 trim；其他呼叫端傳入前後有空白的名字會重複建立 guest
 - 同一個 `lineUserId` 在不同群組是不同 Player，目前只有一個群組在用，還沒有測試
+- 組名單（`RegisterAttendanceUseCase.getSessionRosterNames`）抽成 `RosterQuery`，見下方「名單查詢（RosterQuery）規劃」
+
+### 名單查詢（RosterQuery）規劃
+
+`getSessionRosterNames` 同時用到 `Session` 和 `Player`，但**不要收進任何一個 repository 或聚合**：
+
+- 一個聚合一個 repository，repo 只存取自己的聚合；`SessionRepository` 回傳 player 名字就會跨過聚合邊界
+- 聚合之間只用 ID 參照，`Session` 不能自己載入 `Player`
+- 它本質是「把兩個聚合的資料組成給人看的名單」，是讀取用的 query（read model），不是 feature envy 該搬進物件的行為
+
+做法（輕量 CQRS：寫入走聚合 + repository，讀取走 query）：
+
+```
+application/ports/roster.query.ts          ← abstract class RosterQuery（當 DI token）
+infrastructure/in-memory-roster.query.ts   ← 用 SessionRepository + PlayerRepository 組（現在 use case 裡的邏輯）
+（之後）infrastructure/postgres-roster.query.ts ← 一個 JOIN，ORDER BY 報名時間
+```
+
+- 介面例如 `namesOf(sessionId): Promise<string[]>`，或回 DTO（`{ name, position }[]`）
+- 放 `application/ports/`，不是 `domain/ports/`：它不是存取聚合的 repository，是 use case 需要的讀取能力
+- 「session 有人但找不到 `Player` 就丟錯」的資料完整性檢查一起搬過去
+- `attendance.module.ts` 綁定到 in-memory 實作
+- 時機：`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`、`GetWeeklyRosterUseCase` 都需要，至少在第三個用到前抽出來，避免複製三份
 
 ### 報名對象的 displayName
 
