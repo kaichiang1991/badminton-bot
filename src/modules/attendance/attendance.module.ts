@@ -7,6 +7,7 @@ import { SessionRepository } from './domain/ports/session.repository.js';
 import { InMemoryPlayerRepository } from './infrastructure/in-memory-player.repository.js';
 import { InMemorySessionRepository } from './infrastructure/in-memory-session.repository.js';
 import { UuidPlayerIdGenerator } from './infrastructure/uuid-player-id-generator.js';
+import { CancelAttendanceUseCase } from './application/cancel-attendance.use-case.js';
 
 /**
  * 在這裡把 domain/ports 的 repository 綁到 infrastructure 的實作。
@@ -20,10 +21,15 @@ import { UuidPlayerIdGenerator } from './infrastructure/uuid-player-id-generator
   providers: [
     FindMemberUseCase,
     RegisterAttendanceUseCase,
+    CancelAttendanceUseCase,
     { provide: PlayerRepository, useValue: InMemoryPlayerRepository.empty() },
     { provide: SessionRepository, useValue: InMemorySessionRepository.empty() },
     { provide: PlayerIdGenerator, useClass: UuidPlayerIdGenerator },
   ],
-  exports: [FindMemberUseCase, RegisterAttendanceUseCase],
+  exports: [
+    FindMemberUseCase,
+    RegisterAttendanceUseCase,
+    CancelAttendanceUseCase,
+  ],
 })
 export class AttendanceModule {}

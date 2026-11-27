@@ -4,6 +4,8 @@ import { FindMemberUseCase } from './application/find-member.use-case.js';
 import { FindMemberInput } from './application/find-member.input.js';
 import { RegisterAttendanceUseCase } from './application/register-attendance.use-case.js';
 import { RegisterAttendanceInput } from './application/register-attendance.input.js';
+import { CancelAttendanceUseCase } from './application/cancel-attendance.use-case.js';
+import { CancelAttendanceInput } from './application/cancel-attendance.input.js';
 
 /** 確認 DI 綁定完整：少了 @Injectable 或 port 沒綁定時，compile() 會失敗 */
 describe('AttendanceModule', () => {
@@ -45,5 +47,32 @@ describe('AttendanceModule', () => {
         .get(FindMemberUseCase)
         .execute(FindMemberInput.of({ groupId: 'G1', lineUserId: 'L1' })),
     ).toMatchObject({ displayName: 'MemberName' });
+  });
+
+  it('resolves CancelAttendanceUseCase sharing the same session repository', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AttendanceModule],
+    }).compile();
+    const now = new Date('2026-11-25T04:00:00Z');
+
+    await moduleRef.get(RegisterAttendanceUseCase).execute(
+      RegisterAttendanceInput.self({
+        groupId: 'G1',
+        lineUserId: 'L1',
+        displayName: 'MemberName',
+        now,
+      }),
+    );
+    const result = await moduleRef
+      .get(CancelAttendanceUseCase)
+      .execute(CancelAttendanceInput.self({ groupId: 'G1', lineUserId: 'L1', now }));
+
+    // register 和 cancel 拿到不同的 repository 實例時，這裡會是 not-registered
+    expect(result).toEqual({
+      status: 'canceled',
+      playerName: 'MemberName',
+      playDate: '2026-11-25',
+      roster: [],
+    });
   });
 });

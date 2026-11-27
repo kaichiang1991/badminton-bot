@@ -1,102 +1,13 @@
 import { CancelAttendanceInput } from './cancel-attendance.input.js';
-import { UseCase } from '../../../shared/application/index.js';
-import { CancelAttendanceResult } from './cancel-attendance.result.js';
 import { InMemorySessionRepository } from '../infrastructure/in-memory-session.repository.js';
 import { InMemoryPlayerRepository } from '../infrastructure/in-memory-player.repository.js';
 import { Session } from '../domain/session.js';
 import { SessionId } from '../domain/session-id.js';
 import { WeekOf } from '../domain/week-of.js';
-import { SessionRepository } from '../domain/ports/session.repository.js';
-import { PlayerRepository } from '../domain/ports/player.repository.js';
 import { Player } from '../domain/player.js';
-import { PLAY_SCHEDULE } from '../domain/play-schedule.js';
 import { PlayerId } from '../domain/player-id.js';
 import { Attendance } from '../domain/attendance.js';
-import { NotRegisteredError } from '../domain/session-errors.js';
-
-class CancelAttendanceUseCase implements UseCase<
-  CancelAttendanceInput,
-  Promise<CancelAttendanceResult>
-> {
-  constructor(
-    private readonly sessionRepository: SessionRepository,
-    private readonly playerRepository: PlayerRepository,
-  ) {}
-
-  async execute(input: CancelAttendanceInput): Promise<CancelAttendanceResult> {
-    const { target } = input;
-    const player: Player | null =
-      target.kind === 'self'
-        ? await this.playerRepository.findByGroupAndLineUserId(
-            input.groupId,
-            target.lineUserId,
-          )
-        : await this.playerRepository.findGuestByName(
-            input.groupId,
-            target.name,
-          );
-
-    const playerName =
-      player?.displayName ?? (target.kind === 'guest' ? target.name : null);
-
-    const week = PLAY_SCHEDULE.sessionWeekFor(input.now);
-    const sessionId = SessionId.of(input.groupId, week);
-    const playDate = PLAY_SCHEDULE.playDateOf(week);
-
-    const session: Session | null =
-      await this.sessionRepository.findById(sessionId);
-
-    if (!session || !player) {
-      return this.notRegistered(playerName, playDate, session);
-    }
-
-    try {
-      session.cancel(player.id, input.now);
-    } catch (e) {
-      if (e instanceof NotRegisteredError) {
-        return this.notRegistered(playerName, playDate, session);
-      }
-      throw e;
-    }
-    await this.sessionRepository.save(session);
-
-    return {
-      status: 'canceled',
-      playerName,
-      playDate,
-      roster: await this.getSessionRosterNames(session),
-    };
-  }
-
-  private async notRegistered(
-    playerName: string | null,
-    playDate: string,
-    session: Session | null,
-  ): Promise<CancelAttendanceResult> {
-    return {
-      status: 'not-registered',
-      playerName,
-      playDate,
-      roster: session ? await this.getSessionRosterNames(session) : [],
-    };
-  }
-
-  // todo: 收回session或者player
-  private async getSessionRosterNames(session: Session): Promise<string[]> {
-    const players = await this.playerRepository.findAllByIds(
-      session.roster.map((a) => a.id),
-    );
-    // findAllByIds 不保證順序，名單順序以 session.roster（報名時間）為準
-    return session.roster.map((attendance) => {
-      const found = players.find((p) => p.id.equals(attendance.id));
-      if (!found) {
-        // session 有這個人卻沒有 Player，代表資料壞了，不要回一行空白
-        throw new Error(`Player not found: ${attendance.id.value}`);
-      }
-      return found.displayName;
-    });
-  }
-}
+import { CancelAttendanceUseCase } from './cancel-attendance.use-case.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z');
 const input = (kind: CancelAttendanceInput['target']['kind']) =>
