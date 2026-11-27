@@ -460,6 +460,16 @@ describe('Season', () => {
       expectCannotResume('2026-W48', '2026-W49', 'already-played');
     });
 
-    it('resumes a paused week, pushes lastWeek back and records the event', () => {});
+    it('resumes a paused week, pushes lastWeek back and records the event', () => {
+      const weekToResume = w('2026-W48');
+      season.resume(weekToResume, w('2026-W48'), NOW);
+
+      expect(season.isPlayWeek(weekToResume)).toBe(true);
+      expect(season.lastWeek.toString()).toBe('2026-W50');
+
+      const events = season.pullEvents();
+      expect(events).toHaveLength(1);
+      expect(events[0]).toBeInstanceOf(SeasonWeekPaused);
+    });
   });
 });
