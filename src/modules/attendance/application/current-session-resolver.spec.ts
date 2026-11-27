@@ -33,37 +33,58 @@ const sessionInGroup1 = Session.restore({
   attendances: [],
 });
 
-describe('CurrentSessionResolver', () => {
-  it('no season created, still open session', async () => {
-    const resolver = new CurrentSessionResolver(
-      InMemorySessionRepository.with(),
-      InMemorySeasonRepository.empty(),
-    );
+const expectCurrenSessionOpened = async (
+  resolver: CurrentSessionResolver,
+  isNew: boolean,
+  week: string,
+) => {
+  const session = await resolver.resolve('G1', NOW);
+  expect(session).toMatchObject({
+    kind: 'open',
+    week: w(week),
+    isNew,
+  });
+};
 
-    const session = await resolver.resolve('G1', NOW);
-    expect(session).toMatchObject(
-      expect.objectContaining({
-        kind: 'open',
-        isNew: true,
-        week: w('2026-W48'),
-      }),
-    );
+describe('CurrentSessionResolver', () => {
+  describe('No Season Created', () => {
+    it('opens new session', async () => {
+      const resolver = new CurrentSessionResolver(
+        InMemorySessionRepository.with(),
+        InMemorySeasonRepository.empty(),
+      );
+
+      await expectCurrenSessionOpened(resolver, true, '2026-W48');
+    });
+
+    it('session already exists', async () => {
+      const resolver = new CurrentSessionResolver(
+        InMemorySessionRepository.with(sessionInGroup1),
+        InMemorySeasonRepository.empty(),
+      );
+
+      await expectCurrenSessionOpened(resolver, false, '2026-W48');
+    });
   });
 
-  it('no season created, session already exists', async () => {
-    const resolver = new CurrentSessionResolver(
-      InMemorySessionRepository.with(sessionInGroup1),
-      InMemorySeasonRepository.empty(),
-    );
+  describe('Not In Season', () => {
+    it('opens new session', async () => {
+      const resolver = new CurrentSessionResolver(
+        InMemorySessionRepository.with(),
+        InMemorySeasonRepository.empty(),
+      );
 
-    const session = await resolver.resolve('G1', NOW);
-    expect(session).toMatchObject(
-      expect.objectContaining({
-        kind: 'open',
-        isNew: false,
-        week: w('2026-W48'),
-      }),
-    );
+      await expectCurrenSessionOpened(resolver, true, '2026-W48');
+    });
+
+    it('session already exists', async () => {
+      const resolver = new CurrentSessionResolver(
+        InMemorySessionRepository.with(sessionInGroup1),
+        InMemorySeasonRepository.empty(),
+      );
+
+      await expectCurrenSessionOpened(resolver, false, '2026-W48');
+    });
   });
 
   it('new session created', async () => {
