@@ -1,36 +1,28 @@
-export class CancelAttendanceInput {
-  readonly kind: 'self' | 'guest';
-  readonly groupId: string;
-  readonly lineUserId?: string;
-  readonly name?: string;
-  readonly now: Date;
+/**
+ * 取消對象：本人用 LINE 帳號找人，代報用名字找人。
+ * 本人不帶名字：取消不會建立 Player，找不到就是沒報名，不需要為了名字去打 LINE profile API
+ */
+export type CancelTarget =
+  | { kind: 'self'; lineUserId: string }
+  | { kind: 'guest'; name: string };
 
+export class CancelAttendanceInput {
   private constructor(
-    kind: 'self' | 'guest',
-    readonly params: {
-      groupId: string;
-      lineUserId?: string;
-      name?: string;
-      now: Date;
-    },
-  ) {
-    this.kind = kind;
-    this.groupId = params.groupId;
-    this.lineUserId = params.lineUserId;
-    this.name = params.name;
-    this.now = params.now;
-  }
+    readonly groupId: string,
+    readonly target: CancelTarget,
+    readonly now: Date,
+  ) {}
 
   static self(p: {
     groupId: string;
     lineUserId: string;
     now: Date;
   }): CancelAttendanceInput {
-    return new CancelAttendanceInput('self', {
-      groupId: p.groupId,
-      lineUserId: p.lineUserId,
-      now: p.now,
-    });
+    return new CancelAttendanceInput(
+      p.groupId,
+      { kind: 'self', lineUserId: p.lineUserId },
+      p.now,
+    );
   }
 
   static guest(p: {
@@ -38,10 +30,10 @@ export class CancelAttendanceInput {
     name: string;
     now: Date;
   }): CancelAttendanceInput {
-    return new CancelAttendanceInput('guest', {
-      groupId: p.groupId,
-      name: p.name,
-      now: p.now,
-    });
+    return new CancelAttendanceInput(
+      p.groupId,
+      { kind: 'guest', name: p.name },
+      p.now,
+    );
   }
 }

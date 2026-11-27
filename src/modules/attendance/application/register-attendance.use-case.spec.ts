@@ -12,7 +12,10 @@ import { Attendance } from '../domain/attendance.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z'); // 台北週三 12:00，2026-W48
 const THURSDAY = new Date('2026-11-25T16:00:00Z'); // UTC 仍是週三，台北已是週四 00:00
-const input = (kind: RegisterAttendanceInput['kind'], now: Date = NOW) =>
+const input = (
+  kind: RegisterAttendanceInput['target']['kind'],
+  now: Date = NOW,
+) =>
   kind === 'self'
     ? RegisterAttendanceInput.self({
         groupId: 'G1',

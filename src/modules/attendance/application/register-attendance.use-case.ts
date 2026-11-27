@@ -39,33 +39,34 @@ export class RegisterAttendanceUseCase implements UseCase<
   async execute(
     input: RegisterAttendanceInput,
   ): Promise<RegisterAttendanceResult> {
+    const { target } = input;
     let existing: Player | null;
     let player: Player;
-    if (input.kind === 'self') {
+    if (target.kind === 'self') {
       existing = await this.playerRepository.findByGroupAndLineUserId(
         input.groupId,
-        input.lineUserId!,
+        target.lineUserId,
       );
       player =
         existing ??
         Player.createMember({
           id: this.playerIdGenerator.next(),
           groupId: input.groupId,
-          displayName: input.name,
-          lineUserId: input.lineUserId!,
+          displayName: target.displayName,
+          lineUserId: target.lineUserId,
           now: input.now,
         });
     } else {
       existing = await this.playerRepository.findGuestByName(
         input.groupId,
-        input.name,
+        target.name,
       );
       player =
         existing ??
         Player.createGuest({
           id: this.playerIdGenerator.next(),
           groupId: input.groupId,
-          displayName: input.name,
+          displayName: target.name,
           now: input.now,
         });
     }

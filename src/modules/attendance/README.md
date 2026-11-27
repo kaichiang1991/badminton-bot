@@ -43,6 +43,7 @@
 - `application/find-member.use-case.ts`：`FindMemberUseCase`，`FindMemberInput.of({ groupId, lineUserId })` → `MemberDto | null`
 - `application/register-attendance.use-case.ts`：`RegisterAttendanceUseCase`
   - `RegisterAttendanceInput.self({ groupId, lineUserId, displayName, now })` / `.guest({ groupId, guestName, now })`
+  - 報名對象放在 `target`（discriminated union，`kind: 'self' | 'guest'`），`switch` / `if` 判斷 `kind` 後 TypeScript 會收窄型別，不需要 `!`；`CancelAttendanceInput` 同樣形狀，但 self 不帶名字
   - self 用 `findByGroupAndLineUserId`、guest 用 `findGuestByName` 找 Player，找不到才 `createMember` / `createGuest` 並存檔（既有的不重存）
   - `PLAY_SCHEDULE.sessionWeekFor(now)` 算 `SessionId`，找不到就 `Session.open`
   - 回傳 `RegisterAttendanceResult`：`{ status: 'registered' | 'already-registered', playerName, position, playDate, roster }`，`playDate` 是報名那一場的打球日（台北日期 `YYYY-MM-DD`），`roster` 是整場名單的名字（依報名時間排序，兩種 status 都帶；session 裡的人找不到 `Player` 時丟錯）；`AlreadyRegisteredError` 在 use case 內轉成 `already-registered`，此時不存 session（`register` 先檢查再修改，session 沒變）
@@ -135,7 +136,6 @@ await sessionRepository.save(session)
 ### 待整理
 
 - `RegisterAttendanceUseCase.execute` 可以抽成 `findOrCreateMember` / `findOrCreateGuest`
-- `RegisterAttendanceInput` 的 `lineUserId` 是 optional，self 分支要用 `!`；可改成 discriminated union
 - `findGuestByName` 照原樣比對名字，目前靠 `CommandParser` 先 trim；其他呼叫端傳入前後有空白的名字會重複建立 guest
 - 同一個 `lineUserId` 在不同群組是不同 Player，目前只有一個群組在用，還沒有測試
 - 組名單（`RegisterAttendanceUseCase.getSessionRosterNames`）抽成 `RosterQuery`，見下方「名單查詢（RosterQuery）規劃」

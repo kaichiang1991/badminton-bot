@@ -24,16 +24,20 @@ class CancelAttendanceUseCase implements UseCase<
   ) {}
 
   async execute(input: CancelAttendanceInput): Promise<CancelAttendanceResult> {
+    const { target } = input;
     const player: Player | null =
-      input.kind === 'self'
+      target.kind === 'self'
         ? await this.playerRepository.findByGroupAndLineUserId(
             input.groupId,
-            input.lineUserId!,
+            target.lineUserId,
           )
         : await this.playerRepository.findGuestByName(
             input.groupId,
-            input.name!,
+            target.name,
           );
+
+    const playerName =
+      player?.displayName ?? (target.kind === 'guest' ? target.name : null);
 
     const week = PLAY_SCHEDULE.sessionWeekFor(input.now);
     const sessionId = SessionId.of(input.groupId, week);
@@ -43,31 +47,35 @@ class CancelAttendanceUseCase implements UseCase<
       await this.sessionRepository.findById(sessionId);
 
     if (!session || !player) {
-      return this.notRegistered(playDate, session);
+      return this.notRegistered(playerName, playDate, session);
     }
 
     try {
       session.cancel(player.id, input.now);
     } catch (e) {
-      if (e instanceof NotRegisteredError)
-        return this.notRegistered(playDate, session);
+      if (e instanceof NotRegisteredError) {
+        return this.notRegistered(playerName, playDate, session);
+      }
       throw e;
     }
     await this.sessionRepository.save(session);
 
     return {
       status: 'canceled',
+      playerName,
       playDate,
       roster: await this.getSessionRosterNames(session),
     };
   }
 
   private async notRegistered(
+    playerName: string | null,
     playDate: string,
     session: Session | null,
   ): Promise<CancelAttendanceResult> {
     return {
       status: 'not-registered',
+      playerName,
       playDate,
       roster: session ? await this.getSessionRosterNames(session) : [],
     };
@@ -91,7 +99,7 @@ class CancelAttendanceUseCase implements UseCase<
 }
 
 const NOW = new Date('2026-11-25T04:00:00Z');
-const input = (kind: CancelAttendanceInput['kind']) =>
+const input = (kind: CancelAttendanceInput['target']['kind']) =>
   kind === 'self'
     ? CancelAttendanceInput.self({
         groupId: 'G1',
@@ -137,7 +145,20 @@ describe('CancelAttendanceUseCase', () => {
     const result = await useCase.execute(input('self'));
 
     expect(result.status).toBe('not-registered');
+    expect(result.playerName).toBeNull();
     expect(result.roster).toEqual([]);
+  });
+
+  it("uses the name from the command as playerName when the guest doesn't exist", async () => {
+    useCase = new CancelAttendanceUseCase(
+      InMemorySessionRepository.with(sessionWithNoRoster),
+      InMemoryPlayerRepository.empty(),
+    );
+
+    const result = await useCase.execute(input('guest'));
+
+    expect(result.status).toBe('not-registered');
+    expect(result.playerName).toBe('Guest');
   });
 
   it("returns 'canceled' and roster after canceling when player(member) has registered", async () => {
@@ -154,6 +175,7 @@ describe('CancelAttendanceUseCase', () => {
     const result = await useCase.execute(input('self'));
 
     expect(result.status).toBe('canceled');
+    expect(result.playerName).toBe(memberPlayer.displayName);
     expect(result.roster).toEqual([]);
   });
 
@@ -171,6 +193,7 @@ describe('CancelAttendanceUseCase', () => {
     const result = await useCase.execute(input('guest'));
 
     expect(result.status).toBe('canceled');
+    expect(result.playerName).toBe(guestPlayer.displayName);
     expect(result.roster).toEqual([]);
   });
 
@@ -210,6 +233,7 @@ describe('CancelAttendanceUseCase', () => {
     const result = await useCase.execute(input('self'));
 
     expect(result.status).toBe('not-registered');
+    expect(result.playerName).toBe(memberPlayer.displayName);
     expect(result.roster).toEqual([guestPlayer.displayName]);
     expect(save).not.toHaveBeenCalled();
   });
