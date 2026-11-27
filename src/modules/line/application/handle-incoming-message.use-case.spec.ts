@@ -414,7 +414,7 @@ describe('HandleIncomingMessageUseCase', () => {
         await useCase.execute(text('-1 Kai', { userId: null }));
 
         expect(attendance.cancelGuestCalls).toHaveLength(1);
-        expect(sender.replies[0]?.text).not.toContain('Kai');
+        expect(sender.replies).toHaveLength(1);
       });
 
       it('replies the remaining roster', async () => {
@@ -437,7 +437,7 @@ describe('HandleIncomingMessageUseCase', () => {
         await useCase.execute(text('-1 Kai'));
 
         expect(sender.replies[0]?.text).toBe(
-          '不在名單上！\n2026/11/25\n1. 小明',
+          'Kai 不在名單上！\n2026/11/25\n1. 小明',
         );
       });
     });
@@ -460,7 +460,7 @@ describe('HandleIncomingMessageUseCase', () => {
         expect(profiles.calls).toEqual([]);
       });
 
-      it('replies with the stored name and the remaining roster', async () => {
+      it('replies the remaining roster', async () => {
         attendance.memberName = '阿凱';
         attendance.roster = ['小明'];
 
@@ -469,14 +469,26 @@ describe('HandleIncomingMessageUseCase', () => {
         expect(sender.replies[0]?.text).toBe('2026/11/25\n1. 小明');
       });
 
-      it('replies when the sender is not a known player', async () => {
+      it('replies with the stored name when a known player is not registered', async () => {
+        attendance.memberName = '阿凱';
+        attendance.cancelStatus = 'not-registered';
+        attendance.roster = ['小明'];
+
+        await useCase.execute(text('-1'));
+
+        expect(sender.replies[0]?.text).toBe(
+          '阿凱 不在名單上！\n2026/11/25\n1. 小明',
+        );
+      });
+
+      it('replies "你" when the sender is not a known player', async () => {
         attendance.memberName = null;
         attendance.roster = ['小明'];
 
         await useCase.execute(text('-1'));
 
         expect(sender.replies[0]?.text).toBe(
-          '不在名單上！\n2026/11/25\n1. 小明',
+          '你不在名單上！\n2026/11/25\n1. 小明',
         );
       });
 

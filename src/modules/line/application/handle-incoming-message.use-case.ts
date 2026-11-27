@@ -104,11 +104,16 @@ export class HandleIncomingMessageUseCase implements UseCase<
     return this.registrationReply(await this.registerMember(userId, event));
   }
 
-  private registrationReply(outcome: RegistrationOutcome): string {
-    const roster = [
-      outcome.playDate.replaceAll('-', '/'),
-      ...outcome.roster.map((name, index) => `${index + 1}. ${name}`),
+  /** 打球日（YYYY/MM/DD）加上依報名順序編號的名單 */
+  private formatRoster(playDate: string, names: string[]): string {
+    return [
+      playDate.replaceAll('-', '/'),
+      ...names.map((name, index) => `${index + 1}. ${name}`),
     ].join('\n');
+  }
+
+  private registrationReply(outcome: RegistrationOutcome): string {
+    const roster = this.formatRoster(outcome.playDate, outcome.roster);
 
     if (outcome.status === 'already-registered') {
       return `${outcome.playerName} 已經在名單上囉！\n${roster}`;
@@ -183,16 +188,13 @@ export class HandleIncomingMessageUseCase implements UseCase<
     });
   }
 
-  cancellationReply(
-    outcome: CancellationOutcome,
-  ): string | PromiseLike<string> {
-    const roster = [
-      outcome.playDate.replaceAll('-', '/'),
-      ...outcome.roster.map((name, index) => `${index + 1}. ${name}`),
-    ].join('\n');
+  private cancellationReply(outcome: CancellationOutcome): string {
+    const roster = this.formatRoster(outcome.playDate, outcome.roster);
 
     if (outcome.status === 'not-registered') {
-      return `不在名單上！\n${roster}`;
+      // 本人取消且找不到 Player 時 attendance 不知道名字（playerName 是 null）
+      const who = outcome.playerName ? `${outcome.playerName} ` : '你';
+      return `${who}不在名單上！\n${roster}`;
     }
 
     return roster;
