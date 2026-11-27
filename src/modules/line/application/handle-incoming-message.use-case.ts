@@ -17,7 +17,15 @@ import {
 import { MemberProfileFetcher } from './ports/member-profile-fetcher.js';
 import type { LineCommand } from './line-command.js';
 
-export const JOIN_GREETING = '大家好，我是羽球 bot 🏸';
+export const JOIN_GREETING =
+  '大家好，我是羽球 bot 🏸' +
+  '\n固定週三打球' +
+  '\n自己報名請輸入+1' +
+  '\n幫別人報名請輸入+1 名字' +
+  '\n' +
+  '\n自己請假請輸入-1 / 請假' +
+  '\n幫別人請假請輸入-1 名字';
+
 export const MISSING_USER_ID_REPLY = '讀不到你的 LINE 帳號，請先加我為好友';
 
 /**
