@@ -201,7 +201,7 @@ describe('Season', () => {
 
     it('is true when the week is in the season', () => {
       expect(season.isPlayWeek(w('2026-W48'))).toBe(true);
-      expect(season.isPlayWeek(w('2026-W50'))).toBe(false);
+      expect(season.isPlayWeek(w('2026-W50'))).toBe(true);
     });
 
     it('is false before first week', () => {
@@ -216,6 +216,12 @@ describe('Season', () => {
       season.pause(w('2026-W48'));
 
       expect(season.isPlayWeek(w('2026-W48'))).toBe(false);
+    });
+
+    it('is true for the week pushed in by a pause', () => {
+      season.pause(w('2026-W48'));
+
+      expect(season.isPlayWeek(w('2026-W51'))).toBe(true);
     });
   });
 });
