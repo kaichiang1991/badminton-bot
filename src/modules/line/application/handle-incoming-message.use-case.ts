@@ -18,8 +18,7 @@ import { MemberProfileFetcher } from './ports/member-profile-fetcher.js';
 import type { LineCommand } from './line-command.js';
 
 export const JOIN_GREETING = '大家好，我是羽球 bot 🏸';
-export const MISSING_USER_ID_REPLY =
-  '讀不到你的 LINE 帳號，請先加我為好友再 +1';
+export const MISSING_USER_ID_REPLY = '讀不到你的 LINE 帳號，請先加我為好友';
 
 /**
  * line context 的協調者：去重後依事件種類分派。
@@ -152,6 +151,13 @@ export class HandleIncomingMessageUseCase implements UseCase<
     if (guestName) {
       return this.cancellationReply(await this.cancelGuest(guestName, event));
     }
+
+    // 檢查完 null，TypeScript 會把 userId 收窄成 string
+    const { userId } = event;
+    if (userId === null) {
+      return MISSING_USER_ID_REPLY;
+    }
+
     return `減少一個人${guestName ? ` ${guestName}` : ''}`;
   }
 

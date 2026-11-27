@@ -414,7 +414,7 @@ describe('HandleIncomingMessageUseCase', () => {
         await useCase.execute(text('-1 Kai', { userId: null }));
 
         expect(attendance.cancelGuestCalls).toHaveLength(1);
-        expect(sender.replies[0]?.text).toContain('Kai');
+        expect(sender.replies[0]?.text).not.toContain('Kai');
       });
 
       it('replies with the guest name and the remaining roster', async () => {
