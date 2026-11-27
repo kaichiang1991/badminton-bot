@@ -13,6 +13,7 @@ const ParsingMapping = {
     Matcher.regex(/^[-－][1１](?:\s+(?<guestName>.+))?$/u),
     // guestName -1
     Matcher.regex(/^(?<guestName>\S+?)\s*[-－][1１]$/u),
+    Matcher.regex(/^請假(?:\s+(?<guestName>.+))?$/u),
   ],
   // 測試 bot 是否正常，不分大小寫
   ping: [Matcher.regex(/^ping$/i)],
