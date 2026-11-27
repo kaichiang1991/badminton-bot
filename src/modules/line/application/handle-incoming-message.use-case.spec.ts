@@ -417,7 +417,7 @@ describe('HandleIncomingMessageUseCase', () => {
         expect(sender.replies[0]?.text).not.toContain('Kai');
       });
 
-      it('replies with the guest name and the remaining roster', async () => {
+      it('replies the remaining roster', async () => {
         attendance.roster = ['小明', '阿華'];
 
         await useCase.execute(text('-1 Kai'));
@@ -425,7 +425,7 @@ describe('HandleIncomingMessageUseCase', () => {
         expect(sender.replies).toEqual([
           {
             replyToken: 'RT1',
-            text: 'Kai 已取消報名\n2026/11/25\n1. 小明\n2. 阿華',
+            text: '2026/11/25\n1. 小明\n2. 阿華',
           },
         ]);
       });
