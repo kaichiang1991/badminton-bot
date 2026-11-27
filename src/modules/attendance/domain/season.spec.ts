@@ -69,6 +69,19 @@ class Season extends AggregateRoot<SeasonId> {
   isPaused(week: WeekOf): boolean {
     return this._pauseWeeks.some((w) => w.equals(week));
   }
+
+  playedCount(now: Date) {
+    let playedCount = 0;
+    for (
+      let week = this._firstWeek;
+      week.isBefore(WeekOf.containing(now));
+      week = week.next()
+    ) {
+      if (!this._pauseWeeks.some((w) => w.equals(week))) playedCount++;
+    }
+
+    return playedCount;
+  }
 }
 
 const NOW = new Date('2026-11-25T04:00:00Z');
@@ -118,5 +131,32 @@ describe('Season', () => {
 
     expect(season.isPaused(WeekOf.parse('2026-W48'))).toBe(false);
     expect(season.isPaused(WeekOf.parse('2026-W49'))).toBe(true);
+  });
+
+  it('get playedCount by now', () => {
+    const season = Season.restore({
+      id: SeasonId.of('S1'),
+      groupId: 'G1',
+      firstWeek: '2026-W48',
+      count: 12,
+      memberIds: ['P1'],
+      pauseWeeks: ['2026-W49'],
+    });
+
+    expect(season.playedCount(new Date('2026-11-25T04:00:00Z'))).toBe(0);
+    expect(season.playedCount(new Date('2026-11-30T04:00:00Z'))).toBe(1);
+  });
+
+  it('get playedCount excluding pause weeks', () => {
+    const season = Season.restore({
+      id: SeasonId.of('S1'),
+      groupId: 'G1',
+      firstWeek: '2026-W48',
+      count: 12,
+      memberIds: ['P1'],
+      pauseWeeks: ['2026-W48'],
+    });
+
+    expect(season.playedCount(new Date('2026-11-30T04:00:00Z'))).toBe(0);
   });
 });
