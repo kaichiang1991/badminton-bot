@@ -2,7 +2,11 @@ import { AggregateRoot } from '../../../shared/domain/index.js';
 import { SeasonId } from './season-id.js';
 import { WeekOf } from './week-of.js';
 import { PlayerId } from './player-id.js';
-import { SeasonMemberAdded, SeasonOpened } from './season-events.js';
+import {
+  SeasonMemberAdded,
+  SeasonOpened,
+  SeasonWeekPaused,
+} from './season-events.js';
 import { AlreadySeasonMemberError, CannotPauseError } from './season-errors.js';
 
 /**
@@ -143,6 +147,9 @@ export class Season extends AggregateRoot<SeasonId> {
     this.requireNotPaused(week);
     this.requireIsPlayWeek(week);
     this.requireWeekIsNotBeforeCurrent(week, currentWeek);
+
+    this._pausedWeeks.push(week);
+    this.record(new SeasonWeekPaused(this.id.value, week.toString(), now));
   }
 
   private requireWeekIsNotBeforeCurrent(week: WeekOf, currentWeek: WeekOf) {

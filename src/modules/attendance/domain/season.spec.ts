@@ -2,7 +2,11 @@ import { SeasonId } from './season-id.js';
 import { WeekOf } from './week-of.js';
 import { PlayerId } from './player-id.js';
 import { Season } from './season.js';
-import { SeasonMemberAdded, SeasonOpened } from './season-events.js';
+import {
+  SeasonMemberAdded,
+  SeasonOpened,
+  SeasonWeekPaused,
+} from './season-events.js';
 import { AlreadySeasonMemberError, CannotPauseError } from './season-errors.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z');
@@ -368,6 +372,17 @@ describe('Season', () => {
           reason: 'already-played',
         }),
       );
+    });
+
+    it('pauses a upcoming week and records event', () => {
+      const week = w('2026-W49');
+      season.pause(week, w('2026-W49'), NOW);
+
+      expect(season.isPaused(week)).toBe(true);
+
+      const events = season.pullEvents();
+      expect(events).toHaveLength(1);
+      expect(events[0]).toBeInstanceOf(SeasonWeekPaused);
     });
   });
 });
