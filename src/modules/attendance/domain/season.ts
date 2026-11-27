@@ -85,6 +85,10 @@ export class Season extends AggregateRoot<SeasonId> {
     return [...this._pauseWeeks];
   }
 
+  pause(week: WeekOf) {
+    this._pauseWeeks.push(week);
+  }
+
   isPaused(week: WeekOf): boolean {
     return this._pauseWeeks.some((w) => w.equals(week));
   }

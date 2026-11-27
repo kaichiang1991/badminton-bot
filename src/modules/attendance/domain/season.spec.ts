@@ -154,6 +154,22 @@ describe('Season', () => {
     });
   });
 
+  it('pauses one week and isPaused() correct', () => {
+    const season = Season.restore({
+      id: SeasonId.of('S1'),
+      groupId: 'G1',
+      firstWeek: w('2026-W48'),
+      count: 12,
+      memberIds: [p('P1')],
+      pauseWeeks: [],
+    });
+
+    season.pause(w('2026-W49'));
+
+    expect(season.isPaused(w('2026-W48'))).toBe(false);
+    expect(season.isPaused(w('2026-W49'))).toBe(true);
+  });
+
   describe('lastWeek', () => {
     const season = Season.open({
       id: SeasonId.of('S1'),
@@ -165,6 +181,10 @@ describe('Season', () => {
 
     it('shows last week when season has opened', () => {
       expect(season.lastWeek().toString()).toBe('2026-W50');
+    });
+
+    it.todo('delay by pauseWeeks', () => {
+      season.pauseWeeks;
     });
   });
 });
