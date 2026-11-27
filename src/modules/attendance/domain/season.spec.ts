@@ -180,13 +180,13 @@ describe('Season', () => {
     });
 
     it('shows last week when season has opened', () => {
-      expect(season.lastWeek().toString()).toBe('2026-W50');
+      expect(season.lastWeek.toString()).toBe('2026-W50');
     });
 
     it('delay by pauseWeeks', () => {
       season.pause(w('2026-W49'));
 
-      expect(season.lastWeek().toString()).toBe('2026-W51');
+      expect(season.lastWeek.toString()).toBe('2026-W51');
     });
   });
 

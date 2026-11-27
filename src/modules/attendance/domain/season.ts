@@ -105,28 +105,17 @@ export class Season extends AggregateRoot<SeasonId> {
     return weeks;
   }
 
+  get lastWeek(): WeekOf {
+    return this.playWeeks.at(-1)!; // count ≥ 1，playWeeks 一定不是空的
+  }
+
   playedCount(currentWeek: WeekOf): number {
     return this.playWeeks.filter((week) => week.isBefore(currentWeek)).length;
   }
 
-  lastWeek(): WeekOf {
-    let lastWeek: WeekOf = this._firstWeek;
-    let remainCount = this.count;
-
-    do {
-      if (!this.isPaused(lastWeek)) {
-        remainCount--;
-      }
-
-      lastWeek = lastWeek.next();
-    } while (remainCount > 1);
-
-    return lastWeek;
-  }
-
   isPlayWeek(week: WeekOf) {
     return (
-      week.isBefore(this.lastWeek().next()) &&
+      week.isBefore(this.lastWeek.next()) &&
       !week.isBefore(this.firstWeek) &&
       !this.isPaused(week)
     );
