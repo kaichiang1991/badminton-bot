@@ -104,4 +104,13 @@ export class Season extends AggregateRoot<SeasonId> {
   playedCount(currentWeek: WeekOf): number {
     return this.playWeeks.filter((week) => week.isBefore(currentWeek)).length;
   }
+
+  lastWeek(): WeekOf {
+    let lastWeek: WeekOf = this._firstWeek;
+    for (let i = 1; i < this.count; i++) {
+      lastWeek = lastWeek.next();
+    }
+
+    return lastWeek;
+  }
 }

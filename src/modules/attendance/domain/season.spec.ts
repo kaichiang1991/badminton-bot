@@ -153,4 +153,18 @@ describe('Season', () => {
       expect(pausedFirst.playedCount(w('2026-W49'))).toBe(0);
     });
   });
+
+  describe('lastWeek', () => {
+    const season = Season.open({
+      id: SeasonId.of('S1'),
+      groupId: 'G1',
+      firstWeek: WeekOf.parse('2026-W48'),
+      count: 3,
+      now: NOW,
+    });
+
+    it('shows last week when season has opened', () => {
+      expect(season.lastWeek().toString()).toBe('2026-W50');
+    });
+  });
 });
