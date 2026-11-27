@@ -338,8 +338,8 @@ describe('Season', () => {
     });
 
     it('throws already pause error', () => {
-      expect(() => season.pause(w('2026-W48'))).toThrow(CannotPauseError);
-      expect(() => season.pause(w('2026-W48'))).toThrow(
+      expect(() => season.pause(w('2026-W48'), NOW)).toThrow(CannotPauseError);
+      expect(() => season.pause(w('2026-W48'), NOW)).toThrow(
         expect.objectContaining({
           reason: 'already-paused',
         }),
@@ -347,10 +347,23 @@ describe('Season', () => {
     });
 
     it('throws not-play-week error', () => {
-      expect(() => season.pause(w('2026-W47'))).toThrow(CannotPauseError);
-      expect(() => season.pause(w('2026-W47'))).toThrow(
+      expect(() => season.pause(w('2026-W47'), NOW)).toThrow(CannotPauseError);
+      expect(() => season.pause(w('2026-W47'), NOW)).toThrow(
         expect.objectContaining({
           reason: 'not-a-play-week',
+        }),
+      );
+    });
+
+    it('throws when play is over', () => {
+      expect(() =>
+        season.pause(w('2026-W48'), new Date('2026-11-30T04:00:00Z')),
+      ).toThrow(CannotPauseError);
+      expect(() =>
+        season.pause(w('2026-W48'), new Date('2026-11-30T04:00:00Z')),
+      ).toThrow(
+        expect.objectContaining({
+          reason: 'already-played',
         }),
       );
     });

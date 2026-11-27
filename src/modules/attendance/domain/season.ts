@@ -139,7 +139,7 @@ export class Season extends AggregateRoot<SeasonId> {
     }
   }
 
-  pause(week: WeekOf) {
+  pause(week: WeekOf, now: Date) {
     this.requireNotPaused(week);
     this.requireIsPlayWeek(week);
   }
