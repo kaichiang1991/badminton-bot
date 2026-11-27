@@ -22,6 +22,7 @@
 | `+1` | 自己報名本週 | `register` |
 | `+1 小明` / `小明 +1` / `小明+1` | 幫小明報名 | `register{guestName}` |
 | `-1` / `-1 小明` / `小明 -1` / `小明-1` | 取消 | `cancel{guestName?}` |
+| `請假` / `請假 小明` | 同 `-1`（個人請假；整團停打是 `/pause`） | `cancel{guestName?}` |
 | `名單` | 列出本週名單 | `show-roster` |
 | `ping` | 測試 bot 是否正常，回 `pong` | `ping` |
 
