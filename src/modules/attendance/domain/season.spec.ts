@@ -189,4 +189,18 @@ describe('Season', () => {
       expect(season.lastWeek().toString()).toBe('2026-W51');
     });
   });
+
+  describe('isPlayWeek', () => {
+    const season = Season.open({
+      id: SeasonId.of('S1'),
+      groupId: 'G1',
+      firstWeek: WeekOf.parse('2026-W48'),
+      count: 3,
+      now: NOW,
+    });
+
+    it('is true when the week is in the season', () => {
+      expect(season.isPlayWeek(w('2026-W48'))).toBe(true);
+    });
+  });
 });
