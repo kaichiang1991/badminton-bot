@@ -3,6 +3,7 @@ import { WeekOf } from './week-of.js';
 import { PlayerId } from './player-id.js';
 import { Season } from './season.js';
 import { SeasonMemberAdded, SeasonOpened } from './season-events.js';
+import { AlreadySeasonMemberError } from './season-errors.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z');
 const w = (value: string) => WeekOf.parse(value);
@@ -317,6 +318,15 @@ describe('Season', () => {
       const events = season.pullEvents();
       expect(events).toHaveLength(1);
       expect(events[0]).toBeInstanceOf(SeasonMemberAdded);
+    });
+
+    it('add the same member twice', () => {
+      season.addMember(p('P1'), NOW);
+      season.pullEvents();
+
+      expect(() => season.addMember(p('P1'), NOW)).toThrow(
+        AlreadySeasonMemberError,
+      );
     });
   });
 });
