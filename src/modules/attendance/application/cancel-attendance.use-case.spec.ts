@@ -12,6 +12,7 @@ import { Player } from '../domain/player.js';
 import { PLAY_SCHEDULE } from '../domain/play-schedule.js';
 import { PlayerId } from '../domain/player-id.js';
 import { Attendance } from '../domain/attendance.js';
+import { NotRegisteredError } from '../domain/session-errors.js';
 
 class CancelAttendanceUseCase implements UseCase<
   CancelAttendanceInput,
@@ -41,30 +42,34 @@ class CancelAttendanceUseCase implements UseCase<
     const session: Session | null =
       await this.sessionRepository.findById(sessionId);
 
-    if (!session) {
-      return {
-        status: 'not-registered',
-        playDate,
-        roster: [],
-      };
+    if (!session || !player) {
+      return this.notRegistered(playDate, session);
     }
 
-    if (!player || session.roster.every((a) => !a.id.equals(player.id))) {
-      return {
-        status: 'not-registered',
-        playDate,
-        roster: await this.getSessionRosterNames(session),
-      };
+    try {
+      session.cancel(player.id, input.now);
+    } catch (e) {
+      if (e instanceof NotRegisteredError)
+        return this.notRegistered(playDate, session);
+      throw e;
     }
-
-    session.cancel(player.id, input.now);
-
     await this.sessionRepository.save(session);
 
     return {
       status: 'canceled',
       playDate,
       roster: await this.getSessionRosterNames(session),
+    };
+  }
+
+  private async notRegistered(
+    playDate: string,
+    session: Session | null,
+  ): Promise<CancelAttendanceResult> {
+    return {
+      status: 'not-registered',
+      playDate,
+      roster: session ? await this.getSessionRosterNames(session) : [],
     };
   }
 
