@@ -2,7 +2,7 @@
 
 記錄每週打球的人：球員（`Player`）、每週場次（`Session`）、報名與取消。
 
-**狀態：實作中**（domain、in-memory repository、`FindMemberUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 完成，`line` 的 `+1` 已接上；接下來是 `line` 接 `-1`、`GetWeeklyRosterUseCase`）
+**狀態：實作中**（domain、in-memory repository、`FindMemberUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 完成，`line` 的 `+1` / `-1` 已接上；接下來是 `GetWeeklyRosterUseCase`）
 
 ## 已完成
 
@@ -49,7 +49,7 @@
   - 回傳 `RegisterAttendanceResult`：`{ status: 'registered' | 'already-registered', playerName, position, playDate, roster }`，`playDate` 是報名那一場的打球日（台北日期 `YYYY-MM-DD`），`roster` 是整場名單的名字（依報名時間排序，兩種 status 都帶；session 裡的人找不到 `Player` 時丟錯）；`AlreadyRegisteredError` 在 use case 內轉成 `already-registered`，此時不存 session（`register` 先檢查再修改，session 沒變）
   - `playerName` 用 repository 裡的名字，不是這次 input 的名字（`rename` 還沒做）
 - `application/cancel-attendance.use-case.ts`：`CancelAttendanceUseCase`
-  - `CancelAttendanceInput.self({ groupId, lineUserId, now })` / `.guest({ groupId, name, now })`；self 不帶名字（取消不建立 Player，不需要為了名字打 LINE profile API）
+  - `CancelAttendanceInput.self({ groupId, lineUserId, now })` / `.guest({ groupId, guestName, now })`（參數名跟 `RegisterAttendanceInput.guest` 一致，進到 `target` 才叫 `name`）；self 不帶名字（取消不建立 Player，不需要為了名字打 LINE profile API）
   - self 用 `findByGroupAndLineUserId`、guest 用 `findGuestByName` 找 Player，**找不到不建立**
   - 回傳 `CancelAttendanceResult`：`{ status: 'canceled' | 'not-registered', playerName, playDate, roster }`，`roster` 是取消後的名單
   - `not-registered` 的三種情況，都不存 session：
@@ -106,7 +106,7 @@ attendance
 
 - ~~`FindMemberUseCase`（`line` 判斷要不要查 LINE profile）~~（已完成）
 - ~~`RegisterAttendanceUseCase`（`+1` / `+1 小明`）~~（已完成）
-- ~~`CancelAttendanceUseCase`（`-1` / `-1 小明`）~~（已完成，`line` 尚未接上）
+- ~~`CancelAttendanceUseCase`（`-1` / `-1 小明`）~~（已完成，`line` 已接上）
 - `GetWeeklyRosterUseCase`（`名單`）
 
 詳細流程見 `docs/domain.md` §6。

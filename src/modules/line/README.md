@@ -6,11 +6,11 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 
 - `ping`：回 `pong`
 - `+1` / `+1 小明`：**已接到 `attendance`**，真的記錄報名，回覆用報名結果組出來（見下方「`+1` 的流程」）
-- `-1` / `-1 小明`：還是回固定文字（不記錄），等 `attendance` 的 `CancelAttendanceUseCase`
+- `-1` / `-1 小明`：**已接到 `attendance`**，真的取消報名，回覆用取消結果組出來（見下方「`-1` 的流程」）
 
 另有進群招呼（程式裡標了 `TODO`）。
 
-`+1` 目前只有單元測試與 e2e 驗證過，**還沒接測試用官方帳號實測**（第一次會真的打群組成員 profile API）。
+`+1`、`-1` 目前只有單元測試與 e2e 驗證過，**還沒接測試用官方帳號實測**（`+1` 第一次會真的打群組成員 profile API）。
 
 ## 職責
 
@@ -40,9 +40,9 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 | infrastructure | `line-messaging.client.ts` | `MessageSender` 實作，直接用 `fetch` 打 reply API（不用 `@line/bot-sdk`） |
 | infrastructure | `in-memory-processed-event.store.ts` | `ProcessedEventStore` 實作，記最近 5,000 筆 |
 | infrastructure | `conversation-message-interpreter.ts` | `MessageInterpreter` 實作：呼叫 conversation 的 `ParseCommandUseCase`，回傳 `LineCommand`（形狀和 `CommandDto` 一樣時直接回傳，不一樣時才寫轉換） |
-| application | `ports/attendance-registrar.ts` | port：`findMemberName`、`registerSelf`、`registerGuest`，回傳 line 自己的 `RegistrationOutcome`（`registered` / `already-registered`、`playerName`、`position`、`playDate`、`roster`） |
+| application | `ports/attendance-registrar.ts` | port：`findMemberName`、`registerSelf`、`registerGuest`，回傳 line 自己的 `RegistrationOutcome`（`registered` / `already-registered`、`playerName`、`position`、`playDate`、`roster`）；`cancelSelf`、`cancelGuest`，回傳 `CancellationOutcome`（`canceled` / `not-registered`、`playerName`（本人找不到 Player 時是 `null`）、`playDate`、`roster`） |
 | application | `ports/member-profile-fetcher.ts` | port：`fetchDisplayName(groupId, userId)`，取群組成員在 LINE 的名字 |
-| infrastructure | `attendance-registrar.adapter.ts` | `AttendanceRegistrar` 實作：呼叫 attendance 的 `FindMemberUseCase`、`RegisterAttendanceUseCase`（結果形狀一樣，直接回傳） |
+| infrastructure | `attendance-registrar.adapter.ts` | `AttendanceRegistrar` 實作：呼叫 attendance 的 `FindMemberUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`（結果形狀一樣，直接回傳；`guestName` 參數名與 attendance 的 input factory 一致，直接把 `p` 傳進去） |
 | infrastructure | `member-profile-fetcher.adapter.ts` | `MemberProfileFetcher` 實作：`GET /v2/bot/group/{groupId}/member/{userId}`（不算訊息額度）；非 2xx 丟 `LineApiError`，沒有 `displayName` 丟錯 |
 
 port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，abstract class 可以直接當 Nest 的 DI token。
@@ -56,7 +56,7 @@ port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，ab
 - 非文字訊息（貼圖、圖片…）
 - 不認得的事件類型（`follow`、`memberJoined`…），需要時再加
 
-群組訊息的 `userId` 在使用者沒同意時不存在，轉成 `null`；本人 `+1` 遇到時回 `MISSING_USER_ID_REPLY`，不報名（代報不受影響）。
+群組訊息的 `userId` 在使用者沒同意時不存在，轉成 `null`；本人 `+1` / `-1` 遇到時回 `MISSING_USER_ID_REPLY`，不報名也不取消（代報不受影響）。
 
 ## `+1` 的流程
 
@@ -87,6 +87,26 @@ port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，ab
   - `already-registered` 會在前面多一行 `小明 已經在名單上囉！`。重複報名不是錯誤，不用 try/catch。
 - profile API 失敗時不在 use case 裡接：錯誤往外丟，controller 記 log 並回 200，使用者不會收到回覆（事件已記為處理過，重送也不會再試）。
 
+## `-1` 的流程
+
+`HandleIncomingMessageUseCase.cancel`，`now` 一樣用 `event.occurredAt`：
+
+```
+有 guestName？
+├─ 有（代報）→ AttendanceRegistrar.cancelGuest，不需要 userId
+└─ 沒有（本人）
+    ├─ userId 是 null → 回 MISSING_USER_ID_REPLY，結束
+    └─ AttendanceRegistrar.cancelSelf
+```
+
+- 跟 `+1` 一樣，代報放在 `userId` 檢查之前。
+- 本人取消**不打 LINE profile API、不查 `findMemberName`**：取消不會建立 Player，不需要名字；找不到 Player 就是沒報名。
+- 回覆由 `cancellationReply` 組出來，日期與名單的格式跟 `+1` 共用 `formatRoster`，名單是取消後的整場名單：
+  - `canceled`：只回名單（跟 `registered` 一樣不加前綴）
+  - `not-registered`：前面多一行 `小明 不在名單上！`；本人且找不到 Player 時 `playerName` 是 `null`，改成 `你不在名單上！`
+  - 沒報名不是錯誤，不用 try/catch（`attendance` 已經把 `NotRegisteredError` 轉成結果）。
+- 這週還沒開場時名單是空的，回覆只有日期那一行。
+
 ## 設計決定
 
 - **處理完才回應**：Cloud Run 以要求計費，回應送出後 CPU 會被限速，不能先回 200 再在背景處理。reply 只是一個 HTTP 呼叫，夠快。
@@ -101,6 +121,6 @@ port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，ab
 |---|---|---|
 | `bot-joined` | 回招呼語 | `group` 的 use case |
 | `bot-left` | 不做事（沒有 replyToken） | `group` 的 use case |
-| `text-message` | 經 `MessageInterpreter` 解析：`ping` 回 `pong`；`+1` 交給 `attendance` 報名並回結果；`-1` 回固定文字；不是指令就忽略 | `-1`、`名單` 也交給 `attendance` 並組回覆 |
+| `text-message` | 經 `MessageInterpreter` 解析：`ping` 回 `pong`；`+1` / `-1` 交給 `attendance` 報名 / 取消並回結果；不是指令就忽略 | `名單` 也交給 `attendance` 並組回覆 |
 
 完整流程見 `docs/domain.md` §6。
