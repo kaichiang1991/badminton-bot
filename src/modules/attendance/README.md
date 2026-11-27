@@ -2,7 +2,7 @@
 
 記錄每週打球的人：球員（`Player`）、每週場次（`Session`）、報名與取消。
 
-**狀態：實作中**（domain、in-memory repository、`FindMemberUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 完成，`line` 的 `+1` / `-1` 已接上；接下來是 `GetWeeklyRosterUseCase`）
+**狀態：實作中**（domain、in-memory repository、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 完成，`line` 的 `+1` / `-1` 已接上；接下來是 `GetWeeklyRosterUseCase`）
 
 ## 已完成
 
@@ -40,24 +40,24 @@
 - `domain/ports/`：`PlayerRepository`（`findByGroupAndLineUserId`、`findUnlinkedByName`、`findAllByIds`、`save`）、`SessionRepository`（`findById`、`save`）
 - `infrastructure/`：`InMemoryPlayerRepository`、`InMemorySessionRepository`（`empty()` / `with(...)`，測試也直接用它們當 fake）、`UuidPlayerIdGenerator`
 - `application/ports/player-id-generator.ts`：`PlayerIdGenerator` port，測試用固定序號的 fake
-- `application/find-member.use-case.ts`：`FindMemberUseCase`，`FindMemberInput.of({ groupId, lineUserId })` → `MemberDto | null`
+- `application/find-player-by-line-user.use-case.ts`：`FindPlayerByLineUserUseCase`，`FindPlayerByLineUserInput.of({ groupId, lineUserId })` → `PlayerDto | null`
 - `application/register-attendance.use-case.ts`：`RegisterAttendanceUseCase`
-  - `RegisterAttendanceInput.self({ groupId, lineUserId, displayName, now })` / `.guest({ groupId, guestName, now })`
-  - 報名對象放在 `target`（discriminated union，`kind: 'self' | 'guest'`），`switch` / `if` 判斷 `kind` 後 TypeScript 會收窄型別，不需要 `!`；`CancelAttendanceInput` 同樣形狀，但 self 不帶名字
-  - self 用 `findByGroupAndLineUserId`、guest 用 `findUnlinkedByName` 找 Player，找不到才 `createWithLineUser` / `createByName` 並存檔（既有的不重存）
+  - `RegisterAttendanceInput.self({ groupId, lineUserId, displayName, now })` / `.proxy({ groupId, name, now })`（本人 / 代報）
+  - 報名對象放在 `target`（discriminated union，`kind: 'self' | 'proxy'`），`switch` / `if` 判斷 `kind` 後 TypeScript 會收窄型別，不需要 `!`；`CancelAttendanceInput` 同樣形狀，但 self 不帶名字
+  - self 用 `findByGroupAndLineUserId`、proxy 用 `findUnlinkedByName` 找 Player，找不到才 `createWithLineUser` / `createByName` 並存檔（既有的不重存）
   - `PLAY_SCHEDULE.sessionWeekFor(now)` 算 `SessionId`，找不到就 `Session.open`
   - 回傳 `RegisterAttendanceResult`：`{ status: 'registered' | 'already-registered', playerName, position, playDate, roster }`，`playDate` 是報名那一場的打球日（台北日期 `YYYY-MM-DD`），`roster` 是整場名單的名字（依報名時間排序，兩種 status 都帶；session 裡的人找不到 `Player` 時丟錯）；`AlreadyRegisteredError` 在 use case 內轉成 `already-registered`，此時不存 session（`register` 先檢查再修改，session 沒變）
   - `playerName` 用 repository 裡的名字，不是這次 input 的名字（`rename` 還沒做）
 - `application/cancel-attendance.use-case.ts`：`CancelAttendanceUseCase`
-  - `CancelAttendanceInput.self({ groupId, lineUserId, now })` / `.guest({ groupId, guestName, now })`（參數名跟 `RegisterAttendanceInput.guest` 一致，進到 `target` 才叫 `name`）；self 不帶名字（取消不建立 Player，不需要為了名字打 LINE profile API）
-  - self 用 `findByGroupAndLineUserId`、guest 用 `findUnlinkedByName` 找 Player，**找不到不建立**
+  - `CancelAttendanceInput.self({ groupId, lineUserId, now })` / `.proxy({ groupId, name, now })`；self 不帶名字（取消不建立 Player，不需要為了名字打 LINE profile API）
+  - self 用 `findByGroupAndLineUserId`、proxy 用 `findUnlinkedByName` 找 Player，**找不到不建立**
   - 回傳 `CancelAttendanceResult`：`{ status: 'canceled' | 'not-registered', playerName, playDate, roster }`，`roster` 是取消後的名單
   - `not-registered` 的三種情況，都不存 session：
     - Player 不存在
     - 這週的 session 不存在：直接回 `roster: []`，**不 `Session.open`**（取消不該有開場次的副作用）
     - Player 存在但不在這週名單：`session.cancel` 丟的 `NotRegisteredError` 在 use case 內轉成結果（「沒報名不能取消」只由 domain 判斷，跟 register catch `AlreadyRegisteredError` 一致）
   - `playerName`：找得到 Player 用 repository 的名字；找不到時 guest 用指令裡的名字，self 是 `null`（`line` 回覆時自行處理）
-- `attendance.module.ts`：repository 綁 in-memory（`useValue`，全 app 共用一份），`PlayerIdGenerator` 綁 `UuidPlayerIdGenerator`；export `FindMemberUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`
+- `attendance.module.ts`：repository 綁 in-memory（`useValue`，全 app 共用一份），`PlayerIdGenerator` 綁 `UuidPlayerIdGenerator`；export `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`
   - `attendance.module.spec.ts` 確認 DI 綁定完整，以及 use case 之間共用同一份 repository（register 後 cancel 找得到）
 
 ## 職責
@@ -104,7 +104,7 @@ attendance
 
 ## 預計的 use case（application/）
 
-- ~~`FindMemberUseCase`（`line` 判斷要不要查 LINE profile）~~（已完成）
+- ~~`FindPlayerByLineUserUseCase`（`line` 判斷要不要查 LINE profile）~~（已完成）
 - ~~`RegisterAttendanceUseCase`（`+1` / `+1 小明`）~~（已完成）
 - ~~`CancelAttendanceUseCase`（`-1` / `-1 小明`）~~（已完成，`line` 已接上）
 - `GetWeeklyRosterUseCase`（`名單`）
@@ -138,10 +138,10 @@ await sessionRepository.save(session)
 2. ~~`domain/ports/player.repository.ts`：`PlayerRepository` 介面，回傳 `Player`，不回傳 DTO~~
 3. ~~`infrastructure/in-memory-session.repository.ts`：`Map<string, Session>`，key 用 `SessionId.toString()`~~
 4. ~~`infrastructure/in-memory-player.repository.ts`~~
-5. ~~`application/find-member.use-case.ts`：`FindMemberUseCase`~~
+5. ~~`application/find-player-by-line-user.use-case.ts`：`FindPlayerByLineUserUseCase`~~
 6. ~~`application/register-attendance.use-case.ts`：本人與代報都完成；`AlreadyRegisteredError` 轉成結果 DTO（`line` 不能 import `attendance` 的 domain）~~
-7. ~~`attendance.module.ts`：綁定介面到 in-memory 實作，export `FindMemberUseCase`、`RegisterAttendanceUseCase`（之後加上 `CancelAttendanceUseCase`）~~
-8. ~~`line`：`register` 時先 `FindMemberUseCase`，找不到才用 LINE profile API 取名字，再呼叫 `RegisterAttendanceUseCase`（取代固定文字）~~（流程見 `src/modules/line/README.md` 的「`+1` 的流程」；還沒接測試用官方帳號實測）
+7. ~~`attendance.module.ts`：綁定介面到 in-memory 實作，export `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`（之後加上 `CancelAttendanceUseCase`）~~
+8. ~~`line`：`register` 時先 `FindPlayerByLineUserUseCase`，找不到才用 LINE profile API 取名字，再呼叫 `RegisterAttendanceUseCase`（取代固定文字）~~（流程見 `src/modules/line/README.md` 的「`+1` 的流程」；還沒接測試用官方帳號實測）
 
 ### 待整理
 
@@ -174,8 +174,8 @@ infrastructure/in-memory-roster.query.ts   ← 用 SessionRepository + PlayerRep
 
 ### 報名對象的 displayName
 
-- `+1`（本人，`member`）：LINE 的群組成員 profile API 取得的 displayName，只有 Player 不存在時才查；由 `line` 協調（`FindMemberUseCase` → profile API → `RegisterAttendanceUseCase`），`attendance` 不認識 LINE
-- `+1 小明`（代報，`guest`）：用訊息裡的名字，`findUnlinkedByName` 找不到就 `Player.createByName`
+- `+1`（本人）：LINE 的群組成員 profile API 取得的 displayName，只有 Player 不存在時才查；由 `line` 協調（`FindPlayerByLineUserUseCase` → profile API → `RegisterAttendanceUseCase`），`attendance` 不認識 LINE
+- `+1 小明`（代報）：用訊息裡的名字，`findUnlinkedByName` 找不到就 `Player.createByName`
 - 已知問題：guest 名字和 member 同名時會是兩個 Player
 
 ## infrastructure/

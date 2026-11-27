@@ -23,9 +23,9 @@ const input = (
         displayName: 'MemberName',
         now,
       })
-    : RegisterAttendanceInput.guest({
+    : RegisterAttendanceInput.proxy({
         groupId: 'G1',
-        guestName: 'Guest',
+        name: 'Guest',
         now,
       });
 
@@ -100,7 +100,7 @@ describe('RegisterAttendanceUseCase', () => {
         new FixedPlayerIdGenerator(),
       );
 
-      await useCase.execute(input('guest'));
+      await useCase.execute(input('proxy'));
 
       expect(
         await playerRepository.findUnlinkedByName('G1', 'Guest'),
@@ -131,7 +131,7 @@ describe('RegisterAttendanceUseCase', () => {
         playerIdGenerator,
       );
 
-      await useCase.execute(input('guest'));
+      await useCase.execute(input('proxy'));
 
       expect(next).not.toHaveBeenCalled();
       expect(save).not.toHaveBeenCalled();
@@ -154,7 +154,7 @@ describe('RegisterAttendanceUseCase', () => {
         new FixedPlayerIdGenerator(),
       );
 
-      await useCase.execute(input('guest'));
+      await useCase.execute(input('proxy'));
 
       expect(
         await playerRepository.findUnlinkedByName('G1', 'Guest'),

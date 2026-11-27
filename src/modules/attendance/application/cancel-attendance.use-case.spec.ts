@@ -17,9 +17,9 @@ const input = (kind: CancelAttendanceInput['target']['kind']) =>
         lineUserId: 'L1',
         now: NOW,
       })
-    : CancelAttendanceInput.guest({
+    : CancelAttendanceInput.proxy({
         groupId: 'G1',
-        guestName: 'Guest',
+        name: 'Guest',
         now: NOW,
       });
 
@@ -66,7 +66,7 @@ describe('CancelAttendanceUseCase', () => {
       InMemoryPlayerRepository.empty(),
     );
 
-    const result = await useCase.execute(input('guest'));
+    const result = await useCase.execute(input('proxy'));
 
     expect(result.status).toBe('not-registered');
     expect(result.playerName).toBe('Guest');
@@ -101,7 +101,7 @@ describe('CancelAttendanceUseCase', () => {
       InMemoryPlayerRepository.with(guestPlayer),
     );
 
-    const result = await useCase.execute(input('guest'));
+    const result = await useCase.execute(input('proxy'));
 
     expect(result.status).toBe('canceled');
     expect(result.playerName).toBe(guestPlayer.displayName);

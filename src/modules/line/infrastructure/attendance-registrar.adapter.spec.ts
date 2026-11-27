@@ -1,4 +1,4 @@
-import { FindMemberUseCase } from '../../attendance/application/find-member.use-case.js';
+import { FindPlayerByLineUserUseCase } from '../../attendance/application/find-player-by-line-user.use-case.js';
 import { PlayerIdGenerator } from '../../attendance/application/ports/player-id-generator.js';
 import { RegisterAttendanceUseCase } from '../../attendance/application/register-attendance.use-case.js';
 import { PlayerId } from '../../attendance/domain/player-id.js';
@@ -28,7 +28,7 @@ describe('AttendanceRegistrarAdapter', () => {
     const players = InMemoryPlayerRepository.empty();
     const sessions = InMemorySessionRepository.empty();
     adapter = new AttendanceRegistrarAdapter(
-      new FindMemberUseCase(players),
+      new FindPlayerByLineUserUseCase(players),
       new RegisterAttendanceUseCase(
         sessions,
         players,

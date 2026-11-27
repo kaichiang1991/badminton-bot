@@ -42,7 +42,7 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 | infrastructure | `conversation-message-interpreter.ts` | `MessageInterpreter` 實作：呼叫 conversation 的 `ParseCommandUseCase`，回傳 `LineCommand`（形狀和 `CommandDto` 一樣時直接回傳，不一樣時才寫轉換） |
 | application | `ports/attendance-registrar.ts` | port：`findMemberName`、`registerSelf`、`registerGuest`，回傳 line 自己的 `RegistrationOutcome`（`registered` / `already-registered`、`playerName`、`position`、`playDate`、`roster`）；`cancelSelf`、`cancelGuest`，回傳 `CancellationOutcome`（`canceled` / `not-registered`、`playerName`（本人找不到 Player 時是 `null`）、`playDate`、`roster`） |
 | application | `ports/member-profile-fetcher.ts` | port：`fetchDisplayName(groupId, userId)`，取群組成員在 LINE 的名字 |
-| infrastructure | `attendance-registrar.adapter.ts` | `AttendanceRegistrar` 實作：呼叫 attendance 的 `FindMemberUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`（結果形狀一樣，直接回傳；`guestName` 參數名與 attendance 的 input factory 一致，直接把 `p` 傳進去） |
+| infrastructure | `attendance-registrar.adapter.ts` | `AttendanceRegistrar` 實作：呼叫 attendance 的 `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`（結果形狀一樣，直接回傳；代報時把 port 的 `guestName` 轉成 attendance input factory 的 `name`） |
 | infrastructure | `member-profile-fetcher.adapter.ts` | `MemberProfileFetcher` 實作：`GET /v2/bot/group/{groupId}/member/{userId}`（不算訊息額度）；非 2xx 丟 `LineApiError`，沒有 `displayName` 丟錯 |
 
 port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，abstract class 可以直接當 Nest 的 DI token。

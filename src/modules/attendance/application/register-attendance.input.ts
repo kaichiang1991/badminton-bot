@@ -1,6 +1,6 @@
 export type RegisterTarget =
   | { kind: 'self'; lineUserId: string; displayName: string }
-  | { kind: 'guest'; name: string };
+  | { kind: 'proxy'; name: string };
 
 export class RegisterAttendanceInput {
   private constructor(
@@ -22,14 +22,15 @@ export class RegisterAttendanceInput {
     );
   }
 
-  static guest(p: {
+  /** 代報：用名字找人（`+1 小明`） */
+  static proxy(p: {
     groupId: string;
-    guestName: string;
+    name: string;
     now: Date;
   }): RegisterAttendanceInput {
     return new RegisterAttendanceInput(
       p.groupId,
-      { kind: 'guest', name: p.guestName },
+      { kind: 'proxy', name: p.name },
       p.now,
     );
   }

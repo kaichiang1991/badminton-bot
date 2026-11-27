@@ -189,13 +189,12 @@ attendance (bounded context)
 - 先綁 in-memory 實作，換 Postgres 時只改 `attendance.module.ts`
 
 ### Use case（application/）
-- `FindMemberUseCase`：`FindMemberInput.of({ groupId, lineUserId })` → `MemberDto | null`，給 `line` 判斷要不要查 LINE profile
-- `RegisterAttendanceUseCase`：`RegisterAttendanceInput.self(...)` / `.guest(...)` → 結果 DTO（`registered` / `already-registered`）
-- `CancelAttendanceUseCase`：`CancelAttendanceInput.self(...)` / `.guest(...)` → 結果 DTO（`canceled` / `not-registered`）；找不到 Player 或這週沒開場都算 `not-registered`，不建立 Player、不開場次
+- `FindPlayerByLineUserUseCase`：`FindPlayerByLineUserInput.of({ groupId, lineUserId })` → `PlayerDto | null`，給 `line` 判斷要不要查 LINE profile
+- `RegisterAttendanceUseCase`：`RegisterAttendanceInput.self(...)` / `.proxy(...)`（本人 / 代報）→ 結果 DTO（`registered` / `already-registered`）
+- `CancelAttendanceUseCase`：`CancelAttendanceInput.self(...)` / `.proxy(...)` → 結果 DTO（`canceled` / `not-registered`）；找不到 Player 或這週沒開場都算 `not-registered`，不建立 Player、不開場次
 - `GetWeeklyRosterUseCase`
 - 規劃中：`OpenSeasonUseCase`、`AddSeasonMembersUseCase`（不存在的 Player 用 profile API 的名字建立，由 `line` 先查好帶進來，同 `+1`）、`PauseSessionUseCase`、`ResumeSessionUseCase`、`GetSeasonDetailUseCase`
 - 規劃中：「找目前場次，不存在就依季租開場」是 register / cancel / roster 共用的步驟，抽成一個 application 層的共用元件；暫停週回 `paused` 結果
-- 規劃中命名清理：`FindMemberUseCase` / `MemberDto` → `FindPlayerByLineUserUseCase` / `PlayerDto`；`RegisterAttendanceInput.guest` / `CancelAttendanceInput.guest` → `.proxy`（本人 / 代報用 `self` / `proxy`）
 - domain 的錯誤（`AlreadyRegisteredError` 等）在 use case 內 catch，轉成結果 DTO：其他 context 不能 import `attendance` 的 domain
 
 ## 6. 一則訊息的流程
@@ -218,12 +217,12 @@ LINE webhook
 
 **`+1`（本人）**：由 `line` 協調，`attendance` 不認識 LINE
 1. `line`：`event.userId` 是 `null` 就無法報名本人，回提示文字（`MISSING_USER_ID_REPLY`）
-2. `line` → `FindMemberUseCase(groupId, userId)`：找到就用它的 `displayName`
+2. `line` → `FindPlayerByLineUserUseCase(groupId, userId)`：找到就用它的 `displayName`
 3. 找不到：`line` 的 `MemberProfileFetcher` 打 LINE 群組成員 profile API 取 displayName（不算訊息額度）
 4. `line` → `RegisterAttendanceUseCase`（`RegisterAttendanceInput.self({ groupId, lineUserId, displayName, now })`）
 
 **`+1 小明`（代報）**：不需要 `userId`、不呼叫 LINE API
-- `line` → `RegisterAttendanceUseCase`（`RegisterAttendanceInput.guest({ groupId, guestName, now })`）
+- `line` → `RegisterAttendanceUseCase`（`RegisterAttendanceInput.proxy({ groupId, name, now })`）
 
 **RegisterAttendanceUseCase 內部**
 1. 找報名對象：
@@ -242,7 +241,7 @@ LINE webhook
 2. `line` → `CancelAttendanceUseCase`（`CancelAttendanceInput.self({ groupId, lineUserId, now })`），不打 LINE profile API
 
 **`-1 小明`（代報）**：不需要 `userId`
-- `line` → `CancelAttendanceUseCase`（`CancelAttendanceInput.guest({ groupId, guestName, now })`）
+- `line` → `CancelAttendanceUseCase`（`CancelAttendanceInput.proxy({ groupId, name, now })`）
 
 **CancelAttendanceUseCase 內部**
 1. 找取消對象（self：`findByGroupAndLineUserId`；guest：`findUnlinkedByName`），找不到**不建立**
@@ -262,7 +261,7 @@ LINE webhook
 
 ## 7. 下一步
 
-1. ~~`attendance`：`PlaySchedule`、repository（in-memory）、`FindMemberUseCase`、`RegisterAttendanceUseCase`，接到 `line`（含 `MemberProfileFetcher`）~~（已完成，`+1` 待接測試帳號實測）
+1. ~~`attendance`：`PlaySchedule`、repository（in-memory）、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`，接到 `line`（含 `MemberProfileFetcher`）~~（已完成，`+1` 待接測試帳號實測）
 2. ~~`CancelAttendanceUseCase`，接到 `line` 的 `-1`~~（已完成，`-1` 待接測試帳號實測）、`GetWeeklyRosterUseCase`，`conversation` 補 `名單`
 3. 移除 `Player.type`，member / guest 命名清理
 4. `Season` 聚合、`SeasonRepository`（in-memory）、開場改成「任一指令開場 + 季租自動報名」

@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { FindMemberUseCase } from './application/find-member.use-case.js';
+import { FindPlayerByLineUserUseCase } from './application/find-player-by-line-user.use-case.js';
 import { PlayerIdGenerator } from './application/ports/player-id-generator.js';
 import { RegisterAttendanceUseCase } from './application/register-attendance.use-case.js';
 import { PlayerRepository } from './domain/ports/player.repository.js';
@@ -19,7 +19,7 @@ import { CancelAttendanceUseCase } from './application/cancel-attendance.use-cas
  */
 @Module({
   providers: [
-    FindMemberUseCase,
+    FindPlayerByLineUserUseCase,
     RegisterAttendanceUseCase,
     CancelAttendanceUseCase,
     { provide: PlayerRepository, useValue: InMemoryPlayerRepository.empty() },
@@ -27,7 +27,7 @@ import { CancelAttendanceUseCase } from './application/cancel-attendance.use-cas
     { provide: PlayerIdGenerator, useClass: UuidPlayerIdGenerator },
   ],
   exports: [
-    FindMemberUseCase,
+    FindPlayerByLineUserUseCase,
     RegisterAttendanceUseCase,
     CancelAttendanceUseCase,
   ],

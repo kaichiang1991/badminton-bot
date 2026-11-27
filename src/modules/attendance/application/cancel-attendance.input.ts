@@ -4,7 +4,7 @@
  */
 export type CancelTarget =
   | { kind: 'self'; lineUserId: string }
-  | { kind: 'guest'; name: string };
+  | { kind: 'proxy'; name: string };
 
 export class CancelAttendanceInput {
   private constructor(
@@ -25,14 +25,14 @@ export class CancelAttendanceInput {
     );
   }
 
-  static guest(p: {
+  static proxy(p: {
     groupId: string;
-    guestName: string;
+    name: string;
     now: Date;
   }): CancelAttendanceInput {
     return new CancelAttendanceInput(
       p.groupId,
-      { kind: 'guest', name: p.guestName },
+      { kind: 'proxy', name: p.name },
       p.now,
     );
   }

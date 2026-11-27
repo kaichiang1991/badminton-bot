@@ -34,7 +34,7 @@ export class CancelAttendanceUseCase implements UseCase<
           );
 
     const playerName =
-      player?.displayName ?? (target.kind === 'guest' ? target.name : null);
+      player?.displayName ?? (target.kind === 'proxy' ? target.name : null);
 
     const week = PLAY_SCHEDULE.sessionWeekFor(input.now);
     const sessionId = SessionId.of(input.groupId, week);
