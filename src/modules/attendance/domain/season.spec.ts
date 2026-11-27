@@ -9,11 +9,13 @@ const w = (value: string) => WeekOf.parse(value);
 const p = (value: string) => PlayerId.of(value);
 
 /** 每個測試自己建一季，避免共用的 season 被前一個測試改到。 */
-const seasonWith = (params: {
-  firstWeek?: string;
-  count?: number;
-  paused?: string[];
-} = {}) =>
+const seasonWith = (
+  params: {
+    firstWeek?: string;
+    count?: number;
+    paused?: string[];
+  } = {},
+) =>
   Season.restore({
     id: SeasonId.of('S1'),
     groupId: 'G1',
@@ -280,14 +282,32 @@ describe('Season', () => {
 
     it('is false for a paused week', () => {
       expect(
-        seasonWith({ count: 3, paused: ['2026-W48'] }).isPlayWeek(w('2026-W48')),
+        seasonWith({ count: 3, paused: ['2026-W48'] }).isPlayWeek(
+          w('2026-W48'),
+        ),
       ).toBe(false);
     });
 
     it('is true for the week pushed in by a pause', () => {
       expect(
-        seasonWith({ count: 3, paused: ['2026-W48'] }).isPlayWeek(w('2026-W51')),
+        seasonWith({ count: 3, paused: ['2026-W48'] }).isPlayWeek(
+          w('2026-W51'),
+        ),
       ).toBe(true);
+    });
+  });
+
+  describe('AddMember', () => {
+    let season: Season;
+    beforeEach(() => {
+      season = openSeason();
+    });
+
+    it('add a member to the season', () => {
+      season.addMember(p('P1'), NOW);
+
+      expect(season.memberIds).toHaveLength(1);
+      expect(season.memberIds.map((id) => id.toString())).toEqual(['P1']);
     });
   });
 });
