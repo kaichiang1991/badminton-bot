@@ -145,7 +145,8 @@ attendance (bounded context)
 ### Use case（application/）
 - `FindMemberUseCase`：`FindMemberInput.of({ groupId, lineUserId })` → `MemberDto | null`，給 `line` 判斷要不要查 LINE profile
 - `RegisterAttendanceUseCase`：`RegisterAttendanceInput.self(...)` / `.guest(...)` → 結果 DTO（`registered` / `already-registered`）
-- `CancelAttendanceUseCase`、`GetWeeklyRosterUseCase`
+- `CancelAttendanceUseCase`：`CancelAttendanceInput.self(...)` / `.guest(...)` → 結果 DTO（`canceled` / `not-registered`）；找不到 Player 或這週沒開場都算 `not-registered`，不建立 Player、不開場次
+- `GetWeeklyRosterUseCase`
 - domain 的錯誤（`AlreadyRegisteredError` 等）在 use case 內 catch，轉成結果 DTO：其他 context 不能 import `attendance` 的 domain
 
 ## 6. 一則訊息的流程
@@ -192,5 +193,5 @@ LINE webhook
 ## 7. 下一步
 
 1. ~~`attendance`：`PlaySchedule`、repository（in-memory）、`FindMemberUseCase`、`RegisterAttendanceUseCase`，接到 `line`（含 `MemberProfileFetcher`）~~（已完成，`+1` 待接測試帳號實測）
-2. `CancelAttendanceUseCase`、`GetWeeklyRosterUseCase`，`conversation` 補 `名單`
+2. ~~`CancelAttendanceUseCase`~~（已完成，`line` 的 `-1` 待接上）、`GetWeeklyRosterUseCase`，`conversation` 補 `名單`
 3. Postgres repository

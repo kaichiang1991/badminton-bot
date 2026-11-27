@@ -2,7 +2,7 @@
 
 記錄每週打球的人：球員（`Player`）、每週場次（`Session`）、報名與取消。
 
-**狀態：實作中**（domain、in-memory repository、`FindMemberUseCase`、`RegisterAttendanceUseCase` 完成，`line` 的 `+1` 已接上；接下來是 `CancelAttendanceUseCase`、`GetWeeklyRosterUseCase`）
+**狀態：實作中**（domain、in-memory repository、`FindMemberUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 完成，`line` 的 `+1` 已接上；接下來是 `line` 接 `-1`、`GetWeeklyRosterUseCase`）
 
 ## 已完成
 
@@ -48,7 +48,17 @@
   - `PLAY_SCHEDULE.sessionWeekFor(now)` 算 `SessionId`，找不到就 `Session.open`
   - 回傳 `RegisterAttendanceResult`：`{ status: 'registered' | 'already-registered', playerName, position, playDate, roster }`，`playDate` 是報名那一場的打球日（台北日期 `YYYY-MM-DD`），`roster` 是整場名單的名字（依報名時間排序，兩種 status 都帶；session 裡的人找不到 `Player` 時丟錯）；`AlreadyRegisteredError` 在 use case 內轉成 `already-registered`，此時不存 session（`register` 先檢查再修改，session 沒變）
   - `playerName` 用 repository 裡的名字，不是這次 input 的名字（`rename` 還沒做）
-- `attendance.module.ts`：repository 綁 in-memory（`useValue`，全 app 共用一份），`PlayerIdGenerator` 綁 `UuidPlayerIdGenerator`；export `FindMemberUseCase`、`RegisterAttendanceUseCase`
+- `application/cancel-attendance.use-case.ts`：`CancelAttendanceUseCase`
+  - `CancelAttendanceInput.self({ groupId, lineUserId, now })` / `.guest({ groupId, name, now })`；self 不帶名字（取消不建立 Player，不需要為了名字打 LINE profile API）
+  - self 用 `findByGroupAndLineUserId`、guest 用 `findGuestByName` 找 Player，**找不到不建立**
+  - 回傳 `CancelAttendanceResult`：`{ status: 'canceled' | 'not-registered', playerName, playDate, roster }`，`roster` 是取消後的名單
+  - `not-registered` 的三種情況，都不存 session：
+    - Player 不存在
+    - 這週的 session 不存在：直接回 `roster: []`，**不 `Session.open`**（取消不該有開場次的副作用）
+    - Player 存在但不在這週名單：`session.cancel` 丟的 `NotRegisteredError` 在 use case 內轉成結果（「沒報名不能取消」只由 domain 判斷，跟 register catch `AlreadyRegisteredError` 一致）
+  - `playerName`：找得到 Player 用 repository 的名字；找不到時 guest 用指令裡的名字，self 是 `null`（`line` 回覆時自行處理）
+- `attendance.module.ts`：repository 綁 in-memory（`useValue`，全 app 共用一份），`PlayerIdGenerator` 綁 `UuidPlayerIdGenerator`；export `FindMemberUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`
+  - `attendance.module.spec.ts` 確認 DI 綁定完整，以及 use case 之間共用同一份 repository（register 後 cancel 找得到）
 
 ## 職責
 
@@ -96,7 +106,7 @@ attendance
 
 - ~~`FindMemberUseCase`（`line` 判斷要不要查 LINE profile）~~（已完成）
 - ~~`RegisterAttendanceUseCase`（`+1` / `+1 小明`）~~（已完成）
-- `CancelAttendanceUseCase`（`-1` / `-1 小明`）
+- ~~`CancelAttendanceUseCase`（`-1` / `-1 小明`）~~（已完成，`line` 尚未接上）
 - `GetWeeklyRosterUseCase`（`名單`）
 
 詳細流程見 `docs/domain.md` §6。
@@ -130,7 +140,7 @@ await sessionRepository.save(session)
 4. ~~`infrastructure/in-memory-player.repository.ts`~~
 5. ~~`application/find-member.use-case.ts`：`FindMemberUseCase`~~
 6. ~~`application/register-attendance.use-case.ts`：本人與代報都完成；`AlreadyRegisteredError` 轉成結果 DTO（`line` 不能 import `attendance` 的 domain）~~
-7. ~~`attendance.module.ts`：綁定介面到 in-memory 實作，export `FindMemberUseCase`、`RegisterAttendanceUseCase`~~
+7. ~~`attendance.module.ts`：綁定介面到 in-memory 實作，export `FindMemberUseCase`、`RegisterAttendanceUseCase`（之後加上 `CancelAttendanceUseCase`）~~
 8. ~~`line`：`register` 時先 `FindMemberUseCase`，找不到才用 LINE profile API 取名字，再呼叫 `RegisterAttendanceUseCase`（取代固定文字）~~（流程見 `src/modules/line/README.md` 的「`+1` 的流程」；還沒接測試用官方帳號實測）
 
 ### 待整理
