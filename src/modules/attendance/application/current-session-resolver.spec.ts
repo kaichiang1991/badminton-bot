@@ -50,6 +50,22 @@ describe('CurrentSessionResolver', () => {
     );
   });
 
+  it('no season created, session already exists', async () => {
+    const resolver = new CurrentSessionResolver(
+      InMemorySessionRepository.with(sessionInGroup1),
+      InMemorySeasonRepository.empty(),
+    );
+
+    const session = await resolver.resolve('G1', NOW);
+    expect(session).toMatchObject(
+      expect.objectContaining({
+        kind: 'open',
+        isNew: false,
+        week: w('2026-W48'),
+      }),
+    );
+  });
+
   it('new session created', async () => {
     const resolver = new CurrentSessionResolver(
       InMemorySessionRepository.with(),
@@ -61,6 +77,22 @@ describe('CurrentSessionResolver', () => {
       expect.objectContaining({
         kind: 'open',
         isNew: true,
+        week: w('2026-W48'),
+      }),
+    );
+  });
+
+  it('session already exists', async () => {
+    const resolver = new CurrentSessionResolver(
+      InMemorySessionRepository.with(sessionInGroup1),
+      InMemorySeasonRepository.with(seasonInGroup1),
+    );
+
+    const session = await resolver.resolve('G1', NOW);
+    expect(session).toMatchObject(
+      expect.objectContaining({
+        kind: 'open',
+        isNew: false,
         week: w('2026-W48'),
       }),
     );
