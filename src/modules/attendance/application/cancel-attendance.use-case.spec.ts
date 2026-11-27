@@ -38,9 +38,16 @@ class CancelAttendanceUseCase implements UseCase<
     const sessionId = SessionId.of(input.groupId, week);
     const playDate = PLAY_SCHEDULE.playDateOf(week);
 
-    const session =
-      (await this.sessionRepository.findById(sessionId)) ??
-      Session.open(sessionId, input.now);
+    const session: Session | null =
+      await this.sessionRepository.findById(sessionId);
+
+    if (!session) {
+      return {
+        status: 'not-registered',
+        playDate,
+        roster: [],
+      };
+    }
 
     if (!player || session.roster.every((a) => !a.id.equals(player.id))) {
       return {
