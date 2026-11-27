@@ -54,12 +54,12 @@ describe('InMemoryPlayerRepository', () => {
     });
   });
 
-  describe('findGuestByName', () => {
-    it('finds the guest by group and name', async () => {
+  describe('findUnlinkedByName', () => {
+    it('finds the unlinked player by group and name', async () => {
       const player = guest({ name: '小華' });
       const repository = InMemoryPlayerRepository.with(player);
 
-      expect(await repository.findGuestByName('G1', '小華')).toBe(player);
+      expect(await repository.findUnlinkedByName('G1', '小華')).toBe(player);
     });
 
     it('returns null for the same name in another group', async () => {
@@ -67,22 +67,22 @@ describe('InMemoryPlayerRepository', () => {
         guest({ groupId: 'G1', name: '小華' }),
       );
 
-      expect(await repository.findGuestByName('G2', '小華')).toBeNull();
+      expect(await repository.findUnlinkedByName('G2', '小華')).toBeNull();
     });
 
-    it('does not treat a member with the same name as a guest', async () => {
+    it('ignores a player with the same name who is linked to LINE', async () => {
       const repository = InMemoryPlayerRepository.with(
         member({ name: '小明' }),
       );
 
-      expect(await repository.findGuestByName('G1', '小明')).toBeNull();
+      expect(await repository.findUnlinkedByName('G1', '小明')).toBeNull();
     });
 
     it('requires an exact name match', async () => {
       const repository = InMemoryPlayerRepository.with(guest({ name: '小華' }));
 
-      expect(await repository.findGuestByName('G1', '小')).toBeNull();
-      expect(await repository.findGuestByName('G1', '小華華')).toBeNull();
+      expect(await repository.findUnlinkedByName('G1', '小')).toBeNull();
+      expect(await repository.findUnlinkedByName('G1', '小華華')).toBeNull();
     });
   });
 
@@ -153,7 +153,7 @@ describe('InMemoryPlayerRepository', () => {
 
       await repository.save(linked);
 
-      expect(await repository.findGuestByName('G1', '小華')).toBeNull();
+      expect(await repository.findUnlinkedByName('G1', '小華')).toBeNull();
       expect(await repository.findByGroupAndLineUserId('G1', 'L2')).toBe(
         linked,
       );

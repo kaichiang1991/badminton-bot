@@ -7,7 +7,8 @@ export abstract class PlayerRepository {
     lineUserId: string,
   ): Promise<Player | null>;
 
-  abstract findGuestByName(
+  /** 只找沒有 lineUserId 的球員（被代報的）；同名但已綁 LINE 的不算。名字照原樣比對。 */
+  abstract findUnlinkedByName(
     groupId: string,
     name: string,
   ): Promise<Player | null>;

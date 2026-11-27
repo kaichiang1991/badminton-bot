@@ -57,7 +57,7 @@ export class RegisterAttendanceUseCase implements UseCase<
           now: input.now,
         });
     } else {
-      existing = await this.playerRepository.findGuestByName(
+      existing = await this.playerRepository.findUnlinkedByName(
         input.groupId,
         target.name,
       );

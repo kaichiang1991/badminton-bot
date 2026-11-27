@@ -119,7 +119,7 @@ attendance (bounded context)
 ### Player（聚合根）
 - 欄位：`id: PlayerId`、`groupId`、`displayName`、`lineUserId | null`
 - **不再有 `type`**（規劃中：移除 `Player.type`、`PlayerType`、`PlayerCreated.playerType`）。有沒有 `lineUserId` 只決定識別方式；季租與否看 `Season`
-- 工廠方法：`createMember()`、`createGuest()`；還原用 `restore()`（規劃中：改名，不再用 member / guest，例如「用 LINE 帳號建立」/「用名字建立」）
+- 工廠方法：`createWithLineUser()`、`createByName()`；還原用 `restore()`
 - 行為：`linkLineUser()`（只有名字的球員之後綁定 LINE 帳號，之前的紀錄沿用；不能改綁到另一個帳號）、`rename()`（暫緩）
 - 事件：`PlayerCreated`、`PlayerLinkedToLine`
 - 識別規則：有 LINE 帳號的用「群組 + lineUserId」找，沒有的用「群組 + 名字」找。**同群組同名、沒有 LINE 帳號的球員視為同一人**
@@ -181,7 +181,7 @@ attendance (bounded context)
 - 一個 use case（例如 `+1`）會依序存 Player 和 Session 兩個聚合，但不放在同一個 domain 交易裡。
 
 ### Repository（port，`domain/ports/`）
-- `PlayerRepository`：`findById`（尚未實作）、`findByGroupAndLineUserId`、`findGuestByName`、`findAllByIds`、`save`
+- `PlayerRepository`：`findById`（尚未實作）、`findByGroupAndLineUserId`、`findUnlinkedByName`（只找沒綁 LINE 的）、`findAllByIds`、`save`
   - `findAllByIds(ids)`：一次找一批球員（組名單用），找不到的略過、不保證順序
 - `SessionRepository`：`findById`、`save`
 - `SeasonRepository`（規劃中）：`findCurrent(groupId, currentWeek)`（最後一場 ≥ `currentWeek` 的那一季，沒有回 `null`）、`save`
@@ -195,7 +195,7 @@ attendance (bounded context)
 - `GetWeeklyRosterUseCase`
 - 規劃中：`OpenSeasonUseCase`、`AddSeasonMembersUseCase`（不存在的 Player 用 profile API 的名字建立，由 `line` 先查好帶進來，同 `+1`）、`PauseSessionUseCase`、`ResumeSessionUseCase`、`GetSeasonDetailUseCase`
 - 規劃中：「找目前場次，不存在就依季租開場」是 register / cancel / roster 共用的步驟，抽成一個 application 層的共用元件；暫停週回 `paused` 結果
-- 規劃中命名清理：`FindMemberUseCase`、`MemberDto`、`findGuestByName`、`RegisterAttendanceInput.guest` / `CancelAttendanceInput.guest` 裡的 member / guest 改成不會和季租混淆的名字（例如 `byLineUser` / `byName`）
+- 規劃中命名清理：`FindMemberUseCase` / `MemberDto` → `FindPlayerByLineUserUseCase` / `PlayerDto`；`RegisterAttendanceInput.guest` / `CancelAttendanceInput.guest` → `.proxy`（本人 / 代報用 `self` / `proxy`）
 - domain 的錯誤（`AlreadyRegisteredError` 等）在 use case 內 catch，轉成結果 DTO：其他 context 不能 import `attendance` 的 domain
 
 ## 6. 一則訊息的流程
@@ -227,8 +227,8 @@ LINE webhook
 
 **RegisterAttendanceUseCase 內部**
 1. 找報名對象：
-   - self：`findByGroupAndLineUserId`，沒有就 `Player.createMember` 並存檔
-   - guest：`findGuestByName`，沒有就 `Player.createGuest` 並存檔
+   - self：`findByGroupAndLineUserId`，沒有就 `Player.createWithLineUser` 並存檔
+   - guest：`findUnlinkedByName`，沒有就 `Player.createByName` 並存檔
 2. `PlaySchedule.sessionWeekFor(now)` → `SessionId.of(groupId, week)` → `findById`，沒有就 `Session.open`
 3. `session.register(player.id, now)`：`AlreadyRegisteredError` 轉成 `already-registered`
 4. 存檔，回 `registered`
@@ -245,7 +245,7 @@ LINE webhook
 - `line` → `CancelAttendanceUseCase`（`CancelAttendanceInput.guest({ groupId, guestName, now })`）
 
 **CancelAttendanceUseCase 內部**
-1. 找取消對象（self：`findByGroupAndLineUserId`；guest：`findGuestByName`），找不到**不建立**
+1. 找取消對象（self：`findByGroupAndLineUserId`；guest：`findUnlinkedByName`），找不到**不建立**
 2. 找這週的 session，沒有**不開場**
 3. Player 或 session 不存在 → `not-registered`；`session.cancel` 丟 `NotRegisteredError` → `not-registered`
 4. 存檔，回 `canceled`，結果帶 `playerName`（self 找不到 Player 時是 `null`）、`playDate`、`roster`（取消後的名單）

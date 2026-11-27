@@ -37,20 +37,20 @@
   - `roster` getter：回傳依 `registeredAt` 排序的 `Attendance` copy，外部改不到內部狀態
   - `restore({ id, attendances })`：從 repository 還原，不驗證、不記錄事件，傳入的陣列會複製一份
 - `domain/play-schedule.ts`：`PlaySchedule` 值物件與 `PLAY_SCHEDULE`（寫死週三），`sessionWeekFor(now)` 算目前場次的週，`playDateOf(week)` 算那一週的打球日（`YYYY-MM-DD`，底層是 `WeekOf.dateOf(isoWeekday)`）
-- `domain/ports/`：`PlayerRepository`（`findByGroupAndLineUserId`、`findGuestByName`、`findAllByIds`、`save`）、`SessionRepository`（`findById`、`save`）
+- `domain/ports/`：`PlayerRepository`（`findByGroupAndLineUserId`、`findUnlinkedByName`、`findAllByIds`、`save`）、`SessionRepository`（`findById`、`save`）
 - `infrastructure/`：`InMemoryPlayerRepository`、`InMemorySessionRepository`（`empty()` / `with(...)`，測試也直接用它們當 fake）、`UuidPlayerIdGenerator`
 - `application/ports/player-id-generator.ts`：`PlayerIdGenerator` port，測試用固定序號的 fake
 - `application/find-member.use-case.ts`：`FindMemberUseCase`，`FindMemberInput.of({ groupId, lineUserId })` → `MemberDto | null`
 - `application/register-attendance.use-case.ts`：`RegisterAttendanceUseCase`
   - `RegisterAttendanceInput.self({ groupId, lineUserId, displayName, now })` / `.guest({ groupId, guestName, now })`
   - 報名對象放在 `target`（discriminated union，`kind: 'self' | 'guest'`），`switch` / `if` 判斷 `kind` 後 TypeScript 會收窄型別，不需要 `!`；`CancelAttendanceInput` 同樣形狀，但 self 不帶名字
-  - self 用 `findByGroupAndLineUserId`、guest 用 `findGuestByName` 找 Player，找不到才 `createWithLineUser` / `createByName` 並存檔（既有的不重存）
+  - self 用 `findByGroupAndLineUserId`、guest 用 `findUnlinkedByName` 找 Player，找不到才 `createWithLineUser` / `createByName` 並存檔（既有的不重存）
   - `PLAY_SCHEDULE.sessionWeekFor(now)` 算 `SessionId`，找不到就 `Session.open`
   - 回傳 `RegisterAttendanceResult`：`{ status: 'registered' | 'already-registered', playerName, position, playDate, roster }`，`playDate` 是報名那一場的打球日（台北日期 `YYYY-MM-DD`），`roster` 是整場名單的名字（依報名時間排序，兩種 status 都帶；session 裡的人找不到 `Player` 時丟錯）；`AlreadyRegisteredError` 在 use case 內轉成 `already-registered`，此時不存 session（`register` 先檢查再修改，session 沒變）
   - `playerName` 用 repository 裡的名字，不是這次 input 的名字（`rename` 還沒做）
 - `application/cancel-attendance.use-case.ts`：`CancelAttendanceUseCase`
   - `CancelAttendanceInput.self({ groupId, lineUserId, now })` / `.guest({ groupId, guestName, now })`（參數名跟 `RegisterAttendanceInput.guest` 一致，進到 `target` 才叫 `name`）；self 不帶名字（取消不建立 Player，不需要為了名字打 LINE profile API）
-  - self 用 `findByGroupAndLineUserId`、guest 用 `findGuestByName` 找 Player，**找不到不建立**
+  - self 用 `findByGroupAndLineUserId`、guest 用 `findUnlinkedByName` 找 Player，**找不到不建立**
   - 回傳 `CancelAttendanceResult`：`{ status: 'canceled' | 'not-registered', playerName, playDate, roster }`，`roster` 是取消後的名單
   - `not-registered` 的三種情況，都不存 session：
     - Player 不存在
@@ -99,7 +99,7 @@ attendance
 - 之後改成每個群組用指令設定，存在 repository
 
 **Repository（port）**
-- `PlayerRepository`（`domain/ports/`）：`findByGroupAndLineUserId`、`findGuestByName`、`findAllByIds`（組名單時查名字用，找不到的略過、不保證順序）、`save`（已完成）；`findById` 之後補
+- `PlayerRepository`（`domain/ports/`）：`findByGroupAndLineUserId`、`findUnlinkedByName`、`findAllByIds`（組名單時查名字用，找不到的略過、不保證順序）、`save`（已完成）；`findById` 之後補
 - `SessionRepository`（`domain/ports/`）：`findById`、`save`（已完成）
 
 ## 預計的 use case（application/）
@@ -146,7 +146,7 @@ await sessionRepository.save(session)
 ### 待整理
 
 - `RegisterAttendanceUseCase.execute` 可以抽成 `findOrCreateMember` / `findOrCreateGuest`
-- `findGuestByName` 照原樣比對名字，目前靠 `CommandParser` 先 trim；其他呼叫端傳入前後有空白的名字會重複建立 guest
+- `findUnlinkedByName` 照原樣比對名字，目前靠 `CommandParser` 先 trim；其他呼叫端傳入前後有空白的名字會重複建立代報的球員
 - 同一個 `lineUserId` 在不同群組是不同 Player，目前只有一個群組在用，還沒有測試
 - 組名單（`RegisterAttendanceUseCase.getSessionRosterNames`）抽成 `RosterQuery`，見下方「名單查詢（RosterQuery）規劃」
 
@@ -175,7 +175,7 @@ infrastructure/in-memory-roster.query.ts   ← 用 SessionRepository + PlayerRep
 ### 報名對象的 displayName
 
 - `+1`（本人，`member`）：LINE 的群組成員 profile API 取得的 displayName，只有 Player 不存在時才查；由 `line` 協調（`FindMemberUseCase` → profile API → `RegisterAttendanceUseCase`），`attendance` 不認識 LINE
-- `+1 小明`（代報，`guest`）：用訊息裡的名字，`findGuestByName` 找不到就 `Player.createByName`
+- `+1 小明`（代報，`guest`）：用訊息裡的名字，`findUnlinkedByName` 找不到就 `Player.createByName`
 - 已知問題：guest 名字和 member 同名時會是兩個 Player
 
 ## infrastructure/

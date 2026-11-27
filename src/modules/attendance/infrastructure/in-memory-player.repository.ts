@@ -27,7 +27,10 @@ export class InMemoryPlayerRepository extends PlayerRepository {
     );
   }
 
-  async findGuestByName(groupId: string, name: string): Promise<Player | null> {
+  async findUnlinkedByName(
+    groupId: string,
+    name: string,
+  ): Promise<Player | null> {
     return (
       this.players.find(
         (player) =>

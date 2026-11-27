@@ -28,7 +28,7 @@ export class CancelAttendanceUseCase implements UseCase<
             input.groupId,
             target.lineUserId,
           )
-        : await this.playerRepository.findGuestByName(
+        : await this.playerRepository.findUnlinkedByName(
             input.groupId,
             target.name,
           );

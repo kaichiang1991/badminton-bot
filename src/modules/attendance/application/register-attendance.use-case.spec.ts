@@ -103,7 +103,7 @@ describe('RegisterAttendanceUseCase', () => {
       await useCase.execute(input('guest'));
 
       expect(
-        await playerRepository.findGuestByName('G1', 'Guest'),
+        await playerRepository.findUnlinkedByName('G1', 'Guest'),
       ).toMatchObject({
         id: PlayerId.of('P1'),
         groupId: 'G1',
@@ -157,7 +157,7 @@ describe('RegisterAttendanceUseCase', () => {
       await useCase.execute(input('guest'));
 
       expect(
-        await playerRepository.findGuestByName('G1', 'Guest'),
+        await playerRepository.findUnlinkedByName('G1', 'Guest'),
       ).toMatchObject({
         id: PlayerId.of('P1'),
         lineUserId: null,
