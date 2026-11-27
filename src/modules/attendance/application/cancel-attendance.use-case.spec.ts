@@ -45,11 +45,22 @@ class CancelAttendanceUseCase implements UseCase<
     if (!player) {
       return {
         status: 'not-registered',
-        playDate: 'not-registered',
+        playDate,
         roster: await this.getSessionRosterNames(session),
       };
     }
+
+    session.cancel(player.id, input.now);
+
+    await this.sessionRepository.save(session);
+
+    return {
+      status: 'canceled',
+      playDate,
+      roster: await this.getSessionRosterNames(session),
+    };
   }
+
   // todo: 收回session或者player
   private async getSessionRosterNames(session: Session): Promise<string[]> {
     const players = await this.playerRepository.findAllByIds(
