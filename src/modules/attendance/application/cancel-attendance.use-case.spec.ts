@@ -8,6 +8,8 @@ import { SessionId } from '../domain/session-id.js';
 import { WeekOf } from '../domain/week-of.js';
 import { SessionRepository } from '../domain/ports/session.repository.js';
 import { PlayerRepository } from '../domain/ports/player.repository.js';
+import { Player } from '../domain/player.js';
+import { PLAY_SCHEDULE } from '../domain/play-schedule.js';
 
 class CancelAttendanceUseCase implements UseCase<
   CancelAttendanceInput,
@@ -18,8 +20,48 @@ class CancelAttendanceUseCase implements UseCase<
     private readonly playerRepository: PlayerRepository,
   ) {}
 
-  execute(input: CancelAttendanceInput): CancelAttendanceResult {
-    throw new Error('Method not implemented.');
+  async execute(input: CancelAttendanceInput): Promise<CancelAttendanceResult> {
+    const player: Player | null =
+      input.kind === 'self'
+        ? await this.playerRepository.findByGroupAndLineUserId(
+            input.groupId,
+            input.lineUserId!,
+          )
+        : await this.playerRepository.findGuestByName(
+            input.groupId,
+            input.name!,
+          );
+
+    const week = PLAY_SCHEDULE.sessionWeekFor(input.now);
+    const sessionId = SessionId.of(input.groupId, week);
+    const playDate = PLAY_SCHEDULE.playDateOf(week);
+
+    const session =
+      (await this.sessionRepository.findById(sessionId)) ??
+      Session.open(sessionId, input.now);
+
+    if (!player) {
+      return {
+        status: 'not-registered',
+        playDate: 'not-registered',
+        roster: await this.getSessionRosterNames(session),
+      };
+    }
+  }
+  // todo: 收回session或者player
+  private async getSessionRosterNames(session: Session): Promise<string[]> {
+    const players = await this.playerRepository.findAllByIds(
+      session.roster.map((a) => a.id),
+    );
+    // findAllByIds 不保證順序，名單順序以 session.roster（報名時間）為準
+    return session.roster.map((attendance) => {
+      const found = players.find((p) => p.id.equals(attendance.id));
+      if (!found) {
+        // session 有這個人卻沒有 Player，代表資料壞了，不要回一行空白
+        throw new Error(`Player not found: ${attendance.id.value}`);
+      }
+      return found.displayName;
+    });
   }
 }
 
