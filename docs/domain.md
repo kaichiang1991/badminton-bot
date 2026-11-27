@@ -146,15 +146,15 @@ attendance (bounded context)
   - 規劃中：`Session.open(id, now, seasonMemberIds)` 開場時依加入季租的順序把季租成員報名進去（`registeredAt` = `now`），觸發開場的人之後才報名，所以排在季租成員後面
   - 季租成員自己 `+1` 觸發開場：回 `registered`（對本人來說就是報名成功）；場次已開之後再 `+1` 才是 `already-registered`
 
-### Season（聚合根，規劃中）
-- 範圍限定在群組。欄位：`id`、`groupId`、`startDate`、`count`（次數 N）、`memberIds: PlayerId[]`（依加入順序）、`pausedWeeks: WeekOf[]`
+### Season（聚合根，實作中）
+- 範圍限定在群組。欄位：`id`、`groupId`、`firstWeek: WeekOf`（第一場所在的週）、`count`（次數 N）、`memberIds: PlayerId[]`（依加入順序）、`pausedWeeks: WeekOf[]`
+- 不存起始日：指令的起始日（不必是週三）在呼叫端轉成 `firstWeek = PLAY_SCHEDULE.sessionWeekFor(startDate)`，剛好是「起始日當天或之後的第一個打球日」所在的週
 - 推算（不存）：
-  - 第一場：`startDate` 當天或之後的第一個打球日（起始日不必是週三）
-  - 季的打球週：從第一場起每週一場，跳過 `pausedWeeks`，共 N 週；最後一場 = 第 N 個非暫停的打球週
-  - 已打次數：打球週早於 `PlaySchedule.sessionWeekFor(now)` 的非暫停週數
+  - 季的打球週（`playWeeks`）：從 `firstWeek` 起每週一場，跳過 `pausedWeeks`，共 N 週；最後一場（`lastWeek`）= 第 N 個非暫停的打球週
+  - 已打次數（`playedCount(currentWeek)`）：打球週早於 `currentWeek` 的數量；`currentWeek` 由呼叫端用 `PlaySchedule.sessionWeekFor(now)` 算，domain 不碰時區
 - 行為：
   - `open(...)`：開季
-  - `reschedule(startDate, count, now)`：第一場打之前可以重下 `/season` 覆蓋，保留成員與暫停；之後丟錯
+  - `reschedule(firstWeek, count, currentWeek, now)`：第一場打之前可以重下 `/season` 覆蓋，保留成員與暫停；之後丟錯
   - `addMember(playerId)`：已經是成員就丟錯（或回已加入）
   - `pause(week, now)`：必須是季內、還沒打（≥ 目前場次週）、還沒暫停的打球週
   - `resume(week, now)`：必須是已暫停、還沒打的週

@@ -4,6 +4,13 @@ import { WeekOf } from './week-of.js';
 import { PlayerId } from './player-id.js';
 import { SeasonOpened } from './season-events.js';
 
+/**
+ * 季：群組租場地的一段期間，從 firstWeek 起涵蓋 count 個非暫停的打球週。
+ *
+ * 只存來源資料（firstWeek、count、pausedWeeks），打球週、最後一場、已打次數都用推算，
+ * 暫停 / 改期時不會有資料不同步的問題。
+ * 方法收 currentWeek（WeekOf），不收 now 來算週：時區換算由呼叫端用 PLAY_SCHEDULE 處理。
+ */
 export class Season extends AggregateRoot<SeasonId> {
   private constructor(
     id: SeasonId,
@@ -11,7 +18,7 @@ export class Season extends AggregateRoot<SeasonId> {
     private _firstWeek: WeekOf,
     readonly count: number,
     private _memberIds: PlayerId[],
-    private _pauseWeeks: WeekOf[] = [],
+    private _pausedWeeks: WeekOf[],
   ) {
     super(id);
   }
@@ -28,6 +35,7 @@ export class Season extends AggregateRoot<SeasonId> {
       Season.requireNonBlank(params.groupId, 'groupId'),
       params.firstWeek,
       Season.requirePositiveInteger(params.count, 'count'),
+      [],
       [],
     );
     season.record(
@@ -49,7 +57,7 @@ export class Season extends AggregateRoot<SeasonId> {
     firstWeek: WeekOf;
     count: number;
     memberIds: PlayerId[];
-    pauseWeeks: WeekOf[];
+    pausedWeeks: WeekOf[];
   }): Season {
     return new Season(
       params.id,
@@ -57,7 +65,7 @@ export class Season extends AggregateRoot<SeasonId> {
       params.firstWeek,
       params.count,
       [...params.memberIds],
-      [...params.pauseWeeks],
+      [...params.pausedWeeks],
     );
   }
 
@@ -81,14 +89,15 @@ export class Season extends AggregateRoot<SeasonId> {
   get memberIds(): PlayerId[] {
     return [...this._memberIds];
   }
-  get pauseWeeks(): WeekOf[] {
-    return [...this._pauseWeeks];
+  get pausedWeeks(): WeekOf[] {
+    return [...this._pausedWeeks];
   }
 
   isPaused(week: WeekOf): boolean {
-    return this._pauseWeeks.some((w) => w.equals(week));
+    return this._pausedWeeks.some((w) => w.equals(week));
   }
 
+  /** 季的打球週：從 firstWeek 起跳過暫停週，收滿 count 週。 */
   get playWeeks(): WeekOf[] {
     const weeks: WeekOf[] = [];
     for (
@@ -101,15 +110,18 @@ export class Season extends AggregateRoot<SeasonId> {
     return weeks;
   }
 
+  /** 季的最後一場：第 count 個非暫停的打球週，暫停會讓它往後延。 */
   get lastWeek(): WeekOf {
     return this.playWeeks.at(-1)!; // count ≥ 1，playWeeks 一定不是空的
   }
 
+  /** 已打的次數：打球週早於 currentWeek 的數量，最多 count。 */
   playedCount(currentWeek: WeekOf): number {
     return this.playWeeks.filter((week) => week.isBefore(currentWeek)).length;
   }
 
-  isPlayWeek(week: WeekOf) {
+  /** 這週是不是季的打球週（季內、沒暫停）。 */
+  isPlayWeek(week: WeekOf): boolean {
     return this.playWeeks.some((w) => w.equals(week));
   }
 }

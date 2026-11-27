@@ -2,6 +2,7 @@ import { SeasonId } from './season-id.js';
 import { WeekOf } from './week-of.js';
 import { PlayerId } from './player-id.js';
 import { Season } from './season.js';
+import { SeasonOpened } from './season-events.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z');
 const w = (value: string) => WeekOf.parse(value);
@@ -19,22 +20,82 @@ const seasonWith = (params: {
     firstWeek: w(params.firstWeek ?? '2026-W48'),
     count: params.count ?? 3,
     memberIds: [],
-    pauseWeeks: (params.paused ?? []).map((value) => w(value)),
+    pausedWeeks: (params.paused ?? []).map((value) => w(value)),
+  });
+
+const openSeason = (params: { groupId?: string; count?: number } = {}) =>
+  Season.open({
+    id: SeasonId.of('S1'),
+    groupId: params.groupId ?? 'G1',
+    firstWeek: w('2026-W48'),
+    count: params.count ?? 12,
+    now: NOW,
   });
 
 describe('Season', () => {
-  it('opens a season with no date provided', () => {
-    const season = Season.open({
-      id: SeasonId.of('S1'),
-      groupId: 'G1',
-      firstWeek: WeekOf.parse('2026-W48'),
-      count: 12,
-      now: NOW,
+  describe('open', () => {
+    it('opens with no members and no paused weeks', () => {
+      const season = openSeason();
+
+      expect(season).toBeInstanceOf(Season);
+      expect(season.id.value).toBe('S1');
+      expect(season.groupId).toBe('G1');
+      expect(season.firstWeek.toString()).toBe('2026-W48');
+      expect(season.count).toBe(12);
+      expect(season.memberIds).toEqual([]);
+      expect(season.pausedWeeks).toEqual([]);
     });
 
-    expect(season).toBeInstanceOf(Season);
-    expect(season.firstWeek.toString()).toBe('2026-W48');
-    expect(season.count).toBe(12);
+    it('records SeasonOpened', () => {
+      const events = openSeason().pullEvents();
+
+      expect(events).toHaveLength(1);
+      expect(events[0]).toBeInstanceOf(SeasonOpened);
+      expect(events[0]).toMatchObject({
+        seasonId: 'S1',
+        groupId: 'G1',
+        firstWeek: '2026-W48',
+        count: 12,
+        occurredAt: NOW,
+      });
+    });
+
+    it.each(['', '   '])('rejects blank groupId %j', (groupId) => {
+      expect(() => openSeason({ groupId })).toThrow('groupId cannot be empty');
+    });
+
+    it.each([0, -1, 1.5])('rejects count %j', (count) => {
+      expect(() => openSeason({ count })).toThrow(
+        'count must be a positive integer',
+      );
+    });
+
+    it('accepts count 1', () => {
+      expect(openSeason({ count: 1 }).count).toBe(1);
+    });
+  });
+
+  it('returns copies from array getters', () => {
+    const season = Season.restore({
+      id: SeasonId.of('S1'),
+      groupId: 'G1',
+      firstWeek: w('2026-W48'),
+      count: 3,
+      memberIds: [p('P1')],
+      pausedWeeks: [w('2026-W49')],
+    });
+
+    season.memberIds.push(p('P2'));
+    season.pausedWeeks.push(w('2026-W50'));
+    season.playWeeks.push(w('2027-W01'));
+
+    expect(season.memberIds.map(String)).toEqual(['P1']);
+    expect(season.pausedWeeks.map(String)).toEqual(['2026-W49']);
+    expect(season.playWeeks.map(String)).toEqual([
+      '2026-W48',
+      '2026-W50',
+      '2026-W51',
+    ]);
   });
 
   it('restore a season', () => {
@@ -44,13 +105,13 @@ describe('Season', () => {
       firstWeek: WeekOf.parse('2026-W48'),
       count: 12,
       memberIds: [p('P1'), p('P2')],
-      pauseWeeks: [w('2026-W49'), w('2026-W50')],
+      pausedWeeks: [w('2026-W49'), w('2026-W50')],
     });
 
     expect(season).toBeInstanceOf(Season);
     expect(season.firstWeek.toString()).toBe('2026-W48');
     expect(season.memberIds.map((p) => p.value)).toEqual(['P1', 'P2']);
-    expect(season.pauseWeeks.map((w) => w.toString())).toEqual([
+    expect(season.pausedWeeks.map((w) => w.toString())).toEqual([
       '2026-W49',
       '2026-W50',
     ]);
@@ -66,7 +127,7 @@ describe('Season', () => {
       firstWeek: WeekOf.parse('2026-W48'),
       count: 12,
       memberIds,
-      pauseWeeks: [],
+      pausedWeeks: [],
     });
     memberIds.push(p('P2'));
     expect(season.memberIds.map(String)).toEqual(['P1']);
@@ -79,7 +140,7 @@ describe('Season', () => {
       firstWeek: WeekOf.parse('2026-W48'),
       count: 12,
       memberIds: [p('P1')],
-      pauseWeeks: [w('2026-W49')],
+      pausedWeeks: [w('2026-W49')],
     });
 
     expect(season.isPaused(WeekOf.parse('2026-W48'))).toBe(false);
@@ -94,7 +155,7 @@ describe('Season', () => {
         firstWeek: w('2026-W48'),
         count: 3,
         memberIds: [],
-        pauseWeeks: [],
+        pausedWeeks: [],
       });
 
       expect(season.playWeeks.map(String)).toEqual([
@@ -111,7 +172,7 @@ describe('Season', () => {
         firstWeek: w('2026-W48'),
         count: 3,
         memberIds: [],
-        pauseWeeks: [w('2026-W49')],
+        pausedWeeks: [w('2026-W49')],
       });
 
       expect(season.playWeeks.map(String)).toEqual([
@@ -129,7 +190,7 @@ describe('Season', () => {
       firstWeek: w('2026-W48'),
       count: 12,
       memberIds: [p('P1')],
-      pauseWeeks: [w('2026-W49')],
+      pausedWeeks: [w('2026-W49')],
     });
 
     it('is 0 before the season starts', () => {
@@ -162,7 +223,7 @@ describe('Season', () => {
         firstWeek: w('2026-W48'),
         count: 12,
         memberIds: [p('P1')],
-        pauseWeeks: [w('2026-W48')],
+        pausedWeeks: [w('2026-W48')],
       });
 
       expect(pausedFirst.playedCount(w('2026-W49'))).toBe(0);

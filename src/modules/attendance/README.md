@@ -37,6 +37,18 @@
   - `cancel(playerId, now)`：未報名丟 `NotRegisteredError`，記錄 `AttendanceCanceled`；取消後再報名排到最後（移除後重新 push）
   - `roster` getter：回傳依 `registeredAt` 排序的 `Attendance` copy，外部改不到內部狀態
   - `restore({ id, attendances })`：從 repository 還原，不驗證、不記錄事件，傳入的陣列會複製一份
+- `domain/season-id.ts`：`SeasonId`，跟 `PlayerId` 一樣只包裝字串、空白丟錯；不用 `groupId + firstWeek` 組成（`reschedule` 會改 `firstWeek`）
+- `domain/season-events.ts`：`SeasonOpened`（`seasonId`、`groupId`、`firstWeek` 字串、`count`）
+- `domain/season.ts`：`Season` 聚合根（骨架；`addMember`、`pause` / `resume`、`reschedule` 是 Step 3、4）
+  - `open({ id, groupId, firstWeek, count, now })`：`groupId` 不能空白、`count` 必須是 ≥ 1 的整數，記錄 `SeasonOpened`
+  - `restore({ id, groupId, firstWeek, count, memberIds, pausedWeeks })`：不驗證、不記錄事件，陣列複製一份
+  - 只存 `firstWeek`、`count`、`memberIds`、`pausedWeeks`，其餘推算：
+    - `playWeeks`：從 `firstWeek` 起跳過暫停週，收滿 `count` 週
+    - `lastWeek`：`playWeeks` 的最後一個，暫停會讓它往後延
+    - `isPlayWeek(week)`、`isPaused(week)`
+    - `playedCount(currentWeek)`：`playWeeks` 中早於 `currentWeek` 的數量，最多 `count`
+  - 方法收 `currentWeek: WeekOf`，不收 `now`：`currentWeek` 由呼叫端用 `PLAY_SCHEDULE.sessionWeekFor(now)` 算，domain 不碰時區
+  - 對外回傳的陣列都是 copy
 - `domain/play-schedule.ts`：`PlaySchedule` 值物件與 `PLAY_SCHEDULE`（寫死週三），`sessionWeekFor(now)` 算目前場次的週，`playDateOf(week)` 算那一週的打球日（`YYYY-MM-DD`，底層是 `WeekOf.dateOf(isoWeekday)`）
 - `domain/ports/`：`PlayerRepository`（`findByGroupAndLineUserId`、`findUnlinkedByName`、`findAllByIds`、`save`）、`SessionRepository`（`findById`、`save`）
 - `infrastructure/`：`InMemoryPlayerRepository`、`InMemorySessionRepository`（`empty()` / `with(...)`，測試也直接用它們當 fake）、`UuidPlayerIdGenerator`
@@ -197,7 +209,7 @@ infrastructure/in-memory-roster.query.ts   ← 用 SessionRepository + PlayerRep
 | # | 範圍 | 內容 | 狀態 |
 |---|---|---|---|
 | 1 | `domain/week-of.ts` | `WeekOf` 加比較：`compareTo`、`isBefore` | ✅ |
-| 2 | `domain/season*.ts` | `Season` 骨架：`open`、`restore`、推算 `playWeeks` / `lastWeek` / `isPlayWeek` / `playedCount` | |
+| 2 | `domain/season*.ts` | `Season` 骨架：`open`、`restore`、推算 `playWeeks` / `lastWeek` / `isPlayWeek` / `playedCount` | ✅ |
 | 3 | `domain/season.ts` | `addMember`、`pause` / `resume` 與不變條件 | |
 | 4 | `domain/season.ts` | `reschedule`：第一場打之前才能改 | |
 | 5 | `domain/ports` + `infrastructure` + `application/ports` | `SeasonRepository`（`findCurrent`、`save`）、in-memory 實作、`SeasonIdGenerator` | |

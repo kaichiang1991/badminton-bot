@@ -1,5 +1,11 @@
 import { ValueObject } from '../../../shared/domain/index.js';
 
+/**
+ * 季的識別。
+ *
+ * 不用 groupId + firstWeek 組成：reschedule 會改 firstWeek，id 不能跟著變。
+ * 這裡只包裝字串，產生方式由 application 層注入（比照 PlayerId）。
+ */
 export class SeasonId extends ValueObject<string> {
   private constructor(value: string) {
     super(value);
