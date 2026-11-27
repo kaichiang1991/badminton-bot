@@ -183,8 +183,10 @@ describe('Season', () => {
       expect(season.lastWeek().toString()).toBe('2026-W50');
     });
 
-    it.todo('delay by pauseWeeks', () => {
-      season.pauseWeeks;
+    it('delay by pauseWeeks', () => {
+      season.pause(w('2026-W49'));
+
+      expect(season.lastWeek().toString()).toBe('2026-W51');
     });
   });
 });
