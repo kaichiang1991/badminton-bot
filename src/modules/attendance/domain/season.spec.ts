@@ -32,10 +32,25 @@ class Season extends AggregateRoot<SeasonId> {
     );
   }
 
+  static restore(param: {
+    id: SeasonId;
+    groupId: string;
+    firstWeek: string;
+    count: number;
+    memberIds: string[];
+  }) {
+    return new Season(
+      param.id,
+      param.groupId,
+      WeekOf.parse(param.firstWeek),
+      param.count,
+      param.memberIds.map(PlayerId.of),
+    );
+  }
+
   get firstWeek(): string {
     return this._firstWeek.toString();
   }
-
   get memberIds(): PlayerId[] {
     return [...this._memberIds];
   }
@@ -55,5 +70,19 @@ describe('Season', () => {
     expect(season).toBeInstanceOf(Season);
     expect(season.firstWeek).toBe('2026-W48');
     expect(season.count).toBe(12);
+  });
+
+  it('restore a season', () => {
+    const season = Season.restore({
+      id: SeasonId.of('S1'),
+      groupId: 'G1',
+      firstWeek: '2026-W48',
+      count: 12,
+      memberIds: ['P1', 'P2'],
+    });
+
+    expect(season).toBeInstanceOf(Season);
+    expect(season.firstWeek).toBe('2026-W48');
+    expect(season.memberIds.map((p) => p.value)).toEqual(['P1', 'P2']);
   });
 });
