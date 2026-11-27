@@ -36,25 +36,25 @@ const sessionInGroup1 = Session.restore({
 const expectCurrenSessionOpened = async (
   resolver: CurrentSessionResolver,
   isNew: boolean,
-  week: string,
+  time: Date = NOW,
 ) => {
-  const session = await resolver.resolve('G1', NOW);
+  const session = await resolver.resolve('G1', time);
   expect(session).toMatchObject({
     kind: 'open',
-    week: w(week),
+    week: w('2026-W48'),
     isNew,
   });
 };
 
 describe('CurrentSessionResolver', () => {
-  describe('No Season Created', () => {
+  describe('No Season Found', () => {
     it('opens new session', async () => {
       const resolver = new CurrentSessionResolver(
         InMemorySessionRepository.with(),
         InMemorySeasonRepository.empty(),
       );
 
-      await expectCurrenSessionOpened(resolver, true, '2026-W48');
+      await expectCurrenSessionOpened(resolver, true);
     });
 
     it('session already exists', async () => {
@@ -63,7 +63,7 @@ describe('CurrentSessionResolver', () => {
         InMemorySeasonRepository.empty(),
       );
 
-      await expectCurrenSessionOpened(resolver, false, '2026-W48');
+      await expectCurrenSessionOpened(resolver, false);
     });
   });
 
@@ -71,19 +71,27 @@ describe('CurrentSessionResolver', () => {
     it('opens new session', async () => {
       const resolver = new CurrentSessionResolver(
         InMemorySessionRepository.with(),
-        InMemorySeasonRepository.empty(),
+        InMemorySeasonRepository.with(seasonInGroup1),
       );
 
-      await expectCurrenSessionOpened(resolver, true, '2026-W48');
+      await expectCurrenSessionOpened(
+        resolver,
+        true,
+        new Date('2026-11-24T04:00:00Z'),
+      );
     });
 
     it('session already exists', async () => {
       const resolver = new CurrentSessionResolver(
         InMemorySessionRepository.with(sessionInGroup1),
-        InMemorySeasonRepository.empty(),
+        InMemorySeasonRepository.with(seasonInGroup1),
       );
 
-      await expectCurrenSessionOpened(resolver, false, '2026-W48');
+      await expectCurrenSessionOpened(
+        resolver,
+        false,
+        new Date('2026-11-24T04:00:00Z'),
+      );
     });
   });
 

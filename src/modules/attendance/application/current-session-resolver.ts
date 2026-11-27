@@ -21,21 +21,25 @@ export class CurrentSessionResolver {
     const week = PLAY_SCHEDULE.sessionWeekFor(now);
     let sessionId = SessionId.of(groupId, week);
     const session = await this.sessionRepository.findById(sessionId);
+    const season = await this.seasonRepository.findCurrent(groupId, week);
 
-    if (!session) {
-      return {
-        kind: 'open',
-        isNew: true,
-        session: Session.open(sessionId, now),
-        week,
-      };
-    }
+    return this.resolveOpenSession(
+      !session,
+      week,
+      session ?? Session.open(sessionId, now),
+    );
+  }
 
+  private resolveOpenSession(
+    isNew: boolean,
+    week: WeekOf,
+    session: Session,
+  ): CurrentSession {
     return {
       kind: 'open',
-      week: WeekOf.parse('2026-W48'),
+      isNew,
+      week,
       session,
-      isNew: false,
     };
   }
 }
