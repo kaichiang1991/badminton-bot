@@ -6,6 +6,7 @@ import {
   SeasonMemberAdded,
   SeasonOpened,
   SeasonWeekPaused,
+  SeasonWeekResumed,
 } from './season-events.js';
 import {
   AlreadySeasonMemberError,
@@ -187,7 +188,7 @@ export class Season extends AggregateRoot<SeasonId> {
     this.requireNotPlayed('resume', week, currentWeek);
 
     this._pausedWeeks = this._pausedWeeks.filter((w) => !w.equals(week));
-    this.record(new SeasonWeekPaused(this.id.value, week.toString(), now));
+    this.record(new SeasonWeekResumed(this.id.value, week.toString(), now));
   }
 
   private requirePaused(week: WeekOf) {

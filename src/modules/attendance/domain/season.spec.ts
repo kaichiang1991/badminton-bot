@@ -6,6 +6,7 @@ import {
   SeasonMemberAdded,
   SeasonOpened,
   SeasonWeekPaused,
+  SeasonWeekResumed,
 } from './season-events.js';
 import {
   AlreadySeasonMemberError,
@@ -469,7 +470,7 @@ describe('Season', () => {
 
       const events = season.pullEvents();
       expect(events).toHaveLength(1);
-      expect(events[0]).toBeInstanceOf(SeasonWeekPaused);
+      expect(events[0]).toBeInstanceOf(SeasonWeekResumed);
     });
   });
 });
