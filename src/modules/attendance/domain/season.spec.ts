@@ -70,17 +70,20 @@ class Season extends AggregateRoot<SeasonId> {
     return this._pauseWeeks.some((w) => w.equals(week));
   }
 
-  playedCount(now: Date) {
-    let playedCount = 0;
+  get playWeeks(): WeekOf[] {
+    const weeks: WeekOf[] = [];
     for (
       let week = this._firstWeek;
-      week.isBefore(WeekOf.containing(now));
+      weeks.length < this.count;
       week = week.next()
     ) {
-      if (!this._pauseWeeks.some((w) => w.equals(week))) playedCount++;
+      if (!this.isPaused(week)) weeks.push(week);
     }
+    return weeks;
+  }
 
-    return playedCount;
+  playedCount(currentWeek: WeekOf): number {
+    return this.playWeeks.filter((week) => week.isBefore(currentWeek)).length;
   }
 }
 
@@ -133,7 +136,44 @@ describe('Season', () => {
     expect(season.isPaused(WeekOf.parse('2026-W49'))).toBe(true);
   });
 
-  it('get playedCount by now', () => {
+  describe('playWeeks', () => {
+    it('collects count consecutive weeks from firstWeek', () => {
+      const season = Season.restore({
+        id: SeasonId.of('S1'),
+        groupId: 'G1',
+        firstWeek: '2026-W48',
+        count: 3,
+        memberIds: [],
+        pauseWeeks: [],
+      });
+
+      expect(season.playWeeks.map(String)).toEqual([
+        '2026-W48',
+        '2026-W49',
+        '2026-W50',
+      ]);
+    });
+
+    it('skips paused weeks and still collects count weeks', () => {
+      const season = Season.restore({
+        id: SeasonId.of('S1'),
+        groupId: 'G1',
+        firstWeek: '2026-W48',
+        count: 3,
+        memberIds: [],
+        pauseWeeks: ['2026-W49'],
+      });
+
+      expect(season.playWeeks.map(String)).toEqual([
+        '2026-W48',
+        '2026-W50',
+        '2026-W51',
+      ]);
+    });
+  });
+
+  describe('playedCount', () => {
+    const w = (value: string) => WeekOf.parse(value);
     const season = Season.restore({
       id: SeasonId.of('S1'),
       groupId: 'G1',
@@ -143,20 +183,40 @@ describe('Season', () => {
       pauseWeeks: ['2026-W49'],
     });
 
-    expect(season.playedCount(new Date('2026-11-25T04:00:00Z'))).toBe(0);
-    expect(season.playedCount(new Date('2026-11-30T04:00:00Z'))).toBe(1);
-  });
-
-  it('get playedCount excluding pause weeks', () => {
-    const season = Season.restore({
-      id: SeasonId.of('S1'),
-      groupId: 'G1',
-      firstWeek: '2026-W48',
-      count: 12,
-      memberIds: ['P1'],
-      pauseWeeks: ['2026-W48'],
+    it('is 0 before the season starts', () => {
+      expect(season.playedCount(w('2026-W47'))).toBe(0);
     });
 
-    expect(season.playedCount(new Date('2026-11-30T04:00:00Z'))).toBe(0);
+    it('is 0 in the first week (not played yet)', () => {
+      expect(season.playedCount(w('2026-W48'))).toBe(0);
+    });
+
+    it('counts the first week once the current week moves on', () => {
+      // 週三打完、週四起目前場次是下週：呼叫端會傳 sessionWeekFor(週四) = W49
+      expect(season.playedCount(w('2026-W49'))).toBe(1);
+    });
+
+    it('does not count paused weeks', () => {
+      // W48 打過、W49 暫停
+      expect(season.playedCount(w('2026-W50'))).toBe(1);
+      expect(season.playedCount(w('2026-W51'))).toBe(2);
+    });
+
+    it('is capped at count after the season ends', () => {
+      expect(season.playedCount(w('2027-W30'))).toBe(12);
+    });
+
+    it('does not count a paused first week', () => {
+      const pausedFirst = Season.restore({
+        id: SeasonId.of('S1'),
+        groupId: 'G1',
+        firstWeek: '2026-W48',
+        count: 12,
+        memberIds: ['P1'],
+        pauseWeeks: ['2026-W48'],
+      });
+
+      expect(pausedFirst.playedCount(w('2026-W49'))).toBe(0);
+    });
   });
 });
