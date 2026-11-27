@@ -157,4 +157,24 @@ describe('CancelAttendanceUseCase', () => {
     expect(result.status).toBe('canceled');
     expect(result.roster).toEqual([]);
   });
+
+  it('returns remain roster after canceling', async () => {
+    useCase = new CancelAttendanceUseCase(
+      InMemorySessionRepository.with(
+        Session.restore({
+          id: SessionId.of('G1', WeekOf.parse('2026-W48')),
+          attendances: [
+            Attendance.of(memberPlayer.id, NOW),
+            Attendance.of(guestPlayer.id, NOW),
+          ],
+        }),
+      ),
+      InMemoryPlayerRepository.with(memberPlayer, guestPlayer),
+    );
+
+    const result = await useCase.execute(input('self'));
+
+    expect(result.status).toBe('canceled');
+    expect(result.roster).toEqual([guestPlayer.displayName]);
+  });
 });
