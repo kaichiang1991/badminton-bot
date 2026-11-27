@@ -20,7 +20,7 @@ export class CurrentSessionResolver {
 
   async resolve(groupId: string, now: Date): Promise<CurrentSession> {
     const week = PLAY_SCHEDULE.sessionWeekFor(now);
-    let sessionId = SessionId.of(groupId, week);
+    const sessionId = SessionId.of(groupId, week);
     const session =
       (await this.sessionRepository.findById(sessionId)) ??
       Session.open(sessionId, now);
