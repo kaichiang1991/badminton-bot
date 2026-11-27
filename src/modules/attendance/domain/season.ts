@@ -7,7 +7,11 @@ import {
   SeasonOpened,
   SeasonWeekPaused,
 } from './season-events.js';
-import { AlreadySeasonMemberError, CannotPauseError } from './season-errors.js';
+import {
+  AlreadySeasonMemberError,
+  CannotPauseError,
+  CannotResumeError,
+} from './season-errors.js';
 
 /**
  * 季：群組租場地的一段期間，從 firstWeek 起涵蓋 count 個非暫停的打球週。
@@ -169,6 +173,16 @@ export class Season extends AggregateRoot<SeasonId> {
   private requireNotPaused(week: WeekOf): void {
     if (this.isPaused(week)) {
       throw new CannotPauseError(week.toString(), 'already-paused');
+    }
+  }
+
+  resume(week: WeekOf, currentWeek: WeekOf, now: Date): void {
+    this.requirePaused(week);
+  }
+
+  private requirePaused(week: WeekOf) {
+    if (!this.isPaused(week)) {
+      throw new CannotResumeError(week.toString(), 'not-paused');
     }
   }
 }
