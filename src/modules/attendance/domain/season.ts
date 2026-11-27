@@ -153,14 +153,16 @@ export class Season extends AggregateRoot<SeasonId> {
     // 先查 already-paused：已暫停的週不在 playWeeks 裡，否則會被判成 not-a-play-week
     this.requireNotPaused(week);
     this.requirePlayWeek(week);
-    if (this.isAlreadyPlayed(week, currentWeek))
+    if (this.isAlreadyPlayed(week, currentWeek)) {
       throw new CannotPauseError(week.toString(), 'already-played');
+    }
 
     this._pausedWeeks.push(week);
     this.record(new SeasonWeekPaused(this.id.value, week.toString(), now));
   }
 
-  private isAlreadyPlayed(week: WeekOf, currentWeek: WeekOf) {
+  /** 打球週早於目前場次週 = 已經打過。 */
+  private isAlreadyPlayed(week: WeekOf, currentWeek: WeekOf): boolean {
     return week.isBefore(currentWeek);
   }
 
@@ -176,6 +178,7 @@ export class Season extends AggregateRoot<SeasonId> {
     }
   }
 
+  /** 恢復暫停的週：必須是已暫停、還沒打（不早於 currentWeek）的週。 */
   resume(week: WeekOf, currentWeek: WeekOf, now: Date): void {
     this.requirePaused(week);
     if (this.isAlreadyPlayed(week, currentWeek)) {
@@ -186,7 +189,7 @@ export class Season extends AggregateRoot<SeasonId> {
     this.record(new SeasonWeekResumed(this.id.value, week.toString(), now));
   }
 
-  private requirePaused(week: WeekOf) {
+  private requirePaused(week: WeekOf): void {
     if (!this.isPaused(week)) {
       throw new CannotResumeError(week.toString(), 'not-paused');
     }

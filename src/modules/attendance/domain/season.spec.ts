@@ -12,7 +12,8 @@ import {
   AlreadySeasonMemberError,
   CannotPauseError,
   CannotResumeError,
-  CannotResumeReason,
+  type CannotPauseReason,
+  type CannotResumeReason,
 } from './season-errors.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z');
@@ -375,7 +376,7 @@ describe('Season', () => {
     const expectCannotPause = (
       week: string,
       currentWeek: string,
-      reason: string,
+      reason: CannotPauseReason,
     ): void => {
       const error = thrownBy(() => season.pause(w(week), w(currentWeek), NOW));
 
@@ -439,7 +440,7 @@ describe('Season', () => {
       week: string,
       currentWeek: string,
       reason: CannotResumeReason,
-    ) => {
+    ): void => {
       const error = thrownBy(() => season.resume(w(week), w(currentWeek), NOW));
 
       expect(error).toBeInstanceOf(CannotResumeError);
@@ -461,7 +462,7 @@ describe('Season', () => {
       expectCannotResume('2026-W48', '2026-W49', 'already-played');
     });
 
-    it('resumes a paused week, pushes lastWeek back and records the event', () => {
+    it('resumes a paused week, pulls lastWeek forward and records the event', () => {
       const weekToResume = w('2026-W48');
       season.resume(weekToResume, w('2026-W48'), NOW);
 
@@ -471,6 +472,24 @@ describe('Season', () => {
       const events = season.pullEvents();
       expect(events).toHaveLength(1);
       expect(events[0]).toBeInstanceOf(SeasonWeekResumed);
+      expect(events[0]).toMatchObject({
+        seasonId: 'S1',
+        week: '2026-W48',
+        occurredAt: NOW,
+      });
+    });
+
+    it('resumes an upcoming paused week', () => {
+      // W48、W50 暫停 → 打球週 W49、W51、W52
+      const twoPaused = seasonWith({
+        count: 3,
+        paused: ['2026-W48', '2026-W50'],
+      });
+
+      twoPaused.resume(w('2026-W50'), w('2026-W49'), NOW);
+
+      expect(twoPaused.pausedWeeks.map(String)).toEqual(['2026-W48']);
+      expect(twoPaused.lastWeek.toString()).toBe('2026-W51');
     });
   });
 });

@@ -38,8 +38,9 @@
   - `roster` getter：回傳依 `registeredAt` 排序的 `Attendance` copy，外部改不到內部狀態
   - `restore({ id, attendances })`：從 repository 還原，不驗證、不記錄事件，傳入的陣列會複製一份
 - `domain/season-id.ts`：`SeasonId`，跟 `PlayerId` 一樣只包裝字串、空白丟錯；不用 `groupId + firstWeek` 組成（`reschedule` 會改 `firstWeek`）
-- `domain/season-events.ts`：`SeasonOpened`（`seasonId`、`groupId`、`firstWeek` 字串、`count`）
-- `domain/season.ts`：`Season` 聚合根（骨架；`addMember`、`pause` / `resume`、`reschedule` 是 Step 3、4）
+- `domain/season-events.ts`：`SeasonOpened`（`seasonId`、`groupId`、`firstWeek` 字串、`count`）、`SeasonMemberAdded`、`SeasonWeekPaused`、`SeasonWeekResumed`（`week` 是字串）
+- `domain/season-errors.ts`：`AlreadySeasonMemberError`（帶 `playerId`）、`CannotPauseError`、`CannotResumeError`（帶 `week` 與 `reason`，`reason` 是字面值 union，`line` 之後依原因 `switch` 決定回覆）
+- `domain/season.ts`：`Season` 聚合根（`reschedule` 是 Step 4）
   - `open({ id, groupId, firstWeek, count, now })`：`groupId` 不能空白、`count` 必須是 ≥ 1 的整數，記錄 `SeasonOpened`
   - `restore({ id, groupId, firstWeek, count, memberIds, pausedWeeks })`：不驗證、不記錄事件，陣列複製一份
   - 只存 `firstWeek`、`count`、`memberIds`、`pausedWeeks`，其餘推算：
@@ -49,6 +50,10 @@
     - `playedCount(currentWeek)`：`playWeeks` 中早於 `currentWeek` 的數量，最多 `count`
   - 方法收 `currentWeek: WeekOf`，不收 `now`：`currentWeek` 由呼叫端用 `PLAY_SCHEDULE.sessionWeekFor(now)` 算，domain 不碰時區
   - 對外回傳的陣列都是 copy
+  - `addMember(playerId, now)`：已是成員丟 `AlreadySeasonMemberError`，記錄 `SeasonMemberAdded`。「季租成員要有 LINE 帳號」不在這裡檢查（`Season` 只認得 `PlayerId`），由 3-3 的 use case 保證
+  - `pause(week, currentWeek, now)`：依序檢查 `already-paused` → `not-a-play-week` → `already-played`（已暫停的週不在 `playWeeks`，要先查），記錄 `SeasonWeekPaused`；`week` 等於 `currentWeek` 可以暫停（還沒打）
+  - `resume(week, currentWeek, now)`：`not-paused` → `already-played`，記錄 `SeasonWeekResumed`
+  - 都是先檢查再修改：丟錯時狀態不變、不記錄事件
 - `domain/play-schedule.ts`：`PlaySchedule` 值物件與 `PLAY_SCHEDULE`（寫死週三），`sessionWeekFor(now)` 算目前場次的週，`playDateOf(week)` 算那一週的打球日（`YYYY-MM-DD`，底層是 `WeekOf.dateOf(isoWeekday)`）
 - `domain/ports/`：`PlayerRepository`（`findByGroupAndLineUserId`、`findUnlinkedByName`、`findAllByIds`、`save`）、`SessionRepository`（`findById`、`save`）
 - `infrastructure/`：`InMemoryPlayerRepository`、`InMemorySessionRepository`（`empty()` / `with(...)`，測試也直接用它們當 fake）、`UuidPlayerIdGenerator`
@@ -210,7 +215,7 @@ infrastructure/in-memory-roster.query.ts   ← 用 SessionRepository + PlayerRep
 |---|---|---|---|
 | 1 | `domain/week-of.ts` | `WeekOf` 加比較：`compareTo`、`isBefore` | ✅ |
 | 2 | `domain/season*.ts` | `Season` 骨架：`open`、`restore`、推算 `playWeeks` / `lastWeek` / `isPlayWeek` / `playedCount` | ✅ |
-| 3 | `domain/season.ts` | `addMember`、`pause` / `resume` 與不變條件 | |
+| 3 | `domain/season.ts` | `addMember`、`pause` / `resume` 與不變條件 | ✅ |
 | 4 | `domain/season.ts` | `reschedule`：第一場打之前才能改 | |
 | 5 | `domain/ports` + `infrastructure` + `application/ports` | `SeasonRepository`（`findCurrent`、`save`）、in-memory 實作、`SeasonIdGenerator` | |
 | 6 | `domain/session.ts` | `Session.open(id, openAt, seasonMemberIds = [])`：開場時依序報名季租成員 | |

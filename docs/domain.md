@@ -155,9 +155,9 @@ attendance (bounded context)
 - 行為：
   - `open(...)`：開季
   - `reschedule(firstWeek, count, currentWeek, now)`：第一場打之前可以重下 `/season` 覆蓋，保留成員與暫停；之後丟錯
-  - `addMember(playerId)`：已經是成員就丟錯（或回已加入）
-  - `pause(week, now)`：必須是季內、還沒打（≥ 目前場次週）、還沒暫停的打球週
-  - `resume(week, now)`：必須是已暫停、還沒打的週
+  - `addMember(playerId, now)`：已經是成員丟 `AlreadySeasonMemberError`
+  - `pause(week, currentWeek, now)`：必須是季內、還沒打（≥ `currentWeek`）、還沒暫停的打球週；否則丟 `CannotPauseError`（`already-paused` / `not-a-play-week` / `already-played`）
+  - `resume(week, currentWeek, now)`：必須是已暫停、還沒打的週；否則丟 `CannotResumeError`（`not-paused` / `already-played`）
 - 不變條件：`count ≥ 1`；同一群組同時只有一季：目前這一季的最後一場打完之前，`/season` 不能建新的季（只能在第一場前覆蓋）
 - 季外（沒有目前這一季）：沒有自動報名、不能暫停，只有臨打 `+1`
 - 為什麼放在 `attendance` 而不是獨立 context：成員是 `PlayerId`、開場要帶季租名單、暫停影響場次，三者都和 Player / Session 綁在一起；拆開只會多出互相呼叫的 port。之後做 `billing` 有需要再拆
