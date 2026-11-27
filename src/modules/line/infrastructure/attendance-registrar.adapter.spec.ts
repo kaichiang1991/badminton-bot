@@ -24,15 +24,17 @@ describe('AttendanceRegistrarAdapter', () => {
   let adapter: AttendanceRegistrarAdapter;
 
   beforeEach(() => {
+    // register 和 cancel 要共用同一份 repository，取消才看得到報名開的場次
     const players = InMemoryPlayerRepository.empty();
+    const sessions = InMemorySessionRepository.empty();
     adapter = new AttendanceRegistrarAdapter(
       new FindMemberUseCase(players),
       new RegisterAttendanceUseCase(
-        InMemorySessionRepository.empty(),
+        sessions,
         players,
         new FixedPlayerIdGenerator(),
       ),
-      new CancelAttendanceUseCase(InMemorySessionRepository.empty(), players),
+      new CancelAttendanceUseCase(sessions, players),
     );
   });
 
@@ -109,6 +111,63 @@ describe('AttendanceRegistrarAdapter', () => {
       });
 
       await expect(adapter.findMemberName('C123', '阿華')).resolves.toBeNull();
+    });
+  });
+
+  describe('cancelSelf', () => {
+    const cancelSelf = (lineUserId: string) =>
+      adapter.cancelSelf({ groupId: 'C123', lineUserId, now: NOW });
+
+    it('cancels a registered member and returns the remaining roster', async () => {
+      await self('U1', '小明');
+      await self('U2', '阿華');
+
+      await expect(cancelSelf('U1')).resolves.toEqual({
+        status: 'canceled',
+        playerName: '小明',
+        playDate: '2026-11-25',
+        roster: ['阿華'],
+      });
+    });
+
+    it('reports not-registered with a null name for an unknown member', async () => {
+      await expect(cancelSelf('U1')).resolves.toEqual({
+        status: 'not-registered',
+        playerName: null,
+        playDate: '2026-11-25',
+        roster: [],
+      });
+    });
+  });
+
+  describe('cancelGuest', () => {
+    const cancelGuest = (guestName: string) =>
+      adapter.cancelGuest({ groupId: 'C123', guestName, now: NOW });
+
+    it('cancels a registered guest', async () => {
+      await adapter.registerGuest({
+        groupId: 'C123',
+        guestName: '阿華',
+        now: NOW,
+      });
+
+      await expect(cancelGuest('阿華')).resolves.toEqual({
+        status: 'canceled',
+        playerName: '阿華',
+        playDate: '2026-11-25',
+        roster: [],
+      });
+    });
+
+    it('reports not-registered with the given name for an unknown guest', async () => {
+      await self('U1', '小明');
+
+      await expect(cancelGuest('阿華')).resolves.toEqual({
+        status: 'not-registered',
+        playerName: '阿華',
+        playDate: '2026-11-25',
+        roster: ['小明'],
+      });
     });
   });
 });

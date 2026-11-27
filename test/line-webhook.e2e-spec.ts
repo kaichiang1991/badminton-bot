@@ -12,11 +12,11 @@ function sign(body: string): string {
   return createHmac('sha256', SECRET).update(body).digest('base64');
 }
 
-function groupText(text: string, webhookEventId = 'EVT1') {
+function groupText(text: string, webhookEventId = 'EVT1', groupId = 'C123') {
   return {
     type: 'message',
     timestamp: Date.now(),
-    source: { type: 'group', groupId: 'C123', userId: 'U456' },
+    source: { type: 'group', groupId, userId: 'U456' },
     mode: 'active',
     webhookEventId,
     deliveryContext: { isRedelivery: false },
@@ -105,5 +105,33 @@ describe('POST /webhook (e2e)', () => {
     await post(webhookBody(groupText('ping', 'A'), groupText('ping', 'B'))).expect(200);
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  /**
+   * 走真的 conversation + attendance（in-memory），確認 LineModule 的綁定接得起來。
+   * 只用代報：本人 +1 會打 LINE profile API，fetch mock 回的 {} 沒有 displayName。
+   * attendance 的 in-memory repository 是 useValue，同一個 process 內跨 app 實例共用，
+   * 所以用獨立的 groupId 避免被其他測試的資料影響。打球日依執行當天而定，只比對名單。
+   */
+  it('registers and cancels a guest through +1 / -1', async () => {
+    const groupId = 'C-E2E-CANCEL';
+    const replyText = (call: number) =>
+      (JSON.parse(fetchMock.mock.calls[call][1]?.body as string) as {
+        messages: { text: string }[];
+      }).messages[0].text;
+
+    await post(
+      webhookBody(
+        groupText('+1 小明', 'R1', groupId),
+        groupText('+1 阿華', 'R2', groupId),
+        groupText('-1 小明', 'R3', groupId),
+        groupText('-1 小明', 'R4', groupId),
+      ),
+    ).expect(200);
+
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(replyText(1)).toMatch(/\n1\. 小明\n2\. 阿華$/);
+    expect(replyText(2)).toMatch(/^\d{4}\/\d{2}\/\d{2}\n1\. 阿華$/);
+    expect(replyText(3)).toMatch(/^小明 不在名單上！\n\d{4}\/\d{2}\/\d{2}\n1\. 阿華$/);
   });
 });

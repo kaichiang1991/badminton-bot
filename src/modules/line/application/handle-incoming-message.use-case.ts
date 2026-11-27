@@ -57,7 +57,6 @@ export class HandleIncomingMessageUseCase implements UseCase<
     }
   }
 
-  // TODO: cancel
   private async onTextMessage(event: TextMessageReceived): Promise<void> {
     const command = this.messageInterpreter.interpret(event.text);
     if (command) {
