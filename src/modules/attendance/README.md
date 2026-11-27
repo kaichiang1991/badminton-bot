@@ -24,11 +24,11 @@
 - `domain/attendance.ts`：`Attendance` entity，一筆報名（`playerId` + `registeredAt`），身分是 `playerId`；只能透過 `Session` 建立與移除
 - `domain/session-errors.ts`：`AlreadyRegisteredError`、`NotRegisteredError`，具名 class 並帶 `playerId`（application 層用 instanceof 分辨來決定回覆文字）
 - `domain/player.ts`：`Player` 聚合根（`rename` 暫緩，其餘完成）
-  - `createMember({ id, groupId, displayName, lineUserId, now })`、`createGuest({ id, groupId, displayName, now })`，都記錄 `PlayerCreated`
+  - `createWithLineUser({ id, groupId, displayName, lineUserId, now })`、`createByName({ id, groupId, displayName, now })`，都記錄 `PlayerCreated`
   - `restore({ id, groupId, displayName, lineUserId })`：從 repository 還原，不驗證、不記錄事件
-  - `linkLineUser(lineUserId, now)`：guest 綁定 LINE 帳號，記錄 `PlayerLinkedToLine`；已綁定或空白 `lineUserId` 丟錯
+  - `linkLineUser(lineUserId, now)`：只有名字的球員綁定 LINE 帳號，記錄 `PlayerLinkedToLine`；已綁定或空白 `lineUserId` 丟錯
   - `displayName` trim 後不能空白；`groupId`、`lineUserId` 不能空白但照原樣存
-  - `type` 由 `lineUserId` 推導（`null` 是 `guest`），不另外存
+  - 沒有 `type`：有沒有 `lineUserId` 只決定識別方式，和季租無關（見 `docs/domain.md` §2）
 
 - `domain/session.ts`：`Session` 聚合根
   - `Session.open(sessionId, openAt)`：記錄 `SessionOpened`
@@ -44,7 +44,7 @@
 - `application/register-attendance.use-case.ts`：`RegisterAttendanceUseCase`
   - `RegisterAttendanceInput.self({ groupId, lineUserId, displayName, now })` / `.guest({ groupId, guestName, now })`
   - 報名對象放在 `target`（discriminated union，`kind: 'self' | 'guest'`），`switch` / `if` 判斷 `kind` 後 TypeScript 會收窄型別，不需要 `!`；`CancelAttendanceInput` 同樣形狀，但 self 不帶名字
-  - self 用 `findByGroupAndLineUserId`、guest 用 `findGuestByName` 找 Player，找不到才 `createMember` / `createGuest` 並存檔（既有的不重存）
+  - self 用 `findByGroupAndLineUserId`、guest 用 `findGuestByName` 找 Player，找不到才 `createWithLineUser` / `createByName` 並存檔（既有的不重存）
   - `PLAY_SCHEDULE.sessionWeekFor(now)` 算 `SessionId`，找不到就 `Session.open`
   - 回傳 `RegisterAttendanceResult`：`{ status: 'registered' | 'already-registered', playerName, position, playDate, roster }`，`playDate` 是報名那一場的打球日（台北日期 `YYYY-MM-DD`），`roster` 是整場名單的名字（依報名時間排序，兩種 status 都帶；session 裡的人找不到 `Player` 時丟錯）；`AlreadyRegisteredError` 在 use case 內轉成 `already-registered`，此時不存 session（`register` 先檢查再修改，session 沒變）
   - `playerName` 用 repository 裡的名字，不是這次 input 的名字（`rename` 還沒做）
@@ -175,7 +175,7 @@ infrastructure/in-memory-roster.query.ts   ← 用 SessionRepository + PlayerRep
 ### 報名對象的 displayName
 
 - `+1`（本人，`member`）：LINE 的群組成員 profile API 取得的 displayName，只有 Player 不存在時才查；由 `line` 協調（`FindMemberUseCase` → profile API → `RegisterAttendanceUseCase`），`attendance` 不認識 LINE
-- `+1 小明`（代報，`guest`）：用訊息裡的名字，`findGuestByName` 找不到就 `Player.createGuest`
+- `+1 小明`（代報，`guest`）：用訊息裡的名字，`findGuestByName` 找不到就 `Player.createByName`
 - 已知問題：guest 名字和 member 同名時會是兩個 Player
 
 ## infrastructure/

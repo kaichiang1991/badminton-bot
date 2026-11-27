@@ -1,5 +1,4 @@
 import type { DomainEvent } from '../../../shared/domain/index.js';
-import type { PlayerType } from './player-type.js';
 
 /**
  * Player 的領域事件。欄位只放字串、不放 PlayerId 等 VO：
@@ -11,7 +10,6 @@ export class PlayerCreated implements DomainEvent {
   constructor(
     readonly playerId: string,
     readonly groupId: string,
-    readonly playerType: PlayerType,
     readonly occurredAt: Date,
   ) {}
 }

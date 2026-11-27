@@ -5,8 +5,8 @@ import { Player } from './player.js';
 describe('Player', () => {
   const now = new Date('2026-11-25T04:00:00Z');
 
-  it('create member', () => {
-    const player = Player.createMember({
+  it('creates a player with a LINE user', () => {
+    const player = Player.createWithLineUser({
       id: PlayerId.of('P1'),
       groupId: 'G1',
       displayName: 'Kai',
@@ -18,11 +18,10 @@ describe('Player', () => {
     expect(player.groupId).toBe('G1');
     expect(player.displayName).toBe('Kai');
     expect(player.lineUserId).toBe('U1');
-    expect(player.type).toBe('member');
   });
 
-  it('create guest', () => {
-    const player = Player.createGuest({
+  it('creates a player by name', () => {
+    const player = Player.createByName({
       id: PlayerId.of('P1'),
       groupId: 'G1',
       displayName: 'Kai',
@@ -33,10 +32,9 @@ describe('Player', () => {
     expect(player.groupId).toBe('G1');
     expect(player.displayName).toBe('Kai');
     expect(player.lineUserId).toBeNull();
-    expect(player.type).toBe('guest');
   });
 
-  it('restores a member', () => {
+  it('restores a player with a LINE user', () => {
     const player = Player.restore({
       id: PlayerId.of('P1'),
       groupId: 'G1',
@@ -48,11 +46,10 @@ describe('Player', () => {
     expect(player.groupId).toBe('G1');
     expect(player.displayName).toBe('Kai');
     expect(player.lineUserId).toBe('U1');
-    expect(player.type).toBe('member');
     expect(player.pullEvents()).toEqual([]);
   });
 
-  it('restores a guest', () => {
+  it('restores a player without a LINE user', () => {
     const player = Player.restore({
       id: PlayerId.of('P2'),
       groupId: 'G1',
@@ -61,12 +58,11 @@ describe('Player', () => {
     });
 
     expect(player.lineUserId).toBeNull();
-    expect(player.type).toBe('guest');
     expect(player.pullEvents()).toEqual([]);
   });
 
   describe('link LINE user', () => {
-    const guest = () =>
+    const unlinked = () =>
       Player.restore({
         id: PlayerId.of('P1'),
         groupId: 'G1',
@@ -74,13 +70,12 @@ describe('Player', () => {
         lineUserId: null,
       });
 
-    it('links a guest and records PlayerLinkedToLine', () => {
-      const player = guest();
+    it('links a player and records PlayerLinkedToLine', () => {
+      const player = unlinked();
 
       player.linkLineUser('U1', now);
 
       expect(player.lineUserId).toBe('U1');
-      expect(player.type).toBe('member');
       const events = player.pullEvents();
       expect(events).toHaveLength(1);
       expect(events[0]).toBeInstanceOf(PlayerLinkedToLine);
@@ -92,7 +87,7 @@ describe('Player', () => {
     });
 
     it('rejects a player already linked to a LINE account', () => {
-      const player = guest();
+      const player = unlinked();
       player.linkLineUser('U1', now);
 
       expect(() => player.linkLineUser('U2', now)).toThrow(
@@ -102,19 +97,19 @@ describe('Player', () => {
     });
 
     it.each(['', '   '])('rejects blank lineUserId %j', (lineUserId) => {
-      const player = guest();
+      const player = unlinked();
 
       expect(() => player.linkLineUser(lineUserId, now)).toThrow(
         'lineUserId cannot be empty',
       );
-      expect(player.type).toBe('guest');
+      expect(player.lineUserId).toBeNull();
       expect(player.pullEvents()).toEqual([]);
     });
   });
 
   describe('events', () => {
-    it('records PlayerCreated when creating a member', () => {
-      const player = Player.createMember({
+    it('records PlayerCreated when creating with a LINE user', () => {
+      const player = Player.createWithLineUser({
         id: PlayerId.of('P1'),
         groupId: 'G1',
         displayName: 'Kai',
@@ -128,13 +123,12 @@ describe('Player', () => {
       expect(events[0]).toMatchObject({
         playerId: 'P1',
         groupId: 'G1',
-        playerType: 'member',
         occurredAt: now,
       });
     });
 
-    it('records PlayerCreated when creating a guest', () => {
-      const player = Player.createGuest({
+    it('records PlayerCreated when creating by name', () => {
+      const player = Player.createByName({
         id: PlayerId.of('P2'),
         groupId: 'G1',
         displayName: '小明',
@@ -147,13 +141,12 @@ describe('Player', () => {
       expect(events[0]).toMatchObject({
         playerId: 'P2',
         groupId: 'G1',
-        playerType: 'guest',
         occurredAt: now,
       });
     });
 
     it('clears events once pulled', () => {
-      const player = Player.createGuest({
+      const player = Player.createByName({
         id: PlayerId.of('P2'),
         groupId: 'G1',
         displayName: '小明',
@@ -166,10 +159,10 @@ describe('Player', () => {
   });
 
   describe('validation', () => {
-    const member = (
-      overrides: Partial<Parameters<typeof Player.createMember>[0]> = {},
+    const withLineUser = (
+      overrides: Partial<Parameters<typeof Player.createWithLineUser>[0]> = {},
     ) =>
-      Player.createMember({
+      Player.createWithLineUser({
         id: PlayerId.of('P1'),
         groupId: 'G1',
         displayName: 'Kai',
@@ -177,10 +170,10 @@ describe('Player', () => {
         now,
         ...overrides,
       });
-    const guest = (
-      overrides: Partial<Parameters<typeof Player.createGuest>[0]> = {},
+    const byName = (
+      overrides: Partial<Parameters<typeof Player.createByName>[0]> = {},
     ) =>
-      Player.createGuest({
+      Player.createByName({
         id: PlayerId.of('P1'),
         groupId: 'G1',
         displayName: 'Kai',
@@ -189,28 +182,28 @@ describe('Player', () => {
       });
 
     it('trims displayName', () => {
-      expect(member({ displayName: '  Kai  ' }).displayName).toBe('Kai');
-      expect(guest({ displayName: '  Kai  ' }).displayName).toBe('Kai');
+      expect(withLineUser({ displayName: '  Kai  ' }).displayName).toBe('Kai');
+      expect(byName({ displayName: '  Kai  ' }).displayName).toBe('Kai');
     });
 
     it.each(['', '   '])('rejects blank displayName %j', (displayName) => {
-      expect(() => member({ displayName })).toThrow(
+      expect(() => withLineUser({ displayName })).toThrow(
         'displayName cannot be empty',
       );
-      expect(() => guest({ displayName })).toThrow(
+      expect(() => byName({ displayName })).toThrow(
         'displayName cannot be empty',
       );
     });
 
     it.each(['', '   '])('rejects blank groupId %j', (groupId) => {
-      expect(() => member({ groupId })).toThrow('groupId cannot be empty');
-      expect(() => guest({ groupId })).toThrow('groupId cannot be empty');
+      expect(() => withLineUser({ groupId })).toThrow('groupId cannot be empty');
+      expect(() => byName({ groupId })).toThrow('groupId cannot be empty');
     });
 
     it.each(['', '   '])(
-      'rejects blank lineUserId %j for a member',
+      'rejects blank lineUserId %j when creating with a LINE user',
       (lineUserId) => {
-        expect(() => member({ lineUserId })).toThrow(
+        expect(() => withLineUser({ lineUserId })).toThrow(
           'lineUserId cannot be empty',
         );
       },

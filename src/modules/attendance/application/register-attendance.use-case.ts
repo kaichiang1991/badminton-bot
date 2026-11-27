@@ -49,7 +49,7 @@ export class RegisterAttendanceUseCase implements UseCase<
       );
       player =
         existing ??
-        Player.createMember({
+        Player.createWithLineUser({
           id: this.playerIdGenerator.next(),
           groupId: input.groupId,
           displayName: target.displayName,
@@ -63,7 +63,7 @@ export class RegisterAttendanceUseCase implements UseCase<
       );
       player =
         existing ??
-        Player.createGuest({
+        Player.createByName({
           id: this.playerIdGenerator.next(),
           groupId: input.groupId,
           displayName: target.name,

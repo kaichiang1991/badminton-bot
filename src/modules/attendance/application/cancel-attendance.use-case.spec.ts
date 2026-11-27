@@ -28,14 +28,14 @@ const sessionWithNoRoster = Session.open(
   SessionId.of('G1', WeekOf.parse('2026-W48')),
   NOW,
 );
-const memberPlayer = Player.createMember({
+const memberPlayer = Player.createWithLineUser({
   id: PlayerId.of('P1'),
   groupId: 'G1',
   displayName: 'Member',
   lineUserId: 'L1',
   now: NOW,
 });
-const guestPlayer = Player.createGuest({
+const guestPlayer = Player.createByName({
   id: PlayerId.of('P2'),
   groupId: 'G1',
   displayName: 'Guest',

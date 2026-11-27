@@ -1,7 +1,6 @@
 import { AggregateRoot } from '../../../shared/domain/index.js';
 import { PlayerCreated, PlayerLinkedToLine } from './player-events.js';
 import { PlayerId } from './player-id.js';
-import type { PlayerType } from './player-type.js';
 
 export class Player extends AggregateRoot<PlayerId> {
   private constructor(
@@ -13,7 +12,7 @@ export class Player extends AggregateRoot<PlayerId> {
     super(id);
   }
 
-  static createMember(params: {
+  static createWithLineUser(params: {
     id: PlayerId;
     groupId: string;
     displayName: string;
@@ -30,7 +29,7 @@ export class Player extends AggregateRoot<PlayerId> {
     return player;
   }
 
-  static createGuest(params: {
+  static createByName(params: {
     id: PlayerId;
     groupId: string;
     displayName: string;
@@ -78,12 +77,8 @@ export class Player extends AggregateRoot<PlayerId> {
     return this._lineUserId;
   }
 
-  get type(): PlayerType {
-    return this._lineUserId !== null ? 'member' : 'guest';
-  }
-
   private recordCreated(now: Date): void {
-    this.record(new PlayerCreated(this.id.value, this.groupId, this.type, now));
+    this.record(new PlayerCreated(this.id.value, this.groupId, now));
   }
 
   linkLineUser(lineUserId: string, now: Date): void {
