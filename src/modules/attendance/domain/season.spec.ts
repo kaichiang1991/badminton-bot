@@ -7,6 +7,21 @@ const NOW = new Date('2026-11-25T04:00:00Z');
 const w = (value: string) => WeekOf.parse(value);
 const p = (value: string) => PlayerId.of(value);
 
+/** 每個測試自己建一季，避免共用的 season 被前一個測試改到。 */
+const seasonWith = (params: {
+  firstWeek?: string;
+  count?: number;
+  paused?: string[];
+} = {}) =>
+  Season.restore({
+    id: SeasonId.of('S1'),
+    groupId: 'G1',
+    firstWeek: w(params.firstWeek ?? '2026-W48'),
+    count: params.count ?? 3,
+    memberIds: [],
+    pauseWeeks: (params.paused ?? []).map((value) => w(value)),
+  });
+
 describe('Season', () => {
   it('opens a season with no date provided', () => {
     const season = Season.open({
@@ -154,74 +169,64 @@ describe('Season', () => {
     });
   });
 
-  it('pauses one week and isPaused() correct', () => {
-    const season = Season.restore({
-      id: SeasonId.of('S1'),
-      groupId: 'G1',
-      firstWeek: w('2026-W48'),
-      count: 12,
-      memberIds: [p('P1')],
-      pauseWeeks: [],
-    });
-
-    season.pause(w('2026-W49'));
-
-    expect(season.isPaused(w('2026-W48'))).toBe(false);
-    expect(season.isPaused(w('2026-W49'))).toBe(true);
-  });
-
   describe('lastWeek', () => {
-    const season = Season.open({
-      id: SeasonId.of('S1'),
-      groupId: 'G1',
-      firstWeek: WeekOf.parse('2026-W48'),
-      count: 3,
-      now: NOW,
+    it('is firstWeek when count is 1', () => {
+      expect(seasonWith({ count: 1 }).lastWeek.toString()).toBe('2026-W48');
     });
 
-    it('shows last week when season has opened', () => {
-      expect(season.lastWeek.toString()).toBe('2026-W50');
+    it('is count - 1 weeks after firstWeek without pauses', () => {
+      expect(seasonWith({ count: 3 }).lastWeek.toString()).toBe('2026-W50');
     });
 
-    it('delay by pauseWeeks', () => {
-      season.pause(w('2026-W49'));
+    it('is pushed back by a paused week', () => {
+      expect(
+        seasonWith({ count: 3, paused: ['2026-W49'] }).lastWeek.toString(),
+      ).toBe('2026-W51');
+    });
 
-      expect(season.lastWeek.toString()).toBe('2026-W51');
+    it('is not a paused week when the original last week is paused', () => {
+      expect(
+        seasonWith({ count: 3, paused: ['2026-W50'] }).lastWeek.toString(),
+      ).toBe('2026-W51');
+    });
+
+    it('crosses a year boundary', () => {
+      // 2026 年有 53 週
+      expect(
+        seasonWith({ firstWeek: '2026-W52', count: 3 }).lastWeek.toString(),
+      ).toBe('2027-W01');
     });
   });
 
   describe('isPlayWeek', () => {
-    const season = Season.open({
-      id: SeasonId.of('S1'),
-      groupId: 'G1',
-      firstWeek: WeekOf.parse('2026-W48'),
-      count: 3,
-      now: NOW,
-    });
-
-    it('is true when the week is in the season', () => {
+    it('is true for weeks in the season', () => {
+      const season = seasonWith({ count: 3 });
       expect(season.isPlayWeek(w('2026-W48'))).toBe(true);
       expect(season.isPlayWeek(w('2026-W50'))).toBe(true);
     });
 
-    it('is false before first week', () => {
-      expect(season.isPlayWeek(w('2026-W47'))).toBe(false);
+    it('is false before the first week', () => {
+      expect(seasonWith({ count: 3 }).isPlayWeek(w('2026-W47'))).toBe(false);
     });
 
     it('is false after the last week', () => {
-      expect(season.isPlayWeek(w('2026-W51'))).toBe(false);
+      expect(seasonWith({ count: 3 }).isPlayWeek(w('2026-W51'))).toBe(false);
+    });
+
+    it('is false right after the only week when count is 1', () => {
+      expect(seasonWith({ count: 1 }).isPlayWeek(w('2026-W49'))).toBe(false);
     });
 
     it('is false for a paused week', () => {
-      season.pause(w('2026-W48'));
-
-      expect(season.isPlayWeek(w('2026-W48'))).toBe(false);
+      expect(
+        seasonWith({ count: 3, paused: ['2026-W48'] }).isPlayWeek(w('2026-W48')),
+      ).toBe(false);
     });
 
     it('is true for the week pushed in by a pause', () => {
-      season.pause(w('2026-W48'));
-
-      expect(season.isPlayWeek(w('2026-W51'))).toBe(true);
+      expect(
+        seasonWith({ count: 3, paused: ['2026-W48'] }).isPlayWeek(w('2026-W51')),
+      ).toBe(true);
     });
   });
 });
