@@ -27,12 +27,12 @@ export class CancelAttendanceInput {
 
   static guest(p: {
     groupId: string;
-    name: string;
+    guestName: string;
     now: Date;
   }): CancelAttendanceInput {
     return new CancelAttendanceInput(
       p.groupId,
-      { kind: 'guest', name: p.name },
+      { kind: 'guest', name: p.guestName },
       p.now,
     );
   }

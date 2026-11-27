@@ -19,7 +19,7 @@ const input = (kind: CancelAttendanceInput['target']['kind']) =>
       })
     : CancelAttendanceInput.guest({
         groupId: 'G1',
-        name: 'Guest',
+        guestName: 'Guest',
         now: NOW,
       });
 

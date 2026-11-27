@@ -62,7 +62,7 @@ export class AttendanceRegistrarAdapter extends AttendanceRegistrar {
 
   cancelGuest(p: {
     groupId: string;
-    name: string;
+    guestName: string;
     now: Date;
   }): Promise<CancelationOutcome> {
     return this.cancelAttendanceUseCase.execute(CancelAttendanceInput.guest(p));

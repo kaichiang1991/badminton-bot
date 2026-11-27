@@ -161,7 +161,7 @@ export class HandleIncomingMessageUseCase implements UseCase<
   ): Promise<CancelationOutcome> {
     return await this.attendance.cancelGuest({
       groupId: event.groupId,
-      name: guestName,
+      guestName,
       now: event.occurredAt,
     });
   }

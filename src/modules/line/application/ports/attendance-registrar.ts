@@ -40,7 +40,7 @@ export abstract class AttendanceRegistrar {
 
   abstract cancelGuest(p: {
     groupId: string;
-    name: string;
+    guestName: string;
     now: Date;
   }): Promise<CancelationOutcome>;
 }
