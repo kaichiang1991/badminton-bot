@@ -185,6 +185,9 @@ export class Season extends AggregateRoot<SeasonId> {
   resume(week: WeekOf, currentWeek: WeekOf, now: Date): void {
     this.requirePaused(week);
     this.requireNotPlayed('resume', week, currentWeek);
+
+    this._pausedWeeks = this._pausedWeeks.filter((w) => !w.equals(week));
+    this.record(new SeasonWeekPaused(this.id.value, week.toString(), now));
   }
 
   private requirePaused(week: WeekOf) {
