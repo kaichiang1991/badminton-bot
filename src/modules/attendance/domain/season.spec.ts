@@ -30,7 +30,17 @@ const seasonWith = (
     pausedWeeks: (params.paused ?? []).map((value) => w(value)),
   });
 
-const openSeason = (params: { groupId?: string; count?: number } = {}) =>
+/** 執行 fn 並回傳它丟出的錯誤；沒丟錯就讓測試失敗。只呼叫一次，才能接著檢查狀態沒變。 */
+const thrownBy = (fn: () => void): unknown => {
+  try {
+    fn();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('expected to throw');
+};
+
+const openSeason =(params: { groupId?: string; count?: number } = {}) =>
   Season.open({
     id: SeasonId.of('S1'),
     groupId: params.groupId ?? 'G1',
@@ -302,87 +312,117 @@ describe('Season', () => {
     });
   });
 
-  describe('AddMember', () => {
+  describe('addMember', () => {
     let season: Season;
     beforeEach(() => {
       season = openSeason();
       season.pullEvents();
     });
 
-    it('add a member to the season', () => {
+    it('adds a member to the season', () => {
       season.addMember(p('P1'), NOW);
 
-      expect(season.memberIds).toHaveLength(1);
-      expect(season.memberIds.map((id) => id.toString())).toEqual(['P1']);
+      expect(season.memberIds.map(String)).toEqual(['P1']);
     });
 
-    it('add a member with event', () => {
+    it('keeps members in the order they were added', () => {
+      season.addMember(p('P2'), NOW);
+      season.addMember(p('P1'), NOW);
+
+      expect(season.memberIds.map(String)).toEqual(['P2', 'P1']);
+    });
+
+    it('records SeasonMemberAdded', () => {
       season.addMember(p('P1'), NOW);
 
       const events = season.pullEvents();
       expect(events).toHaveLength(1);
       expect(events[0]).toBeInstanceOf(SeasonMemberAdded);
+      expect(events[0]).toMatchObject({
+        seasonId: 'S1',
+        playerId: 'P1',
+        occurredAt: NOW,
+      });
     });
 
-    it('add the same member twice', () => {
+    it('rejects the same member twice without changing anything', () => {
       season.addMember(p('P1'), NOW);
       season.pullEvents();
 
-      expect(() => season.addMember(p('P1'), NOW)).toThrow(
-        AlreadySeasonMemberError,
-      );
+      const error = thrownBy(() => season.addMember(p('P1'), NOW));
+
+      expect(error).toBeInstanceOf(AlreadySeasonMemberError);
+      expect(error).toMatchObject({ playerId: 'P1' });
+      expect(season.memberIds.map(String)).toEqual(['P1']);
+      expect(season.pullEvents()).toEqual([]);
     });
   });
 
   describe('pause', () => {
+    // W48 已暫停 → 打球週是 W49、W50、W51
     let season: Season;
 
     beforeEach(() => {
       season = seasonWith({ count: 3, paused: ['2026-W48'] });
     });
 
-    it('throws already pause error', () => {
-      expect(() => season.pause(w('2026-W48'), w('2026-W48'), NOW)).toThrow(
-        CannotPauseError,
-      );
-      expect(() => season.pause(w('2026-W48'), w('2026-W48'), NOW)).toThrow(
-        expect.objectContaining({
-          reason: 'already-paused',
-        }),
-      );
-    });
+    const expectCannotPause = (
+      week: string,
+      currentWeek: string,
+      reason: string,
+    ): void => {
+      const error = thrownBy(() => season.pause(w(week), w(currentWeek), NOW));
 
-    it('throws not-play-week error', () => {
-      expect(() => season.pause(w('2026-W47'), w('2026-W47'), NOW)).toThrow(
-        CannotPauseError,
-      );
-      expect(() => season.pause(w('2026-W47'), w('2026-W47'), NOW)).toThrow(
-        expect.objectContaining({
-          reason: 'not-a-play-week',
-        }),
-      );
-    });
+      expect(error).toBeInstanceOf(CannotPauseError);
+      expect(error).toMatchObject({ week, reason });
+      // 先檢查、再修改：丟錯時狀態不變、不記錄事件
+      expect(season.pausedWeeks.map(String)).toEqual(['2026-W48']);
+      expect(season.pullEvents()).toEqual([]);
+    };
 
-    it('throws when the play is over', () => {
-      expect(() => season.pause(w('2026-W49'), w('2026-W50'), NOW)).toThrow(
-        CannotPauseError,
-      );
-      expect(() => season.pause(w('2026-W49'), w('2026-W50'), NOW)).toThrow(
-        expect.objectContaining({
-          reason: 'already-played',
-        }),
-      );
-    });
+    it('pauses an upcoming week, pushes lastWeek back and records the event', () => {
+      season.pause(w('2026-W50'), w('2026-W49'), NOW);
 
-    it('pauses a upcoming week and records event', () => {
-      const week = w('2026-W49');
-      season.pause(week, w('2026-W49'), NOW);
-
-      expect(season.isPaused(week)).toBe(true);
+      expect(season.isPaused(w('2026-W50'))).toBe(true);
+      expect(season.lastWeek.toString()).toBe('2026-W52');
 
       const events = season.pullEvents();
       expect(events).toHaveLength(1);
       expect(events[0]).toBeInstanceOf(SeasonWeekPaused);
+      expect(events[0]).toMatchObject({
+        seasonId: 'S1',
+        week: '2026-W50',
+        occurredAt: NOW,
+      });
+    });
+
+    it('pauses the current week (not played yet)', () => {
+      season.pause(w('2026-W49'), w('2026-W49'), NOW);
+
+      expect(season.isPaused(w('2026-W49'))).toBe(true);
+    });
+
+    it('pauses the week pushed in by an earlier pause', () => {
+      // W51 是因為 W48 暫停才變成打球週
+      season.pause(w('2026-W51'), w('2026-W49'), NOW);
+
+      expect(season.lastWeek.toString()).toBe('2026-W52');
+    });
+
+    it('rejects an already paused week', () => {
+      expectCannotPause('2026-W48', '2026-W48', 'already-paused');
+    });
+
+    it('rejects a week before the season', () => {
+      expectCannotPause('2026-W47', '2026-W47', 'not-a-play-week');
+    });
+
+    it('rejects a week after the season', () => {
+      expectCannotPause('2026-W52', '2026-W49', 'not-a-play-week');
+    });
+
+    it('rejects a week that has been played', () => {
+      expectCannotPause('2026-W49', '2026-W50', 'already-played');
     });
   });
 });

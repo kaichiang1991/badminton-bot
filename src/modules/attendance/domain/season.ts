@@ -130,41 +130,43 @@ export class Season extends AggregateRoot<SeasonId> {
     return this.playWeeks.some((w) => w.equals(week));
   }
 
-  addMember(playerId: PlayerId, now: Date) {
-    this.requireMemberNotAdded(playerId);
+  addMember(playerId: PlayerId, now: Date): void {
+    this.requireNotMember(playerId);
 
     this._memberIds.push(playerId);
     this.record(new SeasonMemberAdded(this.id.value, playerId.value, now));
   }
 
-  private requireMemberNotAdded(playerId: PlayerId): void {
+  private requireNotMember(playerId: PlayerId): void {
     if (this._memberIds.some((id) => id.equals(playerId))) {
       throw new AlreadySeasonMemberError(playerId.value);
     }
   }
 
-  pause(week: WeekOf, currentWeek: WeekOf, now: Date) {
+  /** 整團暫停某週：必須是季的打球週、還沒暫停、還沒打（不早於 currentWeek）。 */
+  pause(week: WeekOf, currentWeek: WeekOf, now: Date): void {
+    // 先查 already-paused：已暫停的週不在 playWeeks 裡，否則會被判成 not-a-play-week
     this.requireNotPaused(week);
-    this.requireIsPlayWeek(week);
-    this.requireWeekIsNotBeforeCurrent(week, currentWeek);
+    this.requirePlayWeek(week);
+    this.requireNotPlayed(week, currentWeek);
 
     this._pausedWeeks.push(week);
     this.record(new SeasonWeekPaused(this.id.value, week.toString(), now));
   }
 
-  private requireWeekIsNotBeforeCurrent(week: WeekOf, currentWeek: WeekOf) {
+  private requireNotPlayed(week: WeekOf, currentWeek: WeekOf): void {
     if (week.isBefore(currentWeek)) {
       throw new CannotPauseError(week.toString(), 'already-played');
     }
   }
 
-  private requireIsPlayWeek(week: WeekOf) {
+  private requirePlayWeek(week: WeekOf): void {
     if (!this.isPlayWeek(week)) {
       throw new CannotPauseError(week.toString(), 'not-a-play-week');
     }
   }
 
-  private requireNotPaused(week: WeekOf) {
+  private requireNotPaused(week: WeekOf): void {
     if (this.isPaused(week)) {
       throw new CannotPauseError(week.toString(), 'already-paused');
     }
