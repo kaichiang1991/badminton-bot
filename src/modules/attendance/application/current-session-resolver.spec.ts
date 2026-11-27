@@ -34,6 +34,22 @@ const sessionInGroup1 = Session.restore({
 });
 
 describe('CurrentSessionResolver', () => {
+  it('no season created, still open session', async () => {
+    const resolver = new CurrentSessionResolver(
+      InMemorySessionRepository.with(),
+      InMemorySeasonRepository.empty(),
+    );
+
+    const session = await resolver.resolve('G1', NOW);
+    expect(session).toMatchObject(
+      expect.objectContaining({
+        kind: 'open',
+        isNew: true,
+        week: w('2026-W48'),
+      }),
+    );
+  });
+
   it('new session created', async () => {
     const resolver = new CurrentSessionResolver(
       InMemorySessionRepository.with(),
@@ -42,7 +58,11 @@ describe('CurrentSessionResolver', () => {
 
     const session = await resolver.resolve('G1', NOW);
     expect(session).toMatchObject(
-      expect.objectContaining({ kind: 'open', isNew: true }),
+      expect.objectContaining({
+        kind: 'open',
+        isNew: true,
+        week: w('2026-W48'),
+      }),
     );
   });
 });
