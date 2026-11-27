@@ -142,6 +142,8 @@ describe('Season', () => {
       '2026-W49',
       '2026-W50',
     ]);
+
+    expect(season.pullEvents()).toEqual([]);
   });
 
   it('copies the arrays passed to restore', () => {
