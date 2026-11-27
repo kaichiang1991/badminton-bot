@@ -3,7 +3,7 @@ import { WeekOf } from './week-of.js';
 import { PlayerId } from './player-id.js';
 import { Season } from './season.js';
 import { SeasonMemberAdded, SeasonOpened } from './season-events.js';
-import { AlreadySeasonMemberError } from './season-errors.js';
+import { AlreadySeasonMemberError, CannotPauseError } from './season-errors.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z');
 const w = (value: string) => WeekOf.parse(value);
@@ -327,6 +327,18 @@ describe('Season', () => {
       expect(() => season.addMember(p('P1'), NOW)).toThrow(
         AlreadySeasonMemberError,
       );
+    });
+  });
+
+  describe('pause', () => {
+    let season: Season;
+
+    beforeEach(() => {
+      season = seasonWith({ count: 3, paused: ['2026-W48'] });
+    });
+
+    it('throws already pause error', () => {
+      expect(() => season.pause(w('2026-W48'))).toThrow(CannotPauseError);
     });
   });
 });
