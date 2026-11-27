@@ -2,7 +2,7 @@ import { SeasonId } from './season-id.js';
 import { WeekOf } from './week-of.js';
 import { PlayerId } from './player-id.js';
 import { Season } from './season.js';
-import { SeasonOpened } from './season-events.js';
+import { SeasonMemberAdded, SeasonOpened } from './season-events.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z');
 const w = (value: string) => WeekOf.parse(value);
@@ -301,6 +301,7 @@ describe('Season', () => {
     let season: Season;
     beforeEach(() => {
       season = openSeason();
+      season.pullEvents();
     });
 
     it('add a member to the season', () => {
@@ -308,6 +309,14 @@ describe('Season', () => {
 
       expect(season.memberIds).toHaveLength(1);
       expect(season.memberIds.map((id) => id.toString())).toEqual(['P1']);
+    });
+
+    it('add a member with event', () => {
+      season.addMember(p('P1'), NOW);
+
+      const events = season.pullEvents();
+      expect(events).toHaveLength(1);
+      expect(events[0]).toBeInstanceOf(SeasonMemberAdded);
     });
   });
 });
