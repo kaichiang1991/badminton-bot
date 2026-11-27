@@ -13,8 +13,9 @@ export interface CancellationOutcome {
   roster: string[];
 }
 
+/** 本人用 LINE 帳號（self），代報用名字（proxy） */
 export abstract class AttendanceRegistrar {
-  abstract findMemberName(
+  abstract findPlayerName(
     groupId: string,
     lineUserId: string,
   ): Promise<string | null>;
@@ -26,9 +27,9 @@ export abstract class AttendanceRegistrar {
     now: Date;
   }): Promise<RegistrationOutcome>;
 
-  abstract registerGuest(p: {
+  abstract registerProxy(p: {
     groupId: string;
-    guestName: string;
+    name: string;
     now: Date;
   }): Promise<RegistrationOutcome>;
 
@@ -38,9 +39,9 @@ export abstract class AttendanceRegistrar {
     now: Date;
   }): Promise<CancellationOutcome>;
 
-  abstract cancelGuest(p: {
+  abstract cancelProxy(p: {
     groupId: string;
-    guestName: string;
+    name: string;
     now: Date;
   }): Promise<CancellationOutcome>;
 }

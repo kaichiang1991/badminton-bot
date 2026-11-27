@@ -40,9 +40,9 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 | infrastructure | `line-messaging.client.ts` | `MessageSender` 實作，直接用 `fetch` 打 reply API（不用 `@line/bot-sdk`） |
 | infrastructure | `in-memory-processed-event.store.ts` | `ProcessedEventStore` 實作，記最近 5,000 筆 |
 | infrastructure | `conversation-message-interpreter.ts` | `MessageInterpreter` 實作：呼叫 conversation 的 `ParseCommandUseCase`，回傳 `LineCommand`（形狀和 `CommandDto` 一樣時直接回傳，不一樣時才寫轉換） |
-| application | `ports/attendance-registrar.ts` | port：`findMemberName`、`registerSelf`、`registerGuest`，回傳 line 自己的 `RegistrationOutcome`（`registered` / `already-registered`、`playerName`、`position`、`playDate`、`roster`）；`cancelSelf`、`cancelGuest`，回傳 `CancellationOutcome`（`canceled` / `not-registered`、`playerName`（本人找不到 Player 時是 `null`）、`playDate`、`roster`） |
+| application | `ports/attendance-registrar.ts` | port：`findPlayerName`、`registerSelf`、`registerProxy`（本人 / 代報），回傳 line 自己的 `RegistrationOutcome`（`registered` / `already-registered`、`playerName`、`position`、`playDate`、`roster`）；`cancelSelf`、`cancelProxy`，回傳 `CancellationOutcome`（`canceled` / `not-registered`、`playerName`（本人找不到 Player 時是 `null`）、`playDate`、`roster`） |
 | application | `ports/member-profile-fetcher.ts` | port：`fetchDisplayName(groupId, userId)`，取群組成員在 LINE 的名字 |
-| infrastructure | `attendance-registrar.adapter.ts` | `AttendanceRegistrar` 實作：呼叫 attendance 的 `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`（結果形狀一樣，直接回傳；代報時把 port 的 `guestName` 轉成 attendance input factory 的 `name`） |
+| infrastructure | `attendance-registrar.adapter.ts` | `AttendanceRegistrar` 實作：呼叫 attendance 的 `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`（參數與結果形狀一樣，直接把 `p` 傳進 input factory、結果直接回傳） |
 | infrastructure | `member-profile-fetcher.adapter.ts` | `MemberProfileFetcher` 實作：`GET /v2/bot/group/{groupId}/member/{userId}`（不算訊息額度）；非 2xx 丟 `LineApiError`，沒有 `displayName` 丟錯 |
 
 port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，abstract class 可以直接當 Nest 的 DI token。
@@ -63,17 +63,17 @@ port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，ab
 `HandleIncomingMessageUseCase.register`，`now` 一律用 `event.occurredAt`（使用者送出訊息的時間，測試也不用 mock 時鐘）：
 
 ```
-有 guestName？
-├─ 有（代報）→ AttendanceRegistrar.registerGuest，不需要 userId、不打 LINE API
+有 name？
+├─ 有（代報）→ AttendanceRegistrar.registerProxy，不需要 userId、不打 LINE API
 └─ 沒有（本人）
     ├─ userId 是 null → 回 MISSING_USER_ID_REPLY，結束
-    └─ findMemberName 找得到 → 用存好的名字
+    └─ findPlayerName 找得到 → 用存好的名字
        找不到 → MemberProfileFetcher.fetchDisplayName 問 LINE
        → AttendanceRegistrar.registerSelf
 ```
 
 - 代報放在 `userId` 檢查之前：沒同意提供資料的人還是可以幫朋友代報。
-- 先 `findMemberName` 再打 LINE API：只有第一次報名才需要一次額外的網路呼叫。
+- 先 `findPlayerName` 再打 LINE API：只有第一次報名才需要一次額外的網路呼叫。
 - 回覆由 `registrationReply` 組出來，內容是「報名的那一場的打球日」加上「整場名單」（依報名時間排序）：
 
   ```
@@ -92,15 +92,15 @@ port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，ab
 `HandleIncomingMessageUseCase.cancel`，`now` 一樣用 `event.occurredAt`：
 
 ```
-有 guestName？
-├─ 有（代報）→ AttendanceRegistrar.cancelGuest，不需要 userId
+有 name？
+├─ 有（代報）→ AttendanceRegistrar.cancelProxy，不需要 userId
 └─ 沒有（本人）
     ├─ userId 是 null → 回 MISSING_USER_ID_REPLY，結束
     └─ AttendanceRegistrar.cancelSelf
 ```
 
 - 跟 `+1` 一樣，代報放在 `userId` 檢查之前。
-- 本人取消**不打 LINE profile API、不查 `findMemberName`**：取消不會建立 Player，不需要名字；找不到 Player 就是沒報名。
+- 本人取消**不打 LINE profile API、不查 `findPlayerName`**：取消不會建立 Player，不需要名字；找不到 Player 就是沒報名。
 - 回覆由 `cancellationReply` 組出來，日期與名單的格式跟 `+1` 共用 `formatRoster`，名單是取消後的整場名單：
   - `canceled`：只回名單（跟 `registered` 一樣不加前綴）
   - `not-registered`：前面多一行 `小明 不在名單上！`；本人且找不到 Player 時 `playerName` 是 `null`，改成 `你不在名單上！`

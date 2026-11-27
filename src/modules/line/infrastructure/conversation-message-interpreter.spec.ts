@@ -6,14 +6,14 @@ describe('ConversationMessageInterpreter', () => {
     new ParseCommandUseCase(),
   );
 
-  it('maps register with guestName', () => {
+  it('maps register with name', () => {
     expect(interpreter.interpret('+1 Kai')).toStrictEqual({
       type: 'register',
-      guestName: 'Kai',
+      name: 'Kai',
     });
   });
 
-  it('omits guestName when there is none', () => {
+  it('omits name when there is none', () => {
     expect(interpreter.interpret('-1')).toStrictEqual({ type: 'cancel' });
   });
 

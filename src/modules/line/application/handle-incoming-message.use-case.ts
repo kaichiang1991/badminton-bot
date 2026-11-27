@@ -79,12 +79,12 @@ export class HandleIncomingMessageUseCase implements UseCase<
     command: LineCommand,
     event: TextMessageReceived,
   ): Promise<string> {
-    // 沒有 guestName 代表本人報名 / 取消，不接名字
+    // 沒有 name 代表本人報名 / 取消；有 name 是代報
     switch (command.type) {
       case 'register':
-        return this.register(command.guestName, event);
+        return this.register(command.name, event);
       case 'cancel':
-        return this.cancel(command.guestName, event);
+        return this.cancel(command.name, event);
       case 'ping':
         return 'pong';
       default: {
@@ -95,11 +95,11 @@ export class HandleIncomingMessageUseCase implements UseCase<
   }
 
   private async register(
-    guestName: string | undefined,
+    name: string | undefined,
     event: TextMessageReceived,
   ): Promise<string> {
-    if (guestName) {
-      return this.registrationReply(await this.registerGuest(guestName, event));
+    if (name) {
+      return this.registrationReply(await this.registerProxy(name, event));
     }
 
     // 檢查完 null，TypeScript 會把 userId 收窄成 string
@@ -108,7 +108,7 @@ export class HandleIncomingMessageUseCase implements UseCase<
       return MISSING_USER_ID_REPLY;
     }
 
-    return this.registrationReply(await this.registerMember(userId, event));
+    return this.registrationReply(await this.registerSelf(userId, event));
   }
 
   /** 打球日（YYYY/MM/DD）加上依報名順序編號的名單 */
@@ -129,23 +129,23 @@ export class HandleIncomingMessageUseCase implements UseCase<
     return roster;
   }
 
-  private async registerGuest(
-    guestName: string,
+  private async registerProxy(
+    name: string,
     event: TextMessageReceived,
   ): Promise<RegistrationOutcome> {
-    return await this.attendance.registerGuest({
+    return await this.attendance.registerProxy({
       groupId: event.groupId,
-      guestName,
+      name,
       now: event.occurredAt,
     });
   }
 
-  private async registerMember(
+  private async registerSelf(
     userId: string,
     event: TextMessageReceived,
   ): Promise<RegistrationOutcome> {
     const displayName =
-      (await this.attendance.findMemberName(event.groupId, userId)) ??
+      (await this.attendance.findPlayerName(event.groupId, userId)) ??
       (await this.profiles.fetchDisplayName(event.groupId, userId));
 
     return await this.attendance.registerSelf({
@@ -157,11 +157,11 @@ export class HandleIncomingMessageUseCase implements UseCase<
   }
 
   private async cancel(
-    guestName: string | undefined,
+    name: string | undefined,
     event: TextMessageReceived,
   ): Promise<string> {
-    if (guestName) {
-      return this.cancellationReply(await this.cancelGuest(guestName, event));
+    if (name) {
+      return this.cancellationReply(await this.cancelProxy(name, event));
     }
 
     // 檢查完 null，TypeScript 會把 userId 收窄成 string
@@ -170,21 +170,21 @@ export class HandleIncomingMessageUseCase implements UseCase<
       return MISSING_USER_ID_REPLY;
     }
 
-    return this.cancellationReply(await this.cancelMember(userId, event));
+    return this.cancellationReply(await this.cancelSelf(userId, event));
   }
 
-  private async cancelGuest(
-    guestName: string,
+  private async cancelProxy(
+    name: string,
     event: TextMessageReceived,
   ): Promise<CancellationOutcome> {
-    return await this.attendance.cancelGuest({
+    return await this.attendance.cancelProxy({
       groupId: event.groupId,
-      guestName,
+      name,
       now: event.occurredAt,
     });
   }
 
-  private async cancelMember(
+  private async cancelSelf(
     userId: string,
     event: TextMessageReceived,
   ): Promise<CancellationOutcome> {

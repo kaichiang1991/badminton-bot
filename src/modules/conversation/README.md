@@ -20,9 +20,9 @@
 | 訊息 | 意思 | `Command` |
 |---|---|---|
 | `+1` | 自己報名本週 | `register` |
-| `+1 小明` / `小明 +1` / `小明+1` | 幫小明報名 | `register{guestName}` |
-| `-1` / `-1 小明` / `小明 -1` / `小明-1` | 取消 | `cancel{guestName?}` |
-| `請假` / `請假 小明` | 同 `-1`（個人請假；整團停打是 `/pause`） | `cancel{guestName?}` |
+| `+1 小明` / `小明 +1` / `小明+1` | 幫小明報名 | `register{name}` |
+| `-1` / `-1 小明` / `小明 -1` / `小明-1` | 取消 | `cancel{name?}` |
+| `請假` / `請假 小明` / `小明 請假` | 同 `-1`（個人請假；整團停打是 `/pause`）。名字和 `請假` 之間一定要有空白 | `cancel{name?}` |
 | `名單` | 列出本週名單 | `show-roster` |
 | `ping` | 測試 bot 是否正常，回 `pong` | `ping` |
 
@@ -36,7 +36,7 @@
 | 類型 | 名稱 | 說明 | 狀態 |
 |---|---|---|---|
 | Value Object | `Matcher` | `keyword`（包含）/ `exact`（完全相等）/ `regex`；`match` 回傳 named groups | 已完成 |
-| Type | `Command` | `register{guestName?}` / `cancel{guestName?}` / `show-roster` / `ping` | 實作中（已有 `register`、`cancel`、`ping`） |
+| Type | `Command` | `register{name?}` / `cancel{name?}` / `show-roster` / `ping` | 實作中（已有 `register`、`cancel`、`ping`） |
 | Domain Service | `CommandParser` | `parse(text): Command \| null` | 實作中（已有 `+1` / `-1`、`ping`） |
 
 ### `Matcher`（`domain/matcher.ts`）
@@ -53,7 +53,7 @@
 ### `CommandParser`（`domain/command-parser.ts`）
 
 - 表驅動：`Command['type']` → `Matcher[]`，依序比對，第一個命中的生效
-- regex 用 named group `guestName` 取名字，有值就放進 `Command`，沒有就只回 `{ type }`
+- regex 用 named group `name` 取名字，有值就放進 `Command`，沒有就只回 `{ type }`
 - 新增指令 = 在表裡加一行（例如 `'show-roster': [Matcher.exact('名單')]`）
 
 ## application 與 module

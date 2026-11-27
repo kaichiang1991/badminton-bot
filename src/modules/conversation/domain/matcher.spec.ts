@@ -102,13 +102,13 @@ describe('Matcher', () => {
 
     it('returns named groups of regex', () => {
       expect(
-        Matcher.regex(/^\+1\s+(?<guestName>.+)$/).match('+1 Kai'),
-      ).toEqual({ guestName: 'Kai' });
+        Matcher.regex(/^\+1\s+(?<name>.+)$/).match('+1 Kai'),
+      ).toEqual({ name: 'Kai' });
     });
 
     it('omits named groups that did not participate in the match', () => {
       expect(
-        Matcher.regex(/^\+1(?:\s+(?<guestName>.+))?$/).match('+1'),
+        Matcher.regex(/^\+1(?:\s+(?<name>.+))?$/).match('+1'),
       ).toEqual({});
     });
   });

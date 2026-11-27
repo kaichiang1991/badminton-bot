@@ -4,6 +4,6 @@
  * 轉換在 infrastructure 的 adapter（ConversationMessageInterpreter）做。
  */
 export type LineCommand =
-  | { type: 'register'; guestName?: string }
-  | { type: 'cancel'; guestName?: string }
+  | { type: 'register'; name?: string }
+  | { type: 'cancel'; name?: string }
   | { type: 'ping' };

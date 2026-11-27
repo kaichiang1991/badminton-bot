@@ -46,9 +46,9 @@ class FakeMessageInterpreter extends MessageInterpreter {
   }
 }
 
-/** 報名結果固定用傳入的名字、第 1 位；memberName / status 可以在測試裡改。 */
+/** 報名結果固定用傳入的名字、第 1 位；storedName / status 可以在測試裡改。 */
 class FakeAttendanceRegistrar extends AttendanceRegistrar {
-  memberName: string | null = null;
+  storedName: string | null = null;
   status: RegistrationOutcome['status'] = 'registered';
   readonly selfCalls: {
     groupId: string;
@@ -59,10 +59,10 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
   position = 1;
   /** 沒設定時，名單只有這次報名的人 */
   roster: string[] | null = null;
-  readonly guestCalls: { groupId: string; guestName: string; now: Date }[] = [];
+  readonly proxyCalls: { groupId: string; name: string; now: Date }[] = [];
 
-  findMemberName(): Promise<string | null> {
-    return Promise.resolve(this.memberName);
+  findPlayerName(): Promise<string | null> {
+    return Promise.resolve(this.storedName);
   }
 
   registerSelf(p: {
@@ -81,31 +81,31 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
     });
   }
 
-  registerGuest(p: {
+  registerProxy(p: {
     groupId: string;
-    guestName: string;
+    name: string;
     now: Date;
   }): Promise<RegistrationOutcome> {
-    this.guestCalls.push(p);
+    this.proxyCalls.push(p);
     return Promise.resolve({
       status: this.status,
-      playerName: p.guestName,
+      playerName: p.name,
       position: this.position,
       playDate: '2026-11-25',
-      roster: this.roster ?? [p.guestName],
+      roster: this.roster ?? [p.name],
     });
   }
 
-  /** 取消結果；本人取消時 memberName 是 null 代表找不到 Player，一律 not-registered */
+  /** 取消結果；本人取消時 storedName 是 null 代表找不到 Player，一律 not-registered */
   cancelStatus: CancellationOutcome['status'] = 'canceled';
   readonly cancelSelfCalls: {
     groupId: string;
     lineUserId: string;
     now: Date;
   }[] = [];
-  readonly cancelGuestCalls: {
+  readonly cancelProxyCalls: {
     groupId: string;
-    guestName: string;
+    name: string;
     now: Date;
   }[] = [];
 
@@ -116,22 +116,22 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
   }): Promise<CancellationOutcome> {
     this.cancelSelfCalls.push(p);
     return Promise.resolve({
-      status: this.memberName === null ? 'not-registered' : this.cancelStatus,
-      playerName: this.memberName,
+      status: this.storedName === null ? 'not-registered' : this.cancelStatus,
+      playerName: this.storedName,
       playDate: '2026-11-25',
       roster: this.roster ?? [],
     });
   }
 
-  cancelGuest(p: {
+  cancelProxy(p: {
     groupId: string;
-    guestName: string;
+    name: string;
     now: Date;
   }): Promise<CancellationOutcome> {
-    this.cancelGuestCalls.push(p);
+    this.cancelProxyCalls.push(p);
     return Promise.resolve({
       status: this.cancelStatus,
-      playerName: p.guestName,
+      playerName: p.name,
       playDate: '2026-11-25',
       roster: this.roster ?? [],
     });
@@ -183,8 +183,8 @@ describe('HandleIncomingMessageUseCase', () => {
     store = new FakeProcessedEventStore();
     sender = new FakeMessageSender();
     interpreter = new FakeMessageInterpreter({
-      '+1 Kai': { type: 'register', guestName: 'Kai' },
-      '-1 Kai': { type: 'cancel', guestName: 'Kai' },
+      '+1 Kai': { type: 'register', name: 'Kai' },
+      '-1 Kai': { type: 'cancel', name: 'Kai' },
       '+1': { type: 'register' },
       '-1': { type: 'cancel' },
       ping: { type: 'ping' },
@@ -198,20 +198,20 @@ describe('HandleIncomingMessageUseCase', () => {
     );
   });
 
-  it('replies once with the guestName when registering', async () => {
+  it('replies once with the name when registering', async () => {
     await useCase.execute(text('+1 Kai'));
     expect(sender.replies).toHaveLength(1);
     expect(sender.replies[0]?.text).toContain('Kai');
   });
 
-  it('replies once with the guestName when canceling', async () => {
+  it('replies once with the name when canceling', async () => {
     await useCase.execute(text('-1 Kai'));
     expect(sender.replies).toHaveLength(1);
     expect(sender.replies[0]?.text).not.toContain('Kai');
   });
 
   it.each(['+1', '-1'])(
-    'replies without "undefined" when %s has no guestName',
+    'replies without "undefined" when %s has no name',
     async (value) => {
       await useCase.execute(text(value));
       expect(sender.replies).toHaveLength(1);
@@ -280,12 +280,12 @@ describe('HandleIncomingMessageUseCase', () => {
   });
 
   describe('register', () => {
-    describe('with a guestName', () => {
+    describe('with a name', () => {
       it('registers the guest with the group and the event time', async () => {
         await useCase.execute(text('+1 Kai'));
 
-        expect(attendance.guestCalls).toEqual([
-          { groupId: 'C123', guestName: 'Kai', now: base.occurredAt },
+        expect(attendance.proxyCalls).toEqual([
+          { groupId: 'C123', name: 'Kai', now: base.occurredAt },
         ]);
         expect(attendance.selfCalls).toEqual([]);
       });
@@ -299,14 +299,14 @@ describe('HandleIncomingMessageUseCase', () => {
       it('still works when the sender has no userId', async () => {
         await useCase.execute(text('+1 Kai', { userId: null }));
 
-        expect(attendance.guestCalls).toHaveLength(1);
+        expect(attendance.proxyCalls).toHaveLength(1);
         expect(sender.replies[0]?.text).toContain('Kai');
       });
     });
 
-    describe('without a guestName', () => {
+    describe('without a name', () => {
       it('fetches the LINE display name for a first-time member', async () => {
-        attendance.memberName = null;
+        attendance.storedName = null;
 
         await useCase.execute(text('+1'));
 
@@ -319,11 +319,11 @@ describe('HandleIncomingMessageUseCase', () => {
             now: base.occurredAt,
           },
         ]);
-        expect(attendance.guestCalls).toEqual([]);
+        expect(attendance.proxyCalls).toEqual([]);
       });
 
       it('reuses the stored name for an existing member without calling LINE', async () => {
-        attendance.memberName = '阿凱';
+        attendance.storedName = '阿凱';
 
         await useCase.execute(text('+1'));
 
@@ -332,7 +332,7 @@ describe('HandleIncomingMessageUseCase', () => {
       });
 
       it('replies with the player name', async () => {
-        attendance.memberName = '阿凱';
+        attendance.storedName = '阿凱';
 
         await useCase.execute(text('+1'));
 
@@ -399,21 +399,21 @@ describe('HandleIncomingMessageUseCase', () => {
   });
 
   describe('cancel', () => {
-    describe('with a guestName', () => {
+    describe('with a name', () => {
       it('cancels the guest with the group and the event time', async () => {
         await useCase.execute(text('-1 Kai'));
 
-        expect(attendance.cancelGuestCalls).toEqual([
-          { groupId: 'C123', guestName: 'Kai', now: base.occurredAt },
+        expect(attendance.cancelProxyCalls).toEqual([
+          { groupId: 'C123', name: 'Kai', now: base.occurredAt },
         ]);
         expect(attendance.cancelSelfCalls).toEqual([]);
-        expect(attendance.guestCalls).toEqual([]);
+        expect(attendance.proxyCalls).toEqual([]);
       });
 
       it('still works when the sender has no userId', async () => {
         await useCase.execute(text('-1 Kai', { userId: null }));
 
-        expect(attendance.cancelGuestCalls).toHaveLength(1);
+        expect(attendance.cancelProxyCalls).toHaveLength(1);
         expect(sender.replies).toHaveLength(1);
       });
 
@@ -442,16 +442,16 @@ describe('HandleIncomingMessageUseCase', () => {
       });
     });
 
-    describe('without a guestName', () => {
+    describe('without a name', () => {
       it('cancels the sender with the group and the event time', async () => {
-        attendance.memberName = '阿凱';
+        attendance.storedName = '阿凱';
 
         await useCase.execute(text('-1'));
 
         expect(attendance.cancelSelfCalls).toEqual([
           { groupId: 'C123', lineUserId: 'U456', now: base.occurredAt },
         ]);
-        expect(attendance.cancelGuestCalls).toEqual([]);
+        expect(attendance.cancelProxyCalls).toEqual([]);
       });
 
       it('does not look up the LINE profile', async () => {
@@ -461,7 +461,7 @@ describe('HandleIncomingMessageUseCase', () => {
       });
 
       it('replies the remaining roster', async () => {
-        attendance.memberName = '阿凱';
+        attendance.storedName = '阿凱';
         attendance.roster = ['小明'];
 
         await useCase.execute(text('-1'));
@@ -470,7 +470,7 @@ describe('HandleIncomingMessageUseCase', () => {
       });
 
       it('replies with the stored name when a known player is not registered', async () => {
-        attendance.memberName = '阿凱';
+        attendance.storedName = '阿凱';
         attendance.cancelStatus = 'not-registered';
         attendance.roster = ['小明'];
 
@@ -482,7 +482,7 @@ describe('HandleIncomingMessageUseCase', () => {
       });
 
       it('replies "你" when the sender is not a known player', async () => {
-        attendance.memberName = null;
+        attendance.storedName = null;
         attendance.roster = ['小明'];
 
         await useCase.execute(text('-1'));

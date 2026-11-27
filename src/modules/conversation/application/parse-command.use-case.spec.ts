@@ -6,14 +6,14 @@ const input = (text: string) => ParseCommandInput.of(text);
 describe('ParseCommandUseCase', () => {
   const useCase = new ParseCommandUseCase();
 
-  it('maps register command with guestName to dto', () => {
+  it('maps register command with name to dto', () => {
     expect(useCase.execute(input('+1 Kai'))).toStrictEqual({
       type: 'register',
-      guestName: 'Kai',
+      name: 'Kai',
     });
   });
 
-  it('maps cancel command without guestName to dto', () => {
+  it('maps cancel command without name to dto', () => {
     expect(useCase.execute(input('-1'))).toStrictEqual({ type: 'cancel' });
   });
 

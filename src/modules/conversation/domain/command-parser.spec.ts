@@ -7,35 +7,35 @@ describe('CommandParser', () => {
       expect(command).toEqual({ type: 'register' });
     });
 
-    it('parse with guestName', () => {
+    it('parse with name', () => {
       const command = CommandParser.parse('+1 Kai');
-      expect(command).toEqual({ type: 'register', guestName: 'Kai' });
+      expect(command).toEqual({ type: 'register', name: 'Kai' });
     });
 
-    it('returns null when no space between sign and guestName', () => {
+    it('returns null when no space between sign and name', () => {
       expect(CommandParser.parse('+1Kai')).toBeNull();
       expect(CommandParser.parse('+10')).toBeNull();
     });
 
-    it('parse with guestName before sign', () => {
+    it('parse with name before sign', () => {
       const command = CommandParser.parse('Kai +1');
-      expect(command).toEqual({ type: 'register', guestName: 'Kai' });
+      expect(command).toEqual({ type: 'register', name: 'Kai' });
     });
 
-    it('trims whitespace around message and guestName', () => {
+    it('trims whitespace around message and name', () => {
       expect(CommandParser.parse('  +1  ')).toEqual({ type: 'register' });
       expect(CommandParser.parse('  +1   Kai  ')).toEqual({
         type: 'register',
-        guestName: 'Kai',
+        name: 'Kai',
       });
       expect(CommandParser.parse('  Kai   +1  ')).toEqual({
         type: 'register',
-        guestName: 'Kai',
+        name: 'Kai',
       });
 
       expect(CommandParser.parse('Kai+1')).toEqual({
         type: 'register',
-        guestName: 'Kai',
+        name: 'Kai',
       });
     });
 
@@ -43,15 +43,15 @@ describe('CommandParser', () => {
       expect(CommandParser.parse('＋1')).toEqual({ type: 'register' });
       expect(CommandParser.parse('＋1 Kai')).toEqual({
         type: 'register',
-        guestName: 'Kai',
+        name: 'Kai',
       });
       expect(CommandParser.parse('Kai ＋1')).toEqual({
         type: 'register',
-        guestName: 'Kai',
+        name: 'Kai',
       });
       expect(CommandParser.parse('Kai＋1')).toEqual({
         type: 'register',
-        guestName: 'Kai',
+        name: 'Kai',
       });
     });
 
@@ -60,11 +60,11 @@ describe('CommandParser', () => {
       expect(CommandParser.parse('+１')).toEqual({ type: 'register' });
       expect(CommandParser.parse('＋１ Kai')).toEqual({
         type: 'register',
-        guestName: 'Kai',
+        name: 'Kai',
       });
       expect(CommandParser.parse('Kai＋１')).toEqual({
         type: 'register',
-        guestName: 'Kai',
+        name: 'Kai',
       });
     });
   });
@@ -75,26 +75,26 @@ describe('CommandParser', () => {
       expect(command).toEqual({ type: 'cancel' });
     });
 
-    it('parse with guestName', () => {
+    it('parse with name', () => {
       expect(CommandParser.parse('-1 Kai')).toEqual({
         type: 'cancel',
-        guestName: 'Kai',
+        name: 'Kai',
       });
     });
 
-    it('returns null when no space between sign and guestName', () => {
+    it('returns null when no space between sign and name', () => {
       expect(CommandParser.parse('-1Kai')).toBeNull();
       expect(CommandParser.parse('-10')).toBeNull();
     });
 
-    it('parse with guestName before sign', () => {
+    it('parse with name before sign', () => {
       expect(CommandParser.parse('Kai -1')).toEqual({
         type: 'cancel',
-        guestName: 'Kai',
+        name: 'Kai',
       });
       expect(CommandParser.parse('Kai-1')).toEqual({
         type: 'cancel',
-        guestName: 'Kai',
+        name: 'Kai',
       });
     });
 
@@ -102,15 +102,15 @@ describe('CommandParser', () => {
       expect(CommandParser.parse('－1')).toEqual({ type: 'cancel' });
       expect(CommandParser.parse('－1 Kai')).toEqual({
         type: 'cancel',
-        guestName: 'Kai',
+        name: 'Kai',
       });
       expect(CommandParser.parse('Kai －1')).toEqual({
         type: 'cancel',
-        guestName: 'Kai',
+        name: 'Kai',
       });
       expect(CommandParser.parse('Kai－1')).toEqual({
         type: 'cancel',
-        guestName: 'Kai',
+        name: 'Kai',
       });
     });
 
@@ -119,12 +119,46 @@ describe('CommandParser', () => {
       expect(CommandParser.parse('-１')).toEqual({ type: 'cancel' });
       expect(CommandParser.parse('－１ Kai')).toEqual({
         type: 'cancel',
-        guestName: 'Kai',
+        name: 'Kai',
       });
       expect(CommandParser.parse('Kai－１')).toEqual({
         type: 'cancel',
-        guestName: 'Kai',
+        name: 'Kai',
       });
+    });
+
+    it('parse `請假` as cancel', () => {
+      expect(CommandParser.parse('請假')).toEqual({ type: 'cancel' });
+      expect(CommandParser.parse('  請假  ')).toEqual({ type: 'cancel' });
+    });
+
+    it('parse `請假` with name', () => {
+      expect(CommandParser.parse('請假 Kai')).toEqual({
+        type: 'cancel',
+        name: 'Kai',
+      });
+    });
+
+    it('parse name before `請假`', () => {
+      expect(CommandParser.parse('Kai 請假')).toEqual({
+        type: 'cancel',
+        name: 'Kai',
+      });
+      expect(CommandParser.parse('  Kai   請假  ')).toEqual({
+        type: 'cancel',
+        name: 'Kai',
+      });
+    });
+
+    it('requires a space between name and `請假`', () => {
+      expect(CommandParser.parse('請假Kai')).toBeNull();
+      expect(CommandParser.parse('Kai請假')).toBeNull();
+      expect(CommandParser.parse('明天請假')).toBeNull();
+    });
+
+    it('returns null when `請假` is part of a sentence', () => {
+      expect(CommandParser.parse('今天 好累 請假')).toBeNull();
+      expect(CommandParser.parse('Kai 請假 明天')).toBeNull();
     });
   });
 
@@ -152,12 +186,12 @@ describe('CommandParser', () => {
       expect(CommandParser.parse('- 1')).toBeNull();
     });
 
-    it('returns null when guestName before sign contains whitespace', () => {
+    it('returns null when name before sign contains whitespace', () => {
       expect(CommandParser.parse('今天 好累 +1')).toBeNull();
       expect(CommandParser.parse('今天 好累 -1')).toBeNull();
     });
 
-    it('returns null when text follows guestName-first command', () => {
+    it('returns null when text follows name-first command', () => {
       expect(CommandParser.parse('Kai +1 明天')).toBeNull();
     });
   });

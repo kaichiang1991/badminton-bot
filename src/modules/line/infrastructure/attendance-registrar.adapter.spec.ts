@@ -46,21 +46,21 @@ describe('AttendanceRegistrarAdapter', () => {
       now: NOW,
     });
 
-  describe('findMemberName', () => {
+  describe('findPlayerName', () => {
     it('returns null when the member does not exist', async () => {
-      await expect(adapter.findMemberName('C123', 'U1')).resolves.toBeNull();
+      await expect(adapter.findPlayerName('C123', 'U1')).resolves.toBeNull();
     });
 
     it('returns the stored name once the member has registered', async () => {
       await self('U1', '小明');
 
-      await expect(adapter.findMemberName('C123', 'U1')).resolves.toBe('小明');
+      await expect(adapter.findPlayerName('C123', 'U1')).resolves.toBe('小明');
     });
 
     it('does not find a member of another group', async () => {
       await self('U1', '小明');
 
-      await expect(adapter.findMemberName('C999', 'U1')).resolves.toBeNull();
+      await expect(adapter.findPlayerName('C999', 'U1')).resolves.toBeNull();
     });
   });
 
@@ -88,12 +88,12 @@ describe('AttendanceRegistrarAdapter', () => {
     });
   });
 
-  describe('registerGuest', () => {
+  describe('registerProxy', () => {
     it('registers the guest after existing attendees', async () => {
       await self('U1', '小明');
 
       await expect(
-        adapter.registerGuest({ groupId: 'C123', guestName: '阿華', now: NOW }),
+        adapter.registerProxy({ groupId: 'C123', name: '阿華', now: NOW }),
       ).resolves.toEqual({
         status: 'registered',
         playerName: '阿華',
@@ -104,13 +104,13 @@ describe('AttendanceRegistrarAdapter', () => {
     });
 
     it('does not treat the guest as a member', async () => {
-      await adapter.registerGuest({
+      await adapter.registerProxy({
         groupId: 'C123',
-        guestName: '阿華',
+        name: '阿華',
         now: NOW,
       });
 
-      await expect(adapter.findMemberName('C123', '阿華')).resolves.toBeNull();
+      await expect(adapter.findPlayerName('C123', '阿華')).resolves.toBeNull();
     });
   });
 
@@ -140,18 +140,18 @@ describe('AttendanceRegistrarAdapter', () => {
     });
   });
 
-  describe('cancelGuest', () => {
-    const cancelGuest = (guestName: string) =>
-      adapter.cancelGuest({ groupId: 'C123', guestName, now: NOW });
+  describe('cancelProxy', () => {
+    const cancelProxy = (name: string) =>
+      adapter.cancelProxy({ groupId: 'C123', name, now: NOW });
 
     it('cancels a registered guest', async () => {
-      await adapter.registerGuest({
+      await adapter.registerProxy({
         groupId: 'C123',
-        guestName: '阿華',
+        name: '阿華',
         now: NOW,
       });
 
-      await expect(cancelGuest('阿華')).resolves.toEqual({
+      await expect(cancelProxy('阿華')).resolves.toEqual({
         status: 'canceled',
         playerName: '阿華',
         playDate: '2026-11-25',
@@ -162,7 +162,7 @@ describe('AttendanceRegistrarAdapter', () => {
     it('reports not-registered with the given name for an unknown guest', async () => {
       await self('U1', '小明');
 
-      await expect(cancelGuest('阿華')).resolves.toEqual({
+      await expect(cancelProxy('阿華')).resolves.toEqual({
         status: 'not-registered',
         playerName: '阿華',
         playDate: '2026-11-25',

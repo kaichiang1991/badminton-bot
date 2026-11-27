@@ -21,7 +21,7 @@ export class AttendanceRegistrarAdapter extends AttendanceRegistrar {
     super();
   }
 
-  async findMemberName(
+  async findPlayerName(
     groupId: string,
     lineUserId: string,
   ): Promise<string | null> {
@@ -42,17 +42,13 @@ export class AttendanceRegistrarAdapter extends AttendanceRegistrar {
     );
   }
 
-  registerGuest(p: {
+  registerProxy(p: {
     groupId: string;
-    guestName: string;
+    name: string;
     now: Date;
   }): Promise<RegistrationOutcome> {
     return this.registerAttendanceUseCase.execute(
-      RegisterAttendanceInput.proxy({
-        groupId: p.groupId,
-        name: p.guestName,
-        now: p.now,
-      }),
+      RegisterAttendanceInput.proxy(p),
     );
   }
 
@@ -64,17 +60,11 @@ export class AttendanceRegistrarAdapter extends AttendanceRegistrar {
     return this.cancelAttendanceUseCase.execute(CancelAttendanceInput.self(p));
   }
 
-  cancelGuest(p: {
+  cancelProxy(p: {
     groupId: string;
-    guestName: string;
+    name: string;
     now: Date;
   }): Promise<CancellationOutcome> {
-    return this.cancelAttendanceUseCase.execute(
-      CancelAttendanceInput.proxy({
-        groupId: p.groupId,
-        name: p.guestName,
-        now: p.now,
-      }),
-    );
+    return this.cancelAttendanceUseCase.execute(CancelAttendanceInput.proxy(p));
   }
 }

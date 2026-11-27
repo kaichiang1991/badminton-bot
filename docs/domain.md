@@ -75,7 +75,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | 類型 | 名稱 | 說明 |
 |---|---|---|
 | Value Object | `Matcher` | `keyword`（包含）/ `exact`（完全相等）/ `regex`；`match` 回傳 regex 的 named groups，`CommandParser` 用它取名字 |
-| Type | `Command` | `register{guestName?}` / `cancel{guestName?}` / `show-roster` / `ping`；規劃中：`open-season{startDate, count}` / `add-season-members{lineUserIds}` / `pause{date?}` / `resume{date?}` / `show-season` |
+| Type | `Command` | `register{name?}` / `cancel{name?}`（`name` 有值是代報）/ `show-roster` / `ping`；規劃中：`open-season{startDate, count}` / `add-season-members{lineUserIds}` / `pause{date?}` / `resume{date?}` / `show-season` |
 | Domain Service | `CommandParser` | `parse(text, mentionedUserIds): Command \| null`，`null` 代表一般聊天（忽略） |
 
 **日常指令**（`+` / `-` 和數字 `1` 都接受半形與全形）
@@ -85,7 +85,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | `+1` | 自己報名目前場次 |
 | `+1 小明` / `小明 +1` / `小明+1` | 幫小明報名 |
 | `-1` / `-1 小明` / `小明 -1` / `小明-1` | 取消 |
-| `請假` / `請假 小明` | 同 `-1`：個人這週不來（季租成員也是用它或 `-1`，照樣算次數）。整團停打是 `/pause`。名字只能放後面、要有空白 |
+| `請假` / `請假 小明` / `小明 請假` | 同 `-1`：個人這週不來（季租成員也是用它或 `-1`，照樣算次數）。整團停打是 `/pause`。名字前後都可以，但和 `請假` 之間**一定要有空白**（`明天請假`、`小明請假` 不是指令，避免把聊天當成請假） |
 | `名單` | 列出目前場次的名單 |
 | `ping` | 測試 bot 是否正常，回 `pong` |
 
