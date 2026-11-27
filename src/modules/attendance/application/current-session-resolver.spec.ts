@@ -7,6 +7,7 @@ import { WeekOf } from '../domain/week-of.js';
 import { Session } from '../domain/session.js';
 import { SessionId } from '../domain/session-id.js';
 
+// 2026-W48
 const NOW = new Date('2026-11-25T04:00:00Z');
 function w(week: string) {
   return WeekOf.parse(week);
@@ -15,14 +16,6 @@ function w(week: string) {
 const seasonInGroup1 = Season.restore({
   id: SeasonId.of('S1'),
   groupId: 'G1',
-  firstWeek: w('2026-W48'),
-  count: 3,
-  memberIds: [],
-  pausedWeeks: [],
-});
-const seasonInGroup2 = Season.restore({
-  id: SeasonId.of('S2'),
-  groupId: 'G2',
   firstWeek: w('2026-W48'),
   count: 3,
   memberIds: [],
@@ -95,35 +88,25 @@ describe('CurrentSessionResolver', () => {
     });
   });
 
-  it('new session created', async () => {
+  it('returns paused session', async () => {
     const resolver = new CurrentSessionResolver(
-      InMemorySessionRepository.with(),
-      InMemorySeasonRepository.with(seasonInGroup1, seasonInGroup2),
+      InMemorySessionRepository.empty(),
+      InMemorySeasonRepository.with(
+        Season.restore({
+          id: SeasonId.of('S1'),
+          groupId: 'G1',
+          firstWeek: w('2026-W48'),
+          count: 3,
+          memberIds: [],
+          pausedWeeks: [w('2026-W48')],
+        }),
+      ),
     );
 
     const session = await resolver.resolve('G1', NOW);
-    expect(session).toMatchObject(
-      expect.objectContaining({
-        kind: 'open',
-        isNew: true,
-        week: w('2026-W48'),
-      }),
-    );
-  });
-
-  it('session already exists', async () => {
-    const resolver = new CurrentSessionResolver(
-      InMemorySessionRepository.with(sessionInGroup1),
-      InMemorySeasonRepository.with(seasonInGroup1),
-    );
-
-    const session = await resolver.resolve('G1', NOW);
-    expect(session).toMatchObject(
-      expect.objectContaining({
-        kind: 'open',
-        isNew: false,
-        week: w('2026-W48'),
-      }),
-    );
+    expect(session).toMatchObject({
+      kind: 'paused',
+      week: w('2026-W48'),
+    });
   });
 });
