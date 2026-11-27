@@ -11,6 +11,7 @@ import { ProcessedEventStore } from './ports/processed-event-store.js';
 import { MessageInterpreter } from './ports/message-interpreter.js';
 import {
   AttendanceRegistrar,
+  CancelationOutcome,
   RegistrationOutcome,
 } from './ports/attendance-registrar.js';
 import { MemberProfileFetcher } from './ports/member-profile-fetcher.js';
@@ -77,7 +78,7 @@ export class HandleIncomingMessageUseCase implements UseCase<
       case 'register':
         return this.register(command.guestName, event);
       case 'cancel':
-        return `減少一個人${command.guestName ? ` ${command.guestName}` : ''}`;
+        return this.cancel(command.guestName, event);
       case 'ping':
         return 'pong';
       default: {
@@ -103,14 +104,6 @@ export class HandleIncomingMessageUseCase implements UseCase<
 
     return this.registrationReply(await this.registerMember(userId, event));
   }
-
-  // TODO: 呼叫 group context 的 use case 記錄群組
-  private async onBotJoined(event: BotJoinedGroup): Promise<void> {
-    await this.sender.reply(event.replyToken, JOIN_GREETING);
-  }
-
-  // TODO: 呼叫 group context 的 use case；leave 沒有 replyToken，不能回覆
-  private async onBotLeft(_event: BotLeftGroup): Promise<void> {}
 
   private registrationReply(outcome: RegistrationOutcome): string {
     const roster = [
@@ -151,4 +144,46 @@ export class HandleIncomingMessageUseCase implements UseCase<
       now: event.occurredAt,
     });
   }
+
+  private async cancel(
+    guestName: string | undefined,
+    event: TextMessageReceived,
+  ): Promise<string> {
+    if (guestName) {
+      return this.cancellationReply(await this.cancelGuest(guestName, event));
+    }
+    return `減少一個人${guestName ? ` ${guestName}` : ''}`;
+  }
+
+  private async cancelGuest(
+    guestName: string,
+    event: TextMessageReceived,
+  ): Promise<CancelationOutcome> {
+    return await this.attendance.cancelGuest({
+      groupId: event.groupId,
+      name: guestName,
+      now: event.occurredAt,
+    });
+  }
+
+  cancellationReply(outcome: CancelationOutcome): string | PromiseLike<string> {
+    const roster = [
+      outcome.playDate.replaceAll('-', '/'),
+      ...outcome.roster.map((name, index) => `${index + 1}. ${name}`),
+    ].join('\n');
+
+    if (outcome.status === 'not-registered') {
+      return `${outcome.playerName} 沒有報名！\n${roster}`;
+    }
+
+    return roster;
+  }
+
+  // TODO: 呼叫 group context 的 use case 記錄群組
+  private async onBotJoined(event: BotJoinedGroup): Promise<void> {
+    await this.sender.reply(event.replyToken, JOIN_GREETING);
+  }
+
+  // TODO: 呼叫 group context 的 use case；leave 沒有 replyToken，不能回覆
+  private async onBotLeft(_event: BotLeftGroup): Promise<void> {}
 }

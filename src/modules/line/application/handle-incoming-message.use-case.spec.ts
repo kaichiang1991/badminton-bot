@@ -207,7 +207,7 @@ describe('HandleIncomingMessageUseCase', () => {
   it('replies once with the guestName when canceling', async () => {
     await useCase.execute(text('-1 Kai'));
     expect(sender.replies).toHaveLength(1);
-    expect(sender.replies[0]?.text).toContain('Kai');
+    expect(sender.replies[0]?.text).not.toContain('Kai');
   });
 
   it.each(['+1', '-1'])(
