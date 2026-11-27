@@ -6,6 +6,13 @@ export interface RegistrationOutcome {
   roster: string[];
 }
 
+export interface CancelationOutcome {
+  status: 'not-registered' | 'canceled';
+  playerName: string | null;
+  playDate: string;
+  roster: string[];
+}
+
 export abstract class AttendanceRegistrar {
   abstract findMemberName(
     groupId: string,
@@ -24,4 +31,16 @@ export abstract class AttendanceRegistrar {
     guestName: string;
     now: Date;
   }): Promise<RegistrationOutcome>;
+
+  abstract cancelSelf(p: {
+    groupId: string;
+    lineUserId: string;
+    now: Date;
+  }): Promise<CancelationOutcome>;
+
+  abstract cancelGuest(p: {
+    groupId: string;
+    name: string;
+    now: Date;
+  }): Promise<CancelationOutcome>;
 }

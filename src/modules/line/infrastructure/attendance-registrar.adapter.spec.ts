@@ -5,6 +5,7 @@ import { PlayerId } from '../../attendance/domain/player-id.js';
 import { InMemoryPlayerRepository } from '../../attendance/infrastructure/in-memory-player.repository.js';
 import { InMemorySessionRepository } from '../../attendance/infrastructure/in-memory-session.repository.js';
 import { AttendanceRegistrarAdapter } from './attendance-registrar.adapter.js';
+import { CancelAttendanceUseCase } from '../../attendance/application/cancel-attendance.use-case.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z'); // 台北週三 12:00
 
@@ -31,11 +32,17 @@ describe('AttendanceRegistrarAdapter', () => {
         players,
         new FixedPlayerIdGenerator(),
       ),
+      new CancelAttendanceUseCase(InMemorySessionRepository.empty(), players),
     );
   });
 
   const self = (lineUserId: string, displayName: string) =>
-    adapter.registerSelf({ groupId: 'C123', lineUserId, displayName, now: NOW });
+    adapter.registerSelf({
+      groupId: 'C123',
+      lineUserId,
+      displayName,
+      now: NOW,
+    });
 
   describe('findMemberName', () => {
     it('returns null when the member does not exist', async () => {

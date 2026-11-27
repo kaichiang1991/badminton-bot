@@ -6,6 +6,7 @@ import type { InboundEvent, TextMessageReceived } from './inbound-event.js';
 import type { LineCommand } from './line-command.js';
 import {
   AttendanceRegistrar,
+  type CancelationOutcome,
   type RegistrationOutcome,
 } from './ports/attendance-registrar.js';
 import { MemberProfileFetcher } from './ports/member-profile-fetcher.js';
@@ -94,6 +95,47 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
       roster: this.roster ?? [p.guestName],
     });
   }
+
+  /** 取消結果；本人取消時 memberName 是 null 代表找不到 Player，一律 not-registered */
+  cancelStatus: CancelationOutcome['status'] = 'canceled';
+  readonly cancelSelfCalls: {
+    groupId: string;
+    lineUserId: string;
+    now: Date;
+  }[] = [];
+  readonly cancelGuestCalls: {
+    groupId: string;
+    guestName: string;
+    now: Date;
+  }[] = [];
+
+  cancelSelf(p: {
+    groupId: string;
+    lineUserId: string;
+    now: Date;
+  }): Promise<CancelationOutcome> {
+    this.cancelSelfCalls.push(p);
+    return Promise.resolve({
+      status: this.memberName === null ? 'not-registered' : this.cancelStatus,
+      playerName: this.memberName,
+      playDate: '2026-11-25',
+      roster: this.roster ?? [],
+    });
+  }
+
+  cancelGuest(p: {
+    groupId: string;
+    guestName: string;
+    now: Date;
+  }): Promise<CancelationOutcome> {
+    this.cancelGuestCalls.push(p);
+    return Promise.resolve({
+      status: this.cancelStatus,
+      playerName: p.guestName,
+      playDate: '2026-11-25',
+      roster: this.roster ?? [],
+    });
+  }
 }
 
 class FakeMemberProfileFetcher extends MemberProfileFetcher {
@@ -174,6 +216,7 @@ describe('HandleIncomingMessageUseCase', () => {
       await useCase.execute(text(value));
       expect(sender.replies).toHaveLength(1);
       expect(sender.replies[0]?.text).not.toContain('undefined');
+      expect(sender.replies[0]?.text).not.toContain('null');
     },
   );
 
@@ -352,6 +395,99 @@ describe('HandleIncomingMessageUseCase', () => {
       expect(sender.replies).toHaveLength(2);
       expect(sender.replies[1]?.text).toContain('Kai');
       expect(sender.replies[1]?.text).not.toBe(sender.replies[0]?.text);
+    });
+  });
+
+  describe('cancel', () => {
+    describe('with a guestName', () => {
+      it('cancels the guest with the group and the event time', async () => {
+        await useCase.execute(text('-1 Kai'));
+
+        expect(attendance.cancelGuestCalls).toEqual([
+          { groupId: 'C123', guestName: 'Kai', now: base.occurredAt },
+        ]);
+        expect(attendance.cancelSelfCalls).toEqual([]);
+        expect(attendance.guestCalls).toEqual([]);
+      });
+
+      it('still works when the sender has no userId', async () => {
+        await useCase.execute(text('-1 Kai', { userId: null }));
+
+        expect(attendance.cancelGuestCalls).toHaveLength(1);
+        expect(sender.replies[0]?.text).toContain('Kai');
+      });
+
+      it('replies with the guest name and the remaining roster', async () => {
+        attendance.roster = ['小明', '阿華'];
+
+        await useCase.execute(text('-1 Kai'));
+
+        expect(sender.replies).toEqual([
+          {
+            replyToken: 'RT1',
+            text: 'Kai 已取消報名\n2026/11/25\n1. 小明\n2. 阿華',
+          },
+        ]);
+      });
+
+      it('tells the guest is not on the roster', async () => {
+        attendance.cancelStatus = 'not-registered';
+        attendance.roster = ['小明'];
+
+        await useCase.execute(text('-1 Kai'));
+
+        expect(sender.replies[0]?.text).toBe(
+          'Kai 不在名單上\n2026/11/25\n1. 小明',
+        );
+      });
+    });
+
+    describe('without a guestName', () => {
+      it('cancels the sender with the group and the event time', async () => {
+        attendance.memberName = '阿凱';
+
+        await useCase.execute(text('-1'));
+
+        expect(attendance.cancelSelfCalls).toEqual([
+          { groupId: 'C123', lineUserId: 'U456', now: base.occurredAt },
+        ]);
+        expect(attendance.cancelGuestCalls).toEqual([]);
+      });
+
+      it('does not look up the LINE profile', async () => {
+        await useCase.execute(text('-1'));
+
+        expect(profiles.calls).toEqual([]);
+      });
+
+      it('replies with the stored name and the remaining roster', async () => {
+        attendance.memberName = '阿凱';
+        attendance.roster = ['小明'];
+
+        await useCase.execute(text('-1'));
+
+        expect(sender.replies[0]?.text).toBe(
+          '阿凱 已取消報名\n2026/11/25\n1. 小明',
+        );
+      });
+
+      it('replies "你" when the sender is not a known player', async () => {
+        attendance.memberName = null;
+        attendance.roster = ['小明'];
+
+        await useCase.execute(text('-1'));
+
+        expect(sender.replies[0]?.text).toBe(
+          '你不在名單上\n2026/11/25\n1. 小明',
+        );
+      });
+
+      it('replies without canceling when the sender has no userId', async () => {
+        await useCase.execute(text('-1', { userId: null }));
+
+        expect(attendance.cancelSelfCalls).toEqual([]);
+        expect(sender.replies).toHaveLength(1);
+      });
     });
   });
 });
