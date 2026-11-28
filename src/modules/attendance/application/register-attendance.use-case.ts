@@ -52,6 +52,7 @@ export class RegisterAttendanceUseCase implements UseCase<
       return {
         status: 'paused',
         playDate,
+        roster: [],
       };
     }
 

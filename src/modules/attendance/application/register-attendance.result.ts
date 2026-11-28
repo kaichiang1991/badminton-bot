@@ -9,4 +9,5 @@ export type RegisterAttendanceResult =
   | {
       status: 'paused';
       playDate: string;
+      roster: string[];
     };

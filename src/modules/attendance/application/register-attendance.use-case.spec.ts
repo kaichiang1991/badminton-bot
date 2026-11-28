@@ -544,6 +544,7 @@ describe('RegisterAttendanceUseCase', () => {
       expect(result).toMatchObject({
         status: 'paused',
         playDate: '2026-11-25',
+        roster: [],
       });
     });
   });
