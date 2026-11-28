@@ -27,10 +27,12 @@ export class CancelAttendanceUseCase implements UseCase<
       input.now,
     );
 
+    const playDate = PLAY_SCHEDULE.playDateOf(currentSession.week);
+
     if (currentSession.kind === 'paused') {
       return {
         status: 'paused',
-        playDate: PLAY_SCHEDULE.playDateOf(currentSession.week),
+        playDate,
         roster: [],
       };
     }
@@ -52,23 +54,15 @@ export class CancelAttendanceUseCase implements UseCase<
 
     const { session } = currentSession;
 
-    if (!session || !player) {
-      return this.notRegistered(
-        playerName,
-        PLAY_SCHEDULE.playDateOf(currentSession.week),
-        session,
-      );
+    if (!player) {
+      return this.notRegistered(playerName, playDate, session);
     }
 
     try {
       session.cancel(player.id, input.now);
     } catch (e) {
       if (e instanceof NotRegisteredError) {
-        return this.notRegistered(
-          playerName,
-          PLAY_SCHEDULE.playDateOf(currentSession.week),
-          session,
-        );
+        return this.notRegistered(playerName, playDate, session);
       }
       throw e;
     }
@@ -77,7 +71,7 @@ export class CancelAttendanceUseCase implements UseCase<
     return {
       status: 'canceled',
       playerName,
-      playDate: PLAY_SCHEDULE.playDateOf(currentSession.week),
+      playDate,
       roster: await this.getSessionRosterNames(session),
     };
   }
@@ -85,13 +79,13 @@ export class CancelAttendanceUseCase implements UseCase<
   private async notRegistered(
     playerName: string | null,
     playDate: string,
-    session: Session | null,
+    session: Session,
   ): Promise<CancelAttendanceResult> {
     return {
       status: 'not-registered',
       playerName,
       playDate,
-      roster: session ? await this.getSessionRosterNames(session) : [],
+      roster: await this.getSessionRosterNames(session),
     };
   }
 
