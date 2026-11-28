@@ -259,5 +259,22 @@ describe('CancelAttendanceUseCase', () => {
 
       expect(result.roster).toEqual(['Player2']);
     });
+
+    it('keeps the season members when a non-member cancels on a new session', async () => {
+      useCase = createUseCase(
+        InMemorySessionRepository.with(
+          Session.restore({
+            id: SessionId.of('G1', w('2026-W48')),
+            attendances: [Attendance.of(PlayerId.of('P1'), NOW)],
+          }),
+        ),
+        InMemoryPlayerRepository.with(
+          seasonMember({ id: PlayerId.of('P1'), lineUserId: 'L1' }),
+        ),
+      );
+
+      const result = await useCase.execute(input('proxy'));
+      expect(result.roster).toEqual(['Member']);
+    });
   });
 });
