@@ -104,6 +104,8 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | `/detail` | 目前這一季：期間（第一場～推算的最後一場）、已打 / 總次數、暫停的日期、成員（依加入順序） |
 
 - 不支援季中退租、刪季
+- 斜線指令的參數不對（少參數、日期格式錯或不存在、次數不是正整數）：回該指令的用法提示，不是忽略；不認得的 `/xxx` 才忽略。`conversation` 回 `invalid-usage{command}`，提示文字由 `line` 組
+- `/season` 的起始日在過去**不擋**：過去的打球週直接算已打；整季都在過去的話，季會建立但馬上就不是目前這一季
 - mention：`line` 把 webhook 的 `mention.mentionees[].userId` 轉成 userId 清單，用 `ParseCommandInput.of(text, mentionedUserIds)` 傳進來；mention 到 bot 自己或 `@All` 的由 `line` 濾掉。`conversation` 不知道 LINE 的 mention 格式
 
 ## 5. `attendance`

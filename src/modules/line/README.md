@@ -7,6 +7,8 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 - `ping`：回 `pong`
 - `+1` / `+1 小明`：**已接到 `attendance`**，真的記錄報名，回覆用報名結果組出來（見下方「`+1` 的流程」）；季租暫停的週回「這週暫停」
 - `-1` / `-1 小明`：**已接到 `attendance`**，真的取消報名，回覆用取消結果組出來（見下方「`-1` 的流程」）；季租暫停的週回「這週暫停」
+- 斜線指令參數不對（`invalid-usage`，例如 `/season abc`）：回該指令的用法（`USAGE_REPLIES`）
+- `/season 2026/12/2 12`（`open-season`）：**還沒接上**。`attendance` 的 `OpenSeasonUseCase` 還沒做，`ConversationMessageInterpreter` 先把它當成不是指令（不回覆），`LineCommand` 也還沒有這個種類
 
 另有進群招呼（程式裡標了 `TODO`）。
 
