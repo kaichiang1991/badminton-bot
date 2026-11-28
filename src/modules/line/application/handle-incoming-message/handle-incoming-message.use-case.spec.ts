@@ -13,6 +13,10 @@ import { MemberProfileFetcher } from '../ports/member-profile-fetcher.js';
 import { MessageInterpreter } from '../ports/message-interpreter.js';
 import { MessageSender } from '../ports/message-sender.js';
 import { ProcessedEventStore } from '../ports/processed-event-store.js';
+import {
+  SeasonManager,
+  type SeasonOpeningOutcome,
+} from '../ports/season-manager.js';
 
 class FakeProcessedEventStore extends ProcessedEventStore {
   readonly seen = new Set<string>();
@@ -168,6 +172,33 @@ class FakeMemberProfileFetcher extends MemberProfileFetcher {
   }
 }
 
+/** 開季結果預設是成功，第一場用傳入的起始日；outcome 可以在測試裡改。 */
+class FakeSeasonManager extends SeasonManager {
+  outcome: SeasonOpeningOutcome | null = null;
+  readonly openCalls: {
+    groupId: string;
+    startDate: string;
+    count: number;
+    now: Date;
+  }[] = [];
+
+  openSeason(p: {
+    groupId: string;
+    startDate: string;
+    count: number;
+    now: Date;
+  }): Promise<SeasonOpeningOutcome> {
+    this.openCalls.push(p);
+    return Promise.resolve(
+      this.outcome ?? {
+        status: 'opened',
+        firstDate: p.startDate,
+        count: p.count,
+      },
+    );
+  }
+}
+
 const base = {
   eventId: 'EVT1',
   isRedelivery: false,
@@ -195,11 +226,13 @@ describe('HandleIncomingMessageUseCase', () => {
   let interpreter: FakeMessageInterpreter;
   let attendance: FakeAttendanceRegistrar;
   let profiles: FakeMemberProfileFetcher;
+  let seasons: FakeSeasonManager;
   let useCase: HandleIncomingMessageUseCase;
 
   beforeEach(() => {
     attendance = new FakeAttendanceRegistrar();
     profiles = new FakeMemberProfileFetcher();
+    seasons = new FakeSeasonManager();
     store = new FakeProcessedEventStore();
     sender = new FakeMessageSender();
     interpreter = new FakeMessageInterpreter({
@@ -209,6 +242,11 @@ describe('HandleIncomingMessageUseCase', () => {
       '-1': { type: 'cancel' },
       ping: { type: 'ping' },
       '/season abc': { type: 'invalid-usage', command: 'season' },
+      '/season 2026/12/2 12': {
+        type: 'open-season',
+        startDate: '2026-12-02',
+        count: 12,
+      },
     });
     useCase = new HandleIncomingMessageUseCase(
       store,
@@ -216,6 +254,7 @@ describe('HandleIncomingMessageUseCase', () => {
       interpreter,
       attendance,
       profiles,
+      seasons,
     );
   });
 
@@ -307,7 +346,7 @@ describe('HandleIncomingMessageUseCase', () => {
       expect(sender.replies).toEqual([
         {
           replyToken: 'RT1',
-          text: '用法：/season 起始日 次數\n例如：/season 2026/12/2 12',
+          text: '用法：/season 起始日 次數（1～30）\n例如：/season 2026/12/2 12',
         },
       ]);
     });
@@ -319,6 +358,85 @@ describe('HandleIncomingMessageUseCase', () => {
       expect(attendance.proxyCalls).toEqual([]);
       expect(attendance.cancelSelfCalls).toEqual([]);
       expect(attendance.cancelProxyCalls).toEqual([]);
+    });
+
+    it('does not open a season', async () => {
+      await useCase.execute(text('/season abc'));
+
+      expect(seasons.openCalls).toEqual([]);
+    });
+  });
+
+  describe('open season', () => {
+    it('opens the season with the group, the start date, the count and the event time', async () => {
+      await useCase.execute(text('/season 2026/12/2 12'));
+
+      expect(seasons.openCalls).toEqual([
+        {
+          groupId: 'C123',
+          startDate: '2026-12-02',
+          count: 12,
+          now: base.occurredAt,
+        },
+      ]);
+    });
+
+    it('replies with the first play date and the count', async () => {
+      await useCase.execute(text('/season 2026/12/2 12'));
+
+      expect(sender.replies).toEqual([
+        { replyToken: 'RT1', text: '已開季，第一場 2026/12/02，共 12 次' },
+      ]);
+    });
+
+    it('replies with the first play date from the outcome, not the start date', async () => {
+      // 起始日不是打球日時，第一場會往後移到打球日
+      seasons.outcome = {
+        status: 'opened',
+        firstDate: '2026-12-09',
+        count: 12,
+      };
+
+      await useCase.execute(text('/season 2026/12/2 12'));
+
+      expect(sender.replies[0]?.text).toBe(
+        '已開季，第一場 2026/12/09，共 12 次',
+      );
+    });
+
+    it('replies that a season already exists', async () => {
+      seasons.outcome = { status: 'season-exists' };
+
+      await useCase.execute(text('/season 2026/12/2 12'));
+
+      expect(sender.replies).toEqual([
+        { replyToken: 'RT1', text: '目前已經有一季了' },
+      ]);
+    });
+
+    it('still works when the sender has no userId', async () => {
+      await useCase.execute(text('/season 2026/12/2 12', { userId: null }));
+
+      expect(seasons.openCalls).toHaveLength(1);
+      expect(sender.replies).toHaveLength(1);
+    });
+
+    it('does not look up the LINE profile or touch attendance', async () => {
+      await useCase.execute(text('/season 2026/12/2 12'));
+
+      expect(profiles.calls).toEqual([]);
+      expect(attendance.selfCalls).toEqual([]);
+      expect(attendance.proxyCalls).toEqual([]);
+      expect(attendance.cancelSelfCalls).toEqual([]);
+      expect(attendance.cancelProxyCalls).toEqual([]);
+    });
+
+    it('opens the season only once when the event is redelivered', async () => {
+      await useCase.execute(text('/season 2026/12/2 12'));
+      await useCase.execute(text('/season 2026/12/2 12'));
+
+      expect(seasons.openCalls).toHaveLength(1);
+      expect(sender.replies).toHaveLength(1);
     });
   });
 

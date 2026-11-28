@@ -16,6 +16,7 @@ import {
 } from '../ports/attendance-registrar.js';
 import { MemberProfileFetcher } from '../ports/member-profile-fetcher.js';
 import type { LineCommand } from '../line-command.js';
+import { SeasonManager } from '../ports/season-manager.js';
 
 export const JOIN_GREETING =
   '大家好，我是羽球 bot 🏸' +
@@ -33,7 +34,7 @@ export const USAGE_REPLIES: Record<
   Extract<LineCommand, { type: 'invalid-usage' }>['command'],
   string
 > = {
-  season: '用法：/season 起始日 次數\n例如：/season 2026/12/2 12',
+  season: '用法：/season 起始日 次數（1～30）\n例如：/season 2026/12/2 12',
 };
 
 /**
@@ -51,6 +52,7 @@ export class HandleIncomingMessageUseCase implements UseCase<
     private readonly messageInterpreter: MessageInterpreter,
     private readonly attendance: AttendanceRegistrar,
     private readonly profiles: MemberProfileFetcher,
+    private readonly seasonManager: SeasonManager,
   ) {}
 
   /**
@@ -95,6 +97,8 @@ export class HandleIncomingMessageUseCase implements UseCase<
         return this.cancel(command.name, event);
       case 'ping':
         return 'pong';
+      case 'open-season':
+        return this.openSeason(command.startDate, command.count, event);
       case 'invalid-usage':
         return USAGE_REPLIES[command.command];
       default: {
@@ -240,4 +244,24 @@ export class HandleIncomingMessageUseCase implements UseCase<
 
   // TODO: 呼叫 group context 的 use case；leave 沒有 replyToken，不能回覆
   private async onBotLeft(_event: BotLeftGroup): Promise<void> {}
+
+  private async openSeason(
+    startDate: string,
+    count: number,
+    event: TextMessageReceived,
+  ): Promise<string> {
+    const openResult = await this.seasonManager.openSeason({
+      groupId: event.groupId,
+      startDate,
+      count,
+      now: event.occurredAt,
+    });
+
+    switch (openResult.status) {
+      case 'opened':
+        return `季租已開\n${openResult.firstDate}開始，共${count}週`;
+      case 'season-exists':
+        return `當前季租未結束`;
+    }
+  }
 }
