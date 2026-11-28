@@ -237,6 +237,27 @@ export class HandleIncomingMessageUseCase implements UseCase<
     return `${this.formatPlayDate(playDate)} 這週暫停`;
   }
 
+  private async openSeason(
+    startDate: string,
+    count: number,
+    event: TextMessageReceived,
+  ): Promise<string> {
+    const outcome = await this.seasonManager.openSeason({
+      groupId: event.groupId,
+      startDate,
+      count,
+      now: event.occurredAt,
+    });
+
+    switch (outcome.status) {
+      case 'opened':
+        // 第一場與次數用開出來的結果，不是指令的參數：起始日不是打球日時第一場會往後移
+        return `季租已開\n${this.formatPlayDate(outcome.firstDate)}開始，共${outcome.count}週`;
+      case 'season-exists':
+        return '當前季租未結束';
+    }
+  }
+
   // TODO: 呼叫 group context 的 use case 記錄群組
   private async onBotJoined(event: BotJoinedGroup): Promise<void> {
     await this.sender.reply(event.replyToken, JOIN_GREETING);
@@ -244,24 +265,4 @@ export class HandleIncomingMessageUseCase implements UseCase<
 
   // TODO: 呼叫 group context 的 use case；leave 沒有 replyToken，不能回覆
   private async onBotLeft(_event: BotLeftGroup): Promise<void> {}
-
-  private async openSeason(
-    startDate: string,
-    count: number,
-    event: TextMessageReceived,
-  ): Promise<string> {
-    const openResult = await this.seasonManager.openSeason({
-      groupId: event.groupId,
-      startDate,
-      count,
-      now: event.occurredAt,
-    });
-
-    switch (openResult.status) {
-      case 'opened':
-        return `季租已開\n${openResult.firstDate}開始，共${count}週`;
-      case 'season-exists':
-        return `當前季租未結束`;
-    }
-  }
 }
