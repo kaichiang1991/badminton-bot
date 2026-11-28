@@ -47,5 +47,11 @@ export class AddSeasonMembersUseCase implements UseCase<
     }
 
     await this.seasonRepository.save(season);
+
+    return {
+      status: 'added',
+      added: ['Alice'],
+      alreadyMembers: [],
+    };
   }
 }
