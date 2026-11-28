@@ -28,30 +28,37 @@ export class AddSeasonMembersUseCase implements UseCase<
       return { status: 'no-season' };
     }
 
-    for (const member of input.members) {
-      const player =
-        (await this.playerRepository.findByGroupAndLineUserId(
+    const added: string[] = [],
+      alreadyMembers: string[] = [];
+    await Promise.all(
+      input.members.map(async (member) => {
+        let player = await this.playerRepository.findByGroupAndLineUserId(
           input.groupId,
           member.lineUserId,
-        )) ??
-        Player.createWithLineUser({
-          id: this.playerIdGenerator.next(),
-          displayName: member.displayName,
-          groupId: input.groupId,
-          lineUserId: member.lineUserId,
-          now: input.now,
-        });
-
-      await this.playerRepository.save(player);
-      season.addMember(player.id, input.now);
-    }
+        );
+        if (player) {
+          //   todo
+        } else {
+          player = Player.createWithLineUser({
+            id: this.playerIdGenerator.next(),
+            displayName: member.displayName,
+            groupId: input.groupId,
+            lineUserId: member.lineUserId,
+            now: input.now,
+          });
+          await this.playerRepository.save(player);
+        }
+        season.addMember(player.id, input.now);
+        added.push(member.displayName);
+      }),
+    );
 
     await this.seasonRepository.save(season);
 
     return {
       status: 'added',
-      added: ['Alice'],
-      alreadyMembers: [],
+      added,
+      alreadyMembers,
     };
   }
 }
