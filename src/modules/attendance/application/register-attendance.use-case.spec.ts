@@ -543,7 +543,7 @@ describe('RegisterAttendanceUseCase', () => {
       );
 
       const result = await useCase.execute(input('self'));
-      expect(result).toMatchObject({
+      expect(result).toEqual({
         status: 'paused',
         playDate: '2026-11-25',
         roster: [],

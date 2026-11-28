@@ -5,7 +5,6 @@ import { Player } from '../domain/player.js';
 import { PlayerRepository } from '../domain/ports/player.repository.js';
 import { SessionRepository } from '../domain/ports/session.repository.js';
 import { AlreadyRegisteredError } from '../domain/session-errors.js';
-import { SessionId } from '../domain/session-id.js';
 import { Session } from '../domain/session.js';
 import { PlayerIdGenerator } from './ports/player-id-generator.js';
 import { RegisterAttendanceInput } from './register-attendance.input.js';
