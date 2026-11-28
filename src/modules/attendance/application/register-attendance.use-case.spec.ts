@@ -412,14 +412,17 @@ describe('RegisterAttendanceUseCase', () => {
         lineUserId: `L-${id}`,
       });
 
-    const seasonWith = (...memberIds: string[]) =>
+    const seasonWith = (
+      overrides: Partial<Parameters<typeof Season.restore>[0]> = {},
+    ) =>
       Season.restore({
         id: SeasonId.of('S1'),
         groupId: 'G1',
         firstWeek: WeekOf.parse('2026-W48'),
         count: 3,
-        memberIds: memberIds.map((id) => PlayerId.of(id)),
+        memberIds: [],
         pausedWeeks: [],
+        ...overrides,
       });
 
     it('registers season members first when a walk-in opens the session', async () => {
@@ -431,7 +434,9 @@ describe('RegisterAttendanceUseCase', () => {
           seasonMember('P9', 'SeasonB'),
         ),
         new FixedPlayerIdGenerator(),
-        InMemorySeasonRepository.with(seasonWith('P8', 'P9')),
+        InMemorySeasonRepository.with(
+          seasonWith({ memberIds: ['P8', 'P9'].map(PlayerId.of) }),
+        ),
       );
 
       const result = await useCase.execute(input('proxy'));
