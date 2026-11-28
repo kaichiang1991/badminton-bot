@@ -349,8 +349,10 @@ describe('RegisterAttendanceUseCase', () => {
 
       const result = await useCase.execute(input('self'));
 
-      expect(result.roster).toEqual(['First', 'Second', 'MemberName']);
-      expect(result.position).toBe(3);
+      expect(result).toMatchObject({
+        position: 3,
+        roster: ['First', 'Second', 'MemberName'],
+      });
     });
 
     it('still lists everyone when the player is already registered', async () => {
