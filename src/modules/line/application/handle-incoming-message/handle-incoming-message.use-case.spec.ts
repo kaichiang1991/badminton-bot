@@ -385,7 +385,10 @@ describe('HandleIncomingMessageUseCase', () => {
       await useCase.execute(text('/season 2026/12/2 12'));
 
       expect(sender.replies).toEqual([
-        { replyToken: 'RT1', text: '已開季，第一場 2026/12/02，共 12 次' },
+        {
+          replyToken: 'RT1',
+          text: '季租已開\n2026-12-02開始，共12週',
+        },
       ]);
     });
 
