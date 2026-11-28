@@ -23,8 +23,9 @@ class OpenSeasonUseCase implements UseCase<
     const firstWeek = PLAY_SCHEDULE.sessionWeekFor(
       startOfTaipeiDay(input.startDate),
     );
+    const seasonId = this.seasonIdGenerator.next();
     const season = Season.open({
-      id: SeasonId.of('S1'), // todo
+      id: seasonId,
       groupId: input.groupId,
       firstWeek,
       count: input.count,
@@ -100,7 +101,7 @@ describe('OpenSeasonUseCase', () => {
     expect(result.firstDate).toBe('2026-12-02');
   });
 
-  it("uses the next play day when the start date is after this week's play day", async () => {
+  it("uses the same week's play day when the start date is before it", async () => {
     useCase = new OpenSeasonUseCase(
       InMemorySeasonRepository.empty(),
       new FixedSeasonIdGenerator(),
