@@ -1,10 +1,11 @@
 export class OpenSeasonInput {
   private constructor(
-    readonly restartDate: string,
+    readonly groupId: string,
+    readonly startDate: string,
     readonly count: number,
   ) {}
 
-  static of(startDate: string, count: number) {
-    return new OpenSeasonInput(startDate, count);
+  static of(groupId: string, startDate: string, count: number) {
+    return new OpenSeasonInput(groupId, startDate, count);
   }
 }
