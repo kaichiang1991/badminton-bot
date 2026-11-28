@@ -411,7 +411,7 @@ describe('HandleIncomingMessageUseCase', () => {
       await useCase.execute(text('/season 2026/12/2 12'));
 
       expect(sender.replies).toEqual([
-        { replyToken: 'RT1', text: '目前已經有一季了' },
+        { replyToken: 'RT1', text: '當前季租未結束' },
       ]);
     });
 
