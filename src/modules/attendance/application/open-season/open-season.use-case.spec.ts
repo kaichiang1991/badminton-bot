@@ -34,7 +34,11 @@ class OpenSeasonUseCase implements UseCase<
 
     await this.seasonRepository.save(season);
 
-    return { firstDate: PLAY_SCHEDULE.playDateOf(firstWeek), success: true };
+    return {
+      status: 'opened',
+      firstDate: PLAY_SCHEDULE.playDateOf(firstWeek),
+      count: input.count,
+    };
   }
 }
 
@@ -86,7 +90,7 @@ describe('OpenSeasonUseCase', () => {
     const result = await useCase.execute(input({ startDate: '2026-11-25' }));
 
     expect(result).toMatchObject({
-      success: true,
+      status: 'opened',
       firstDate: '2026-11-25',
     });
   });
@@ -100,7 +104,7 @@ describe('OpenSeasonUseCase', () => {
     const result = await useCase.execute(input({ startDate: '2026-11-26' }));
 
     expect(result).toMatchObject({
-      success: true,
+      status: 'opened',
       firstDate: '2026-12-02',
     });
   });
@@ -114,7 +118,7 @@ describe('OpenSeasonUseCase', () => {
     const result = await useCase.execute(input({ startDate: '2026-11-30' }));
 
     expect(result).toMatchObject({
-      success: true,
+      status: 'opened',
       firstDate: '2026-12-02',
     });
   });
@@ -148,6 +152,10 @@ describe('OpenSeasonUseCase', () => {
         InMemorySeasonRepository.with(seasonWith()),
         new FixedSeasonIdGenerator(),
       );
+
+      const result = await useCase.execute(input());
+
+      expect(result).toMatchObject({ status: 'season-exists' });
     });
   });
 });
