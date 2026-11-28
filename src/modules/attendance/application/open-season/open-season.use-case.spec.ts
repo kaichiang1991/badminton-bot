@@ -79,4 +79,13 @@ describe('OpenSeasonUseCase', () => {
     expect(result.success).toBe(true);
     expect(result.firstDate).toBe('2026-12-02');
   });
+
+  it("uses the next play day when the start date is after this week's play day", async () => {
+    useCase = new OpenSeasonUseCase(InMemorySeasonRepository.empty());
+
+    const result = await useCase.execute(input({ startDate: '2026-11-30' }));
+
+    expect(result.success).toBe(true);
+    expect(result.firstDate).toBe('2026-12-02');
+  });
 });
