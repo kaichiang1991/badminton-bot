@@ -13,6 +13,8 @@ import { InMemorySeasonRepository } from '../infrastructure/in-memory-season.rep
 import { SessionRepository } from '../domain/ports/session.repository.js';
 import { PlayerRepository } from '../domain/ports/player.repository.js';
 import { SeasonRepository } from '../domain/ports/season.repository.js';
+import { Season } from '../domain/season.js';
+import { SeasonId } from '../domain/season-id.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z');
 const input = (kind: CancelAttendanceInput['target']['kind']) =>
@@ -208,5 +210,54 @@ describe('CancelAttendanceUseCase', () => {
     await useCase.execute(input('self'));
 
     expect(open).toHaveBeenCalled();
+  });
+
+  describe('Season', () => {
+    const w = (week: string): WeekOf => WeekOf.parse(week);
+
+    const seasonMember = (
+      overrides: Partial<Parameters<typeof Player.restore>[0]> = {},
+    ) =>
+      Player.restore({
+        id: PlayerId.of('P1'),
+        displayName: 'Member',
+        groupId: 'G1',
+        lineUserId: 'L1',
+        ...overrides,
+      });
+
+    const seasonWith = (
+      overrides: Partial<Parameters<typeof Season.restore>[0]> = {},
+    ) =>
+      Season.restore({
+        id: SeasonId.of('S1'),
+        groupId: 'G1',
+        firstWeek: w('2026-W48'),
+        count: 3,
+        memberIds: [],
+        pausedWeeks: [],
+        ...overrides,
+      });
+
+    it('cancels a season member before anyone registers', async () => {
+      useCase = createUseCase(
+        InMemorySessionRepository.empty(),
+        InMemoryPlayerRepository.with(
+          seasonMember({ id: PlayerId.of('P1'), lineUserId: 'L1' }),
+          seasonMember({
+            id: PlayerId.of('P2'),
+            lineUserId: 'L2',
+            displayName: 'Player2',
+          }),
+        ),
+        InMemorySeasonRepository.with(
+          seasonWith({ memberIds: ['P1', 'P2'].map(PlayerId.of) }),
+        ),
+      );
+
+      const result = await useCase.execute(input('self'));
+
+      expect(result.roster).toEqual(['Player2']);
+    });
   });
 });
