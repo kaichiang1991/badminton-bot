@@ -5,7 +5,6 @@ import { SessionRepository } from '../domain/ports/session.repository.js';
 import { SeasonRepository } from '../domain/ports/season.repository.js';
 import { SessionId } from '../domain/session-id.js';
 import { PLAY_SCHEDULE } from '../domain/play-schedule.js';
-import { SessionOpened } from '../domain/session-events.js';
 
 export type CurrentSession =
   | { kind: 'paused'; week: WeekOf }
@@ -38,10 +37,6 @@ export class CurrentSessionResolver {
 
     if (!existingSession) {
       await this.sessionRepository.save(session);
-    }
-
-    if (!season?.isPlayWeek(week)) {
-      return this.resolveOpenSession(week, session, !existingSession);
     }
 
     return this.resolveOpenSession(week, session, !existingSession);
