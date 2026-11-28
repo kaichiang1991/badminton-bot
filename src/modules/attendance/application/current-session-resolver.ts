@@ -21,26 +21,29 @@ export class CurrentSessionResolver {
   async resolve(groupId: string, now: Date): Promise<CurrentSession> {
     const week = PLAY_SCHEDULE.sessionWeekFor(now);
     const sessionId = SessionId.of(groupId, week);
-    const session =
-      (await this.sessionRepository.findById(sessionId)) ??
-      Session.open(sessionId, now);
     const season = await this.seasonRepository.findCurrent(groupId, week);
+    if (season?.isPaused(week)) {
+      return this.resolvePausedSession(week);
+    }
+
+    const existingSession = await this.sessionRepository.findById(sessionId);
+    const session = existingSession ?? Session.open(sessionId, now);
 
     await this.sessionRepository.save(session);
 
     return season?.isPaused(week)
       ? this.resolvePausedSession(week)
-      : this.resolveOpenSession(week, session);
+      : this.resolveOpenSession(week, session, !existingSession);
   }
 
-  private resolveOpenSession(week: WeekOf, session: Session): CurrentSession {
-    const isNew = session
-      .pullEvents()
-      .some((event) => event instanceof SessionOpened);
-
+  private resolveOpenSession(
+    week: WeekOf,
+    session: Session,
+    isNewSession: boolean,
+  ): CurrentSession {
     return {
       kind: 'open',
-      isNew,
+      isNew: isNewSession,
       week,
       session,
     };
