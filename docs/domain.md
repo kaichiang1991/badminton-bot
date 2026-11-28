@@ -98,7 +98,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | 訊息 | 意思 |
 |---|---|
 | `/season 2026/12/2 12` | 開季：起始日、次數。第一場是起始日當天或之後的第一個打球日。回覆第一場的日期與次數；不列推算的最後一場（要看用 `/detail`） |
-| `/add @A @B` | 把 mention 到的人加入目前這一季（一次可多人）。沒有 mention 就不是指令 |
+| `/add @A @B` | 把 mention 到的人加入目前這一季（一次可多人）。沒有 mention 就不是指令。逐人處理：已是成員的略過、查不到 LINE profile 的略過，其餘照加；回覆分別列出這三種人 |
 | `/pause` / `/pause 2026/12/30` | 暫停目前場次那週 / 指定的打球日 |
 | `/resume` / `/resume 2026/12/30` | 取消暫停 |
 | `/detail` | 目前這一季：期間（第一場～推算的最後一場）、已打 / 總次數、暫停的日期、成員（依加入順序） |
@@ -108,6 +108,11 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 - 斜線指令的參數不對（少參數、日期格式錯或不存在、次數不是 1～30 的整數）：回該指令的用法提示，不是忽略；不認得的 `/xxx` 才忽略。`conversation` 回 `invalid-usage{command}`，提示文字由 `line` 組
 - `/season` 的起始日在過去**不擋**：過去的打球週直接算已打；整季都在過去的話，季會建立但馬上就不是目前這一季
 - mention：`line` 把 webhook 的 `mention.mentionees[].userId` 轉成 userId 清單，用 `ParseCommandInput.of(text, mentionedUserIds)` 傳進來；mention 到 bot 自己或 `@All` 的由 `line` 濾掉。`conversation` 不知道 LINE 的 mention 格式
+- `/add` 一次 mention 多人時**整批照做、逐人處理**（已決定），不會因為其中一個人有狀況就整批拒絕：
+  - 已經是季租成員：略過，不是錯誤；回覆裡列出「已經在季裡」的人
+  - 查不到 LINE profile（例如已退群）：略過那個人並在回覆裡說明，其他人照常加入。只有還沒有 Player 的人才需要查 profile，所以查不到的人也不會建立 Player
+  - 其餘的人：加入這一季（沒有 Player 的先用 profile 的名字建立）
+  - 跟本人 `+1` 不同：`+1` 的 profile API 失敗是整個指令沒有回覆；`/add` 是 `line` 逐人接住失敗，只略過那一個人
 
 ## 5. `attendance`
 
@@ -198,7 +203,7 @@ attendance (bounded context)
 - `CancelAttendanceUseCase`：`CancelAttendanceInput.self(...)` / `.proxy(...)` → 結果 DTO（`canceled` / `not-registered` / `paused`）；找不到 Player 算 `not-registered`，不建立 Player；跟 `+1` 一樣會開場
 - `GetWeeklyRosterUseCase`
 - `OpenSeasonUseCase`：`OpenSeasonInput.of({ groupId, startDate, count, now })` → 結果 DTO（`opened{firstDate, count}` / `season-exists`）；已有目前這一季（含還沒開始的）就拒絕
-- 規劃中：`AddSeasonMembersUseCase`（不存在的 Player 用 profile API 的名字建立，由 `line` 先查好帶進來，同 `+1`）、`PauseSessionUseCase`、`ResumeSessionUseCase`、`GetSeasonDetailUseCase`
+- 規劃中：`AddSeasonMembersUseCase`（不存在的 Player 用 profile API 的名字建立，由 `line` 先查好帶進來，同 `+1`；結果逐人回報「加入」或「已是成員」，`AlreadySeasonMemberError` 在 use case 內轉成結果；查不到 profile 的人由 `line` 先濾掉，不會進到 use case）、`PauseSessionUseCase`、`ResumeSessionUseCase`、`GetSeasonDetailUseCase`
 - 「找目前場次，不存在就依季租開場」是 register / cancel / roster 共用的步驟，由 application 層的 `CurrentSessionResolver` 負責；暫停週回 `paused` 結果（register、cancel 已改用，roster 規劃中）
 - domain 的錯誤（`AlreadyRegisteredError` 等）在 use case 內 catch，轉成結果 DTO：其他 context 不能 import `attendance` 的 domain
 

@@ -166,6 +166,7 @@ attendance
 - ~~`OpenSeasonUseCase`（`/season`）~~（已完成，`line` 已接上）
 - `GetWeeklyRosterUseCase`（`名單`）
 - `AddSeasonMembersUseCase`（`/add`）、`PauseSessionUseCase`（`/pause`）、`ResumeSessionUseCase`（`/resume`）、`GetSeasonDetailUseCase`（`/detail`）
+  - `/add` 已決定的行為（細節見 `docs/domain.md` §4 的季租管理指令）：一次多人時整批照做、逐人處理；已是成員的略過並在結果裡標出來，不整批拒絕；查不到 LINE profile 的人由 `line` 略過並在回覆說明，不會進到這個 use case
 
 詳細流程見 `docs/domain.md` §6。
 
