@@ -5,7 +5,6 @@ import { SessionRepository } from '../domain/ports/session.repository.js';
 import { PlayerRepository } from '../domain/ports/player.repository.js';
 import { Player } from '../domain/player.js';
 import { PLAY_SCHEDULE } from '../domain/play-schedule.js';
-import { SessionId } from '../domain/session-id.js';
 import { Session } from '../domain/session.js';
 import { NotRegisteredError } from '../domain/session-errors.js';
 import { Injectable } from '@nestjs/common';
@@ -23,6 +22,20 @@ export class CancelAttendanceUseCase implements UseCase<
   ) {}
 
   async execute(input: CancelAttendanceInput): Promise<CancelAttendanceResult> {
+    const currentSession = await this.currentSessionResolver.resolve(
+      input.groupId,
+      input.now,
+    );
+
+    if (currentSession.kind === 'paused') {
+      // todo:
+      return {
+        status: 'paused',
+        playDate: PLAY_SCHEDULE.playDateOf(currentSession.week),
+        roster: [],
+      };
+    }
+
     const { target } = input;
     const player: Player | null =
       target.kind === 'self'
@@ -38,9 +51,8 @@ export class CancelAttendanceUseCase implements UseCase<
     const playerName =
       player?.displayName ?? (target.kind === 'proxy' ? target.name : null);
 
-    const week = PLAY_SCHEDULE.sessionWeekFor(input.now);
-    const sessionId = SessionId.of(input.groupId, week);
-    const playDate = PLAY_SCHEDULE.playDateOf(week);
+    const sessionId = currentSession.session.id;
+    const playDate = PLAY_SCHEDULE.playDateOf(currentSession.week);
 
     const session: Session | null =
       await this.sessionRepository.findById(sessionId);

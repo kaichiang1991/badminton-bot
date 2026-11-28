@@ -184,7 +184,7 @@ describe('CancelAttendanceUseCase', () => {
       await sessionRepository.findById(
         SessionId.of('G1', WeekOf.parse('2026-W48')),
       ),
-    ).toBeNull();
+    ).not.toBeNull();
   });
 
   it("doesn't open a session when this week's session doesn't exist", async () => {
