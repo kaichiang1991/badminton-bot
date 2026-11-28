@@ -7,5 +7,7 @@ export type LineCommand =
   | { type: 'register'; name?: string }
   | { type: 'cancel'; name?: string }
   | { type: 'ping' }
+  /** `/season`：`startDate` 是 `YYYY-MM-DD`，`count` 是 1～30 的整數 */
+  | { type: 'open-season'; startDate: string; count: number }
   /** 斜線指令的參數不對，`command` 是哪一個指令（回覆它的用法） */
   | { type: 'invalid-usage'; command: 'season' };

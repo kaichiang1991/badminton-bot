@@ -24,8 +24,12 @@ describe('ConversationMessageInterpreter', () => {
     });
   });
 
-  it('ignores open-season until it is wired to attendance', () => {
-    expect(interpreter.interpret('/season 2026/12/2 12')).toBeNull();
+  it('maps open-season', () => {
+    expect(interpreter.interpret('/season 2026/12/2 12')).toStrictEqual({
+      type: 'open-season',
+      startDate: '2026-12-02',
+      count: 12,
+    });
   });
 
   it('returns null when text is not a command', () => {
