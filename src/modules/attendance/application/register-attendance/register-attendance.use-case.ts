@@ -1,15 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { UseCase } from '../../../shared/application/index.js';
-import { PLAY_SCHEDULE } from '../domain/play-schedule.js';
-import { Player } from '../domain/player.js';
-import { PlayerRepository } from '../domain/ports/player.repository.js';
-import { SessionRepository } from '../domain/ports/session.repository.js';
-import { AlreadyRegisteredError } from '../domain/session-errors.js';
-import { Session } from '../domain/session.js';
-import { PlayerIdGenerator } from './ports/player-id-generator.js';
+import { UseCase } from '../../../../shared/application/index.js';
+import { PLAY_SCHEDULE } from '../../domain/play-schedule.js';
+import { Player } from '../../domain/player.js';
+import { PlayerRepository } from '../../domain/ports/player.repository.js';
+import { SessionRepository } from '../../domain/ports/session.repository.js';
+import { AlreadyRegisteredError } from '../../domain/session-errors.js';
+import { Session } from '../../domain/session.js';
+import { PlayerIdGenerator } from '../ports/player-id-generator.js';
 import { RegisterAttendanceInput } from './register-attendance.input.js';
 import { RegisterAttendanceResult } from './register-attendance.result.js';
-import { CurrentSessionResolver } from './current-session-resolver.js';
+import { CurrentSessionResolver } from '../current-session-resolver.js';
 
 const toDto = (
   session: Session,

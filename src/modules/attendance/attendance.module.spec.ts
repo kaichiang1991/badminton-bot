@@ -1,11 +1,11 @@
 import { Test } from '@nestjs/testing';
 import { AttendanceModule } from './attendance.module.js';
-import { FindPlayerByLineUserUseCase } from './application/find-player-by-line-user.use-case.js';
-import { FindPlayerByLineUserInput } from './application/find-player-by-line-user.input.js';
-import { RegisterAttendanceUseCase } from './application/register-attendance.use-case.js';
-import { RegisterAttendanceInput } from './application/register-attendance.input.js';
-import { CancelAttendanceUseCase } from './application/cancel-attendance.use-case.js';
-import { CancelAttendanceInput } from './application/cancel-attendance.input.js';
+import { FindPlayerByLineUserUseCase } from './application/find-player-by-line-user/find-player-by-line-user.use-case.js';
+import { FindPlayerByLineUserInput } from './application/find-player-by-line-user/find-player-by-line-user.input.js';
+import { RegisterAttendanceUseCase } from './application/register-attendance/register-attendance.use-case.js';
+import { RegisterAttendanceInput } from './application/register-attendance/register-attendance.input.js';
+import { CancelAttendanceUseCase } from './application/cancel-attendance/cancel-attendance.use-case.js';
+import { CancelAttendanceInput } from './application/cancel-attendance/cancel-attendance.input.js';
 import { CurrentSessionResolver } from './application/current-session-resolver.js';
 import { SeasonRepository } from './domain/ports/season.repository.js';
 import { SessionRepository } from './domain/ports/session.repository.js';

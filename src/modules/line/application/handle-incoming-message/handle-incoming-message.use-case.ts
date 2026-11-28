@@ -1,21 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import type { UseCase } from '../../../shared/application/index.js';
+import type { UseCase } from '../../../../shared/application/index.js';
 import type {
   BotJoinedGroup,
   BotLeftGroup,
   InboundEvent,
   TextMessageReceived,
-} from './inbound-event.js';
-import { MessageSender } from './ports/message-sender.js';
-import { ProcessedEventStore } from './ports/processed-event-store.js';
-import { MessageInterpreter } from './ports/message-interpreter.js';
+} from '../inbound-event.js';
+import { MessageSender } from '../ports/message-sender.js';
+import { ProcessedEventStore } from '../ports/processed-event-store.js';
+import { MessageInterpreter } from '../ports/message-interpreter.js';
 import {
   AttendanceRegistrar,
   CancellationOutcome,
   RegistrationOutcome,
-} from './ports/attendance-registrar.js';
-import { MemberProfileFetcher } from './ports/member-profile-fetcher.js';
-import type { LineCommand } from './line-command.js';
+} from '../ports/attendance-registrar.js';
+import { MemberProfileFetcher } from '../ports/member-profile-fetcher.js';
+import type { LineCommand } from '../line-command.js';
 
 export const JOIN_GREETING =
   '大家好，我是羽球 bot 🏸' +

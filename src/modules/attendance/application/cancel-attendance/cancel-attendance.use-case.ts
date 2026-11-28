@@ -1,14 +1,14 @@
-import { UseCase } from '../../../shared/application/index.js';
+import { UseCase } from '../../../../shared/application/index.js';
 import { CancelAttendanceInput } from './cancel-attendance.input.js';
 import { CancelAttendanceResult } from './cancel-attendance.result.js';
-import { SessionRepository } from '../domain/ports/session.repository.js';
-import { PlayerRepository } from '../domain/ports/player.repository.js';
-import { Player } from '../domain/player.js';
-import { PLAY_SCHEDULE } from '../domain/play-schedule.js';
-import { Session } from '../domain/session.js';
-import { NotRegisteredError } from '../domain/session-errors.js';
+import { SessionRepository } from '../../domain/ports/session.repository.js';
+import { PlayerRepository } from '../../domain/ports/player.repository.js';
+import { Player } from '../../domain/player.js';
+import { PLAY_SCHEDULE } from '../../domain/play-schedule.js';
+import { Session } from '../../domain/session.js';
+import { NotRegisteredError } from '../../domain/session-errors.js';
 import { Injectable } from '@nestjs/common';
-import { CurrentSessionResolver } from './current-session-resolver.js';
+import { CurrentSessionResolver } from '../current-session-resolver.js';
 
 @Injectable()
 export class CancelAttendanceUseCase implements UseCase<

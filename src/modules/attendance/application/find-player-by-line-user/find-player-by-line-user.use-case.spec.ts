@@ -1,8 +1,8 @@
 import { FindPlayerByLineUserInput } from './find-player-by-line-user.input.js';
-import { Player } from '../domain/player.js';
-import { PlayerId } from '../domain/player-id.js';
+import { Player } from '../../domain/player.js';
+import { PlayerId } from '../../domain/player-id.js';
 import { FindPlayerByLineUserUseCase } from './find-player-by-line-user.use-case.js';
-import { InMemoryPlayerRepository } from '../infrastructure/in-memory-player.repository.js';
+import { InMemoryPlayerRepository } from '../../infrastructure/in-memory-player.repository.js';
 
 const linkedPlayer = Player.restore({
   id: PlayerId.of('P1'),

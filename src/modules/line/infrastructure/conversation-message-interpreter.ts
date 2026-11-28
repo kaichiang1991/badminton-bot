@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { ParseCommandInput } from '../../conversation/application/parse-command.input.js';
-import { ParseCommandUseCase } from '../../conversation/application/parse-command.use-case.js';
+import { ParseCommandInput } from '../../conversation/application/parse-command/parse-command.input.js';
+import { ParseCommandUseCase } from '../../conversation/application/parse-command/parse-command.use-case.js';
 import type { LineCommand } from '../application/line-command.js';
 import { MessageInterpreter } from '../application/ports/message-interpreter.js';
 

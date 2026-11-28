@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { UseCase } from '../../../shared/application/index.js';
+import { UseCase } from '../../../../shared/application/index.js';
 import { FindPlayerByLineUserInput } from './find-player-by-line-user.input.js';
-import { PlayerDto } from './player.dto.js';
-import { PlayerRepository } from '../domain/ports/player.repository.js';
-import { Player } from '../domain/player.js';
+import { PlayerDto } from '../player.dto.js';
+import { PlayerRepository } from '../../domain/ports/player.repository.js';
+import { Player } from '../../domain/player.js';
 
 const toDto = (player: Player): PlayerDto => ({
   playerId: player.id.value,

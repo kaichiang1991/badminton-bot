@@ -1,21 +1,21 @@
 import { RegisterAttendanceInput } from './register-attendance.input.js';
 import { RegisterAttendanceUseCase } from './register-attendance.use-case.js';
-import { InMemorySessionRepository } from '../infrastructure/in-memory-session.repository.js';
-import { InMemoryPlayerRepository } from '../infrastructure/in-memory-player.repository.js';
-import { PlayerIdGenerator } from './ports/player-id-generator.js';
-import { PlayerId } from '../domain/player-id.js';
-import { Player } from '../domain/player.js';
-import { SessionId } from '../domain/session-id.js';
-import { WeekOf } from '../domain/week-of.js';
-import { Session } from '../domain/session.js';
-import { Attendance } from '../domain/attendance.js';
-import { CurrentSessionResolver } from './current-session-resolver.js';
-import { InMemorySeasonRepository } from '../infrastructure/in-memory-season.repository.js';
-import { Season } from '../domain/season.js';
-import { SeasonId } from '../domain/season-id.js';
-import { SessionRepository } from '../domain/ports/session.repository.js';
-import { PlayerRepository } from '../domain/ports/player.repository.js';
-import { SeasonRepository } from '../domain/ports/season.repository.js';
+import { InMemorySessionRepository } from '../../infrastructure/in-memory-session.repository.js';
+import { InMemoryPlayerRepository } from '../../infrastructure/in-memory-player.repository.js';
+import { PlayerIdGenerator } from '../ports/player-id-generator.js';
+import { PlayerId } from '../../domain/player-id.js';
+import { Player } from '../../domain/player.js';
+import { SessionId } from '../../domain/session-id.js';
+import { WeekOf } from '../../domain/week-of.js';
+import { Session } from '../../domain/session.js';
+import { Attendance } from '../../domain/attendance.js';
+import { CurrentSessionResolver } from '../current-session-resolver.js';
+import { InMemorySeasonRepository } from '../../infrastructure/in-memory-season.repository.js';
+import { Season } from '../../domain/season.js';
+import { SeasonId } from '../../domain/season-id.js';
+import { SessionRepository } from '../../domain/ports/session.repository.js';
+import { PlayerRepository } from '../../domain/ports/player.repository.js';
+import { SeasonRepository } from '../../domain/ports/season.repository.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z'); // 台北週三 12:00，2026-W48
 const THURSDAY = new Date('2026-11-25T16:00:00Z'); // UTC 仍是週三，台北已是週四 00:00

@@ -7,7 +7,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { HandleIncomingMessageUseCase } from '../application/handle-incoming-message.use-case.js';
+import { HandleIncomingMessageUseCase } from '../application/handle-incoming-message/handle-incoming-message.use-case.js';
 import { LineSignatureGuard } from './line-signature.guard.js';
 import type { LineWebhookBody } from './line-webhook.dto.js';
 import { toInboundEvents } from './line-webhook.mapper.js';

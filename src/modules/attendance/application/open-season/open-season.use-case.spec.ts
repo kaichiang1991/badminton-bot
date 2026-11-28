@@ -1,4 +1,4 @@
-import { UseCase } from '../../../shared/application/index.js';
+import { UseCase } from '../../../../shared/application/index.js';
 import { OpenSeasonInput } from './open-season.input.js';
 import { OpenSeasonResult } from './open-season.result.js';
 

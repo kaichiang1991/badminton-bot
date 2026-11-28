@@ -1,13 +1,13 @@
 import { Module } from '@nestjs/common';
-import { FindPlayerByLineUserUseCase } from './application/find-player-by-line-user.use-case.js';
+import { FindPlayerByLineUserUseCase } from './application/find-player-by-line-user/find-player-by-line-user.use-case.js';
 import { PlayerIdGenerator } from './application/ports/player-id-generator.js';
-import { RegisterAttendanceUseCase } from './application/register-attendance.use-case.js';
+import { RegisterAttendanceUseCase } from './application/register-attendance/register-attendance.use-case.js';
 import { PlayerRepository } from './domain/ports/player.repository.js';
 import { SessionRepository } from './domain/ports/session.repository.js';
 import { InMemoryPlayerRepository } from './infrastructure/in-memory-player.repository.js';
 import { InMemorySessionRepository } from './infrastructure/in-memory-session.repository.js';
 import { UuidPlayerIdGenerator } from './infrastructure/uuid-player-id-generator.js';
-import { CancelAttendanceUseCase } from './application/cancel-attendance.use-case.js';
+import { CancelAttendanceUseCase } from './application/cancel-attendance/cancel-attendance.use-case.js';
 import { SeasonIdGenerator } from './application/ports/season-id-generator.js';
 import { SeasonRepository } from './domain/ports/season.repository.js';
 import { InMemorySeasonRepository } from './infrastructure/in-memory-season.repository.js';

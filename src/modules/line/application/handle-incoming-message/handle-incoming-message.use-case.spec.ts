@@ -2,17 +2,17 @@ import {
   HandleIncomingMessageUseCase,
   JOIN_GREETING,
 } from './handle-incoming-message.use-case.js';
-import type { InboundEvent, TextMessageReceived } from './inbound-event.js';
-import type { LineCommand } from './line-command.js';
+import type { InboundEvent, TextMessageReceived } from '../inbound-event.js';
+import type { LineCommand } from '../line-command.js';
 import {
   AttendanceRegistrar,
   type CancellationOutcome,
   type RegistrationOutcome,
-} from './ports/attendance-registrar.js';
-import { MemberProfileFetcher } from './ports/member-profile-fetcher.js';
-import { MessageInterpreter } from './ports/message-interpreter.js';
-import { MessageSender } from './ports/message-sender.js';
-import { ProcessedEventStore } from './ports/processed-event-store.js';
+} from '../ports/attendance-registrar.js';
+import { MemberProfileFetcher } from '../ports/member-profile-fetcher.js';
+import { MessageInterpreter } from '../ports/message-interpreter.js';
+import { MessageSender } from '../ports/message-sender.js';
+import { ProcessedEventStore } from '../ports/processed-event-store.js';
 
 class FakeProcessedEventStore extends ProcessedEventStore {
   readonly seen = new Set<string>();

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ConversationModule } from '../conversation/conversation.module.js';
-import { HandleIncomingMessageUseCase } from './application/handle-incoming-message.use-case.js';
+import { HandleIncomingMessageUseCase } from './application/handle-incoming-message/handle-incoming-message.use-case.js';
 import { MessageInterpreter } from './application/ports/message-interpreter.js';
 import { MessageSender } from './application/ports/message-sender.js';
 import { ProcessedEventStore } from './application/ports/processed-event-store.js';

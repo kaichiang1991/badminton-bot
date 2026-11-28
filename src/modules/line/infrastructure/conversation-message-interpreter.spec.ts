@@ -1,4 +1,4 @@
-import { ParseCommandUseCase } from '../../conversation/application/parse-command.use-case.js';
+import { ParseCommandUseCase } from '../../conversation/application/parse-command/parse-command.use-case.js';
 import { ConversationMessageInterpreter } from './conversation-message-interpreter.js';
 
 describe('ConversationMessageInterpreter', () => {

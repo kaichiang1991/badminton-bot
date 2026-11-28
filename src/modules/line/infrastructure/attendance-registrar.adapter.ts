@@ -4,12 +4,12 @@ import {
   RegistrationOutcome,
 } from '../application/ports/attendance-registrar.js';
 import { Injectable } from '@nestjs/common';
-import { FindPlayerByLineUserUseCase } from '../../attendance/application/find-player-by-line-user.use-case.js';
-import { FindPlayerByLineUserInput } from '../../attendance/application/find-player-by-line-user.input.js';
-import { RegisterAttendanceUseCase } from '../../attendance/application/register-attendance.use-case.js';
-import { RegisterAttendanceInput } from '../../attendance/application/register-attendance.input.js';
-import { CancelAttendanceUseCase } from '../../attendance/application/cancel-attendance.use-case.js';
-import { CancelAttendanceInput } from '../../attendance/application/cancel-attendance.input.js';
+import { FindPlayerByLineUserUseCase } from '../../attendance/application/find-player-by-line-user/find-player-by-line-user.use-case.js';
+import { FindPlayerByLineUserInput } from '../../attendance/application/find-player-by-line-user/find-player-by-line-user.input.js';
+import { RegisterAttendanceUseCase } from '../../attendance/application/register-attendance/register-attendance.use-case.js';
+import { RegisterAttendanceInput } from '../../attendance/application/register-attendance/register-attendance.input.js';
+import { CancelAttendanceUseCase } from '../../attendance/application/cancel-attendance/cancel-attendance.use-case.js';
+import { CancelAttendanceInput } from '../../attendance/application/cancel-attendance/cancel-attendance.input.js';
 
 @Injectable()
 export class AttendanceRegistrarAdapter extends AttendanceRegistrar {

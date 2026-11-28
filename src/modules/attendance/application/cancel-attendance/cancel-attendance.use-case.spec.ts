@@ -1,20 +1,20 @@
 import { CancelAttendanceInput } from './cancel-attendance.input.js';
-import { InMemorySessionRepository } from '../infrastructure/in-memory-session.repository.js';
-import { InMemoryPlayerRepository } from '../infrastructure/in-memory-player.repository.js';
-import { Session } from '../domain/session.js';
-import { SessionId } from '../domain/session-id.js';
-import { WeekOf } from '../domain/week-of.js';
-import { Player } from '../domain/player.js';
-import { PlayerId } from '../domain/player-id.js';
-import { Attendance } from '../domain/attendance.js';
+import { InMemorySessionRepository } from '../../infrastructure/in-memory-session.repository.js';
+import { InMemoryPlayerRepository } from '../../infrastructure/in-memory-player.repository.js';
+import { Session } from '../../domain/session.js';
+import { SessionId } from '../../domain/session-id.js';
+import { WeekOf } from '../../domain/week-of.js';
+import { Player } from '../../domain/player.js';
+import { PlayerId } from '../../domain/player-id.js';
+import { Attendance } from '../../domain/attendance.js';
 import { CancelAttendanceUseCase } from './cancel-attendance.use-case.js';
-import { CurrentSessionResolver } from './current-session-resolver.js';
-import { InMemorySeasonRepository } from '../infrastructure/in-memory-season.repository.js';
-import { SessionRepository } from '../domain/ports/session.repository.js';
-import { PlayerRepository } from '../domain/ports/player.repository.js';
-import { SeasonRepository } from '../domain/ports/season.repository.js';
-import { Season } from '../domain/season.js';
-import { SeasonId } from '../domain/season-id.js';
+import { CurrentSessionResolver } from '../current-session-resolver.js';
+import { InMemorySeasonRepository } from '../../infrastructure/in-memory-season.repository.js';
+import { SessionRepository } from '../../domain/ports/session.repository.js';
+import { PlayerRepository } from '../../domain/ports/player.repository.js';
+import { SeasonRepository } from '../../domain/ports/season.repository.js';
+import { Season } from '../../domain/season.js';
+import { SeasonId } from '../../domain/season-id.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z');
 const input = (kind: CancelAttendanceInput['target']['kind']) =>

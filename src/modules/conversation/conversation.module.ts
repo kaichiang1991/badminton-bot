@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { ParseCommandUseCase } from './application/parse-command.use-case.js';
+import { ParseCommandUseCase } from './application/parse-command/parse-command.use-case.js';
 
 @Module({
   providers: [ParseCommandUseCase],

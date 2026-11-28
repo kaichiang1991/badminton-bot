@@ -1,13 +1,13 @@
-import { FindPlayerByLineUserUseCase } from '../../attendance/application/find-player-by-line-user.use-case.js';
+import { FindPlayerByLineUserUseCase } from '../../attendance/application/find-player-by-line-user/find-player-by-line-user.use-case.js';
 import { PlayerIdGenerator } from '../../attendance/application/ports/player-id-generator.js';
-import { RegisterAttendanceUseCase } from '../../attendance/application/register-attendance.use-case.js';
+import { RegisterAttendanceUseCase } from '../../attendance/application/register-attendance/register-attendance.use-case.js';
 import { PlayerId } from '../../attendance/domain/player-id.js';
 import { InMemoryPlayerRepository } from '../../attendance/infrastructure/in-memory-player.repository.js';
 import { InMemorySessionRepository } from '../../attendance/infrastructure/in-memory-session.repository.js';
 import { CurrentSessionResolver } from '../../attendance/application/current-session-resolver.js';
 import { InMemorySeasonRepository } from '../../attendance/infrastructure/in-memory-season.repository.js';
 import { AttendanceRegistrarAdapter } from './attendance-registrar.adapter.js';
-import { CancelAttendanceUseCase } from '../../attendance/application/cancel-attendance.use-case.js';
+import { CancelAttendanceUseCase } from '../../attendance/application/cancel-attendance/cancel-attendance.use-case.js';
 import { SeasonRepository } from '../../attendance/domain/ports/season.repository.js';
 import { Season } from '../../attendance/domain/season.js';
 import { SeasonId } from '../../attendance/domain/season-id.js';
