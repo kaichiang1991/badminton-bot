@@ -1,4 +1,9 @@
-import { isoWeekdayOfUtc, taipeiIsoWeekday, toTaipeiFields } from './taipei-time.js';
+import {
+  isoWeekdayOfUtc,
+  startOfTaipeiDay,
+  taipeiIsoWeekday,
+  toTaipeiFields,
+} from './taipei-time.js';
 
 describe('taipei-time', () => {
   describe('toTaipeiFields', () => {
@@ -41,6 +46,32 @@ describe('taipei-time', () => {
 
     it('rejects an invalid date', () => {
       expect(() => taipeiIsoWeekday(new Date('nope'))).toThrow('Invalid date');
+    });
+  });
+
+  describe('startOfTaipeiDay', () => {
+    it('returns midnight of that day in Taipei', () => {
+      // 台北 2026-12-02 00:00 = UTC 2026-12-01 16:00
+      expect(startOfTaipeiDay('2026-12-02').toISOString()).toBe(
+        '2026-12-01T16:00:00.000Z',
+      );
+    });
+
+    it('stays on the same Taipei weekday', () => {
+      // 2026-12-02 是週三；轉錯時區會變成週二或週四
+      expect(taipeiIsoWeekday(startOfTaipeiDay('2026-12-02'))).toBe(3);
+    });
+
+    it('crosses the year boundary', () => {
+      expect(startOfTaipeiDay('2027-01-01').toISOString()).toBe(
+        '2026-12-31T16:00:00.000Z',
+      );
+    });
+
+    it('throws for an invalid date', () => {
+      expect(() => startOfTaipeiDay('abc')).toThrow('Invalid date');
+      expect(() => startOfTaipeiDay('')).toThrow('Invalid date');
+      expect(() => startOfTaipeiDay('2026-13-01')).toThrow('Invalid date');
     });
   });
 });

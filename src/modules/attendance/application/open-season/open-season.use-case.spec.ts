@@ -170,5 +170,106 @@ describe('OpenSeasonUseCase', () => {
       expect(result).toMatchObject({ status: 'season-exists' });
       expect(save).not.toHaveBeenCalled();
     });
+
+    it("rejects when the existing season hasn't started yet", async () => {
+      const seasonRepository = InMemorySeasonRepository.with(
+        seasonWith({ firstWeek: w('2026-W50') }),
+      );
+      const save = vi.spyOn(seasonRepository, 'save');
+      useCase = new OpenSeasonUseCase(
+        seasonRepository,
+        new FixedSeasonIdGenerator(),
+      );
+
+      const result = await useCase.execute(input());
+
+      expect(result).toEqual({ status: 'season-exists' });
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it('opens a new season after the previous one has finished', async () => {
+      // W40、W41 兩場都早於目前的 W48
+      useCase = new OpenSeasonUseCase(
+        InMemorySeasonRepository.with(
+          seasonWith({ firstWeek: w('2026-W40'), count: 2 }),
+        ),
+        new FixedSeasonIdGenerator(),
+      );
+
+      const result = await useCase.execute(input());
+
+      expect(result).toEqual({
+        status: 'opened',
+        firstDate: '2026-11-25',
+        count: 10,
+      });
+    });
+
+    it('ignores seasons of other groups', async () => {
+      const seasonRepository = InMemorySeasonRepository.with(
+        seasonWith({ groupId: 'G2' }),
+      );
+      useCase = new OpenSeasonUseCase(
+        seasonRepository,
+        new FixedSeasonIdGenerator(),
+      );
+
+      const result = await useCase.execute(input());
+
+      expect(result).toMatchObject({ status: 'opened' });
+      expect(
+        (await seasonRepository.findCurrent('G1', w('2026-W48')))?.groupId,
+      ).toBe('G1');
+    });
+  });
+
+  // 已決定不擋過去的起始日
+  describe('Start date in the past', () => {
+    it('opens a season whose start date is in the past', async () => {
+      const seasonRepository = InMemorySeasonRepository.empty();
+      useCase = new OpenSeasonUseCase(
+        seasonRepository,
+        new FixedSeasonIdGenerator(),
+      );
+
+      // 2026-11-04 是三週前的週三（W45）
+      const result = await useCase.execute(input({ startDate: '2026-11-04' }));
+
+      expect(result).toEqual({
+        status: 'opened',
+        firstDate: '2026-11-04',
+        count: 10,
+      });
+      const season = await seasonRepository.findCurrent('G1', w('2026-W48'));
+      expect(season?.firstWeek.equals(w('2026-W45'))).toBe(true);
+      // W45、W46、W47 已經過了
+      expect(season?.playedCount(w('2026-W48'))).toBe(3);
+    });
+
+    it('opens a season that is already finished', async () => {
+      const seasonRepository = InMemorySeasonRepository.empty();
+      useCase = new OpenSeasonUseCase(
+        seasonRepository,
+        new FixedSeasonIdGenerator(),
+      );
+
+      // 兩場：2026-09-02、2026-09-09，都早於目前的 W48
+      const result = await useCase.execute(
+        input({ startDate: '2026-09-02', count: 2 }),
+      );
+
+      expect(result).toEqual({
+        status: 'opened',
+        firstDate: '2026-09-02',
+        count: 2,
+      });
+      // 一開就不是目前這一季，所以可以馬上再開一季
+      expect(
+        await seasonRepository.findCurrent('G1', w('2026-W48')),
+      ).toBeNull();
+      await expect(useCase.execute(input())).resolves.toMatchObject({
+        status: 'opened',
+      });
+    });
   });
 });
