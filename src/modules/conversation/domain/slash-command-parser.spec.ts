@@ -70,6 +70,14 @@ describe('SlashCommandParser', () => {
       });
     });
 
+    it('accepts the maximum count', () => {
+      expect(SlashCommandParser.parse('/season 2026/12/2 30')).toEqual({
+        type: 'open-season',
+        startDate: '2026-12-02',
+        count: 30,
+      });
+    });
+
     it('ignores the case of the name', () => {
       expect(SlashCommandParser.parse('/Season 2026/12/2 12')).toEqual({
         type: 'open-season',
@@ -127,6 +135,7 @@ describe('SlashCommandParser', () => {
         ['is not a number', '/season 2026/12/2 twelve'],
         ['has a unit', '/season 2026/12/2 12次'],
         ['has a leading zero', '/season 2026/12/2 012'],
+        ['is over the limit', '/season 2026/12/2 31'],
         [
           'is too large to be an integer',
           '/season 2026/12/2 99999999999999999',

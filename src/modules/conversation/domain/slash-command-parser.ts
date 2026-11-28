@@ -27,13 +27,17 @@ const parsePositiveInteger = (value: string): number | null => {
   return Number.isSafeInteger(parsed) ? parsed : null;
 };
 
-/** `/season 2026/12/2 12`：起始日、次數 */
+/** 一季最多幾次：`Season` 推算打球週是逐週算的，不設上限的話亂填的大數字會卡住服務 */
+export const MAX_SEASON_COUNT = 30;
+
+/** `/season 2026/12/2 12`：起始日、次數（1 ～ `MAX_SEASON_COUNT`） */
 const parseOpenSeason: ArgsParser = (args) => {
   if (args.length !== 2) return null;
 
   const startDate = parseDate(args[0]);
   const count = parsePositiveInteger(args[1]);
   if (startDate === null || count === null) return null;
+  if (count > MAX_SEASON_COUNT) return null;
 
   return { type: 'open-season', startDate, count };
 };

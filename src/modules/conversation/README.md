@@ -39,11 +39,11 @@
 | 訊息 | 結果 |
 |---|---|
 | `/season 2026/12/2 12` | `open-season{startDate: '2026-12-02', count: 12}` |
-| `/season`、`/season abc 12`、`/season 2026/2/30 12`、`/season 2026/12/2 0` | `invalid-usage{command: 'season'}`（`line` 回用法提示） |
+| `/season`、`/season abc 12`、`/season 2026/2/30 12`、`/season 2026/12/2 0`、`/season 2026/12/2 31` | `invalid-usage{command: 'season'}`（`line` 回用法提示） |
 | `/unknown`、`/seasonal ...`、`/` | `null`（忽略，可能是別的 bot 的指令） |
 
 - 全形的 `／`、數字、空白先用 NFKC 轉成半形；名字不分大小寫（`/Season`）
-- `/season` 的參數：剛好兩個；日期是 `YYYY/M/D`（要是存在的日期，不接受 `-`），輸出 `YYYY-MM-DD`；次數是正整數（不接受 `0`、負數、小數、開頭的 `0`）
+- `/season` 的參數：剛好兩個；日期是 `YYYY/M/D`（要是存在的日期，不接受 `-`），輸出 `YYYY-MM-DD`；次數是 1～30 的整數（`MAX_SEASON_COUNT`；不接受 `0`、負數、小數、開頭的 `0`、超過 30）
 - 日期只驗格式與是否存在，**不檢查是不是過去、是不是打球日**：那是 `attendance` 的事（已決定過去的起始日不擋）
 - 其他季租指令（`/add`、`/pause`、`/resume`、`/detail`）還沒做，目前會被當成不認得的名字
 
