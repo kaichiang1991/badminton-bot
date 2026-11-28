@@ -1,5 +1,6 @@
-import { Command } from './command.js';
+import { Command, PlainCommand } from './command.js';
 import { Matcher } from './matcher.js';
+import { SlashCommandParser } from './slash-command-parser.js';
 
 const ParsingMapping = {
   register: [
@@ -21,12 +22,17 @@ const ParsingMapping = {
   ],
   // 測試 bot 是否正常，不分大小寫
   ping: [Matcher.regex(/^ping$/i)],
-} satisfies Record<Command['type'], Matcher[]>;
+} satisfies Record<PlainCommand['type'], Matcher[]>;
 
 export class CommandParser {
   static parse(text: string): Command | null {
+    // `/` 開頭一律走斜線指令的路徑，不再比對日常指令（`/abc +1` 不是幫「/abc」報名）
+    if (SlashCommandParser.isSlashCommand(text)) {
+      return SlashCommandParser.parse(text);
+    }
+
     const entries = Object.entries(ParsingMapping) as [
-      Command['type'],
+      PlainCommand['type'],
       Matcher[],
     ][];
     for (const [type, matchers] of entries) {

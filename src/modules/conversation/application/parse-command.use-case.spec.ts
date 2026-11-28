@@ -17,6 +17,21 @@ describe('ParseCommandUseCase', () => {
     expect(useCase.execute(input('-1'))).toStrictEqual({ type: 'cancel' });
   });
 
+  it('maps a slash command to dto', () => {
+    expect(useCase.execute(input('/season 2026/12/2 12'))).toStrictEqual({
+      type: 'open-season',
+      startDate: '2026-12-02',
+      count: 12,
+    });
+  });
+
+  it('maps invalid usage of a slash command to dto', () => {
+    expect(useCase.execute(input('/season'))).toStrictEqual({
+      type: 'invalid-usage',
+      command: 'season',
+    });
+  });
+
   it('returns null when text is not a command', () => {
     expect(useCase.execute(input('hello'))).toBeNull();
   });

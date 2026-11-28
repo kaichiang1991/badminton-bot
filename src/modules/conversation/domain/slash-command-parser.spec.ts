@@ -1,0 +1,139 @@
+import { SlashCommandParser } from './slash-command-parser.js';
+
+const INVALID_SEASON = { type: 'invalid-usage', command: 'season' };
+
+describe('SlashCommandParser', () => {
+  describe('isSlashCommand', () => {
+    it('is true when the message starts with a slash', () => {
+      expect(SlashCommandParser.isSlashCommand('/season')).toBe(true);
+      expect(SlashCommandParser.isSlashCommand('  /unknown')).toBe(true);
+    });
+
+    it('accepts a full-width slash', () => {
+      expect(SlashCommandParser.isSlashCommand('／season')).toBe(true);
+    });
+
+    it('is false for other messages', () => {
+      expect(SlashCommandParser.isSlashCommand('+1')).toBe(false);
+      expect(SlashCommandParser.isSlashCommand('a/b')).toBe(false);
+      expect(SlashCommandParser.isSlashCommand('')).toBe(false);
+    });
+  });
+
+  describe('not a known slash command', () => {
+    it('returns null when the message does not start with a slash', () => {
+      expect(SlashCommandParser.parse('season 2026/12/2 12')).toBeNull();
+    });
+
+    it('returns null for an unknown name', () => {
+      expect(SlashCommandParser.parse('/unknown')).toBeNull();
+      expect(SlashCommandParser.parse('/unknown 2026/12/2 12')).toBeNull();
+    });
+
+    it('returns null when the name only starts with a known one', () => {
+      expect(SlashCommandParser.parse('/seasonal 2026/12/2 12')).toBeNull();
+    });
+
+    it('returns null for a slash alone', () => {
+      expect(SlashCommandParser.parse('/')).toBeNull();
+      expect(SlashCommandParser.parse('/ season 2026/12/2 12')).toBeNull();
+    });
+
+    it('does not treat inherited object keys as names', () => {
+      expect(SlashCommandParser.parse('/toString')).toBeNull();
+      expect(SlashCommandParser.parse('/constructor')).toBeNull();
+    });
+  });
+
+  describe('/season', () => {
+    it('parses the start date and the count', () => {
+      expect(SlashCommandParser.parse('/season 2026/12/2 12')).toEqual({
+        type: 'open-season',
+        startDate: '2026-12-02',
+        count: 12,
+      });
+    });
+
+    it('accepts a zero-padded date', () => {
+      expect(SlashCommandParser.parse('/season 2026/01/07 1')).toEqual({
+        type: 'open-season',
+        startDate: '2026-01-07',
+        count: 1,
+      });
+    });
+
+    it('accepts a leap day', () => {
+      expect(SlashCommandParser.parse('/season 2028/2/29 8')).toEqual({
+        type: 'open-season',
+        startDate: '2028-02-29',
+        count: 8,
+      });
+    });
+
+    it('ignores the case of the name', () => {
+      expect(SlashCommandParser.parse('/Season 2026/12/2 12')).toEqual({
+        type: 'open-season',
+        startDate: '2026-12-02',
+        count: 12,
+      });
+    });
+
+    it('ignores surrounding and repeated whitespace', () => {
+      expect(SlashCommandParser.parse('  /season   2026/12/2   12  ')).toEqual({
+        type: 'open-season',
+        startDate: '2026-12-02',
+        count: 12,
+      });
+    });
+
+    it('accepts full-width slash, digits and spaces', () => {
+      expect(
+        SlashCommandParser.parse('／season　２０２６／１２／２　１２'),
+      ).toEqual({
+        type: 'open-season',
+        startDate: '2026-12-02',
+        count: 12,
+      });
+    });
+
+    describe('invalid usage', () => {
+      it.each([
+        ['no arguments', '/season'],
+        ['the count is missing', '/season 2026/12/2'],
+        ['there are too many arguments', '/season 2026/12/2 12 extra'],
+        ['the arguments are swapped', '/season 12 2026/12/2'],
+      ])('when %s', (_, text) => {
+        expect(SlashCommandParser.parse(text)).toEqual(INVALID_SEASON);
+      });
+
+      it.each([
+        ['is not a date', '/season abc 12'],
+        ['uses dashes', '/season 2026-12-02 12'],
+        ['has no year', '/season 12/2 12'],
+        ['has a two-digit year', '/season 26/12/2 12'],
+        ['has month 13', '/season 2026/13/1 12'],
+        ['has month 0', '/season 2026/0/1 12'],
+        ['has day 0', '/season 2026/12/0 12'],
+        ['does not exist', '/season 2026/2/30 12'],
+        ['is Feb 29 in a non-leap year', '/season 2026/2/29 12'],
+      ])('when the date %s', (_, text) => {
+        expect(SlashCommandParser.parse(text)).toEqual(INVALID_SEASON);
+      });
+
+      it.each([
+        ['is zero', '/season 2026/12/2 0'],
+        ['is negative', '/season 2026/12/2 -3'],
+        ['is a decimal', '/season 2026/12/2 1.5'],
+        ['is not a number', '/season 2026/12/2 twelve'],
+        ['has a unit', '/season 2026/12/2 12次'],
+        ['has a leading zero', '/season 2026/12/2 012'],
+        [
+          'is too large to be an integer',
+          '/season 2026/12/2 99999999999999999',
+        ],
+      ])('when the count %s', (_, text) => {
+        expect(SlashCommandParser.parse(text)).toEqual(INVALID_SEASON);
+      });
+    });
+  });
+});

@@ -6,4 +6,6 @@
 export type LineCommand =
   | { type: 'register'; name?: string }
   | { type: 'cancel'; name?: string }
-  | { type: 'ping' };
+  | { type: 'ping' }
+  /** 斜線指令的參數不對，`command` 是哪一個指令（回覆它的用法） */
+  | { type: 'invalid-usage'; command: 'season' };

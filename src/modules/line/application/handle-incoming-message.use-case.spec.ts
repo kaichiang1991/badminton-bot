@@ -208,6 +208,7 @@ describe('HandleIncomingMessageUseCase', () => {
       '+1': { type: 'register' },
       '-1': { type: 'cancel' },
       ping: { type: 'ping' },
+      '/season abc': { type: 'invalid-usage', command: 'season' },
     });
     useCase = new HandleIncomingMessageUseCase(
       store,
@@ -297,6 +298,28 @@ describe('HandleIncomingMessageUseCase', () => {
     );
     await useCase.execute(text('ping'));
     expect(sender.replies).toEqual([]);
+  });
+
+  describe('invalid usage of a slash command', () => {
+    it('replies with the usage of that command', async () => {
+      await useCase.execute(text('/season abc'));
+
+      expect(sender.replies).toEqual([
+        {
+          replyToken: 'RT1',
+          text: '用法：/season 起始日 次數\n例如：/season 2026/12/2 12',
+        },
+      ]);
+    });
+
+    it('does not touch attendance', async () => {
+      await useCase.execute(text('/season abc'));
+
+      expect(attendance.selfCalls).toEqual([]);
+      expect(attendance.proxyCalls).toEqual([]);
+      expect(attendance.cancelSelfCalls).toEqual([]);
+      expect(attendance.cancelProxyCalls).toEqual([]);
+    });
   });
 
   describe('register', () => {

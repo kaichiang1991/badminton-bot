@@ -28,6 +28,14 @@ export const JOIN_GREETING =
 
 export const MISSING_USER_ID_REPLY = '讀不到你的 LINE 帳號，請先加我為好友';
 
+/** 斜線指令參數不對時回的用法；新增斜線指令時這裡沒補會編譯失敗 */
+export const USAGE_REPLIES: Record<
+  Extract<LineCommand, { type: 'invalid-usage' }>['command'],
+  string
+> = {
+  season: '用法：/season 起始日 次數\n例如：/season 2026/12/2 12',
+};
+
 /**
  * line context 的協調者：去重後依事件種類分派。
  * 之後這裡是唯一認識 group / conversation / attendance 的地方。
@@ -87,6 +95,8 @@ export class HandleIncomingMessageUseCase implements UseCase<
         return this.cancel(command.name, event);
       case 'ping':
         return 'pong';
+      case 'invalid-usage':
+        return USAGE_REPLIES[command.command];
       default: {
         const unhandled: never = command;
         throw new Error(`Unhandled command: ${JSON.stringify(unhandled)}`);

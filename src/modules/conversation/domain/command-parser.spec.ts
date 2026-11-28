@@ -211,4 +211,32 @@ describe('CommandParser', () => {
       expect(CommandParser.parse('pinging')).toBeNull();
     });
   });
+
+  // 參數的細節在 slash-command-parser.spec.ts，這裡只看有沒有走到那條路徑
+  describe('slash command', () => {
+    it('parses a slash command', () => {
+      expect(CommandParser.parse('/season 2026/12/2 12')).toEqual({
+        type: 'open-season',
+        startDate: '2026-12-02',
+        count: 12,
+      });
+    });
+
+    it('returns invalid-usage when the arguments are wrong', () => {
+      expect(CommandParser.parse('/season abc')).toEqual({
+        type: 'invalid-usage',
+        command: 'season',
+      });
+    });
+
+    it('returns null for an unknown slash command', () => {
+      expect(CommandParser.parse('/unknown')).toBeNull();
+    });
+
+    it('does not fall back to plain commands when the message starts with a slash', () => {
+      expect(CommandParser.parse('/abc +1')).toBeNull();
+      expect(CommandParser.parse('/ping')).toBeNull();
+      expect(CommandParser.parse('／abc -1')).toBeNull();
+    });
+  });
 });
