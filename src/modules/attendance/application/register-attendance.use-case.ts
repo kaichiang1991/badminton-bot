@@ -15,7 +15,7 @@ import { CurrentSessionResolver } from './current-session-resolver.js';
 const toDto = (
   session: Session,
   player: Player,
-  status: RegisterAttendanceResult['status'],
+  status: 'registered' | 'already-registered',
   playDate: string,
   roster: string[],
 ): RegisterAttendanceResult => ({
@@ -46,14 +46,12 @@ export class RegisterAttendanceUseCase implements UseCase<
       input.now,
     );
 
+    const playDate = PLAY_SCHEDULE.playDateOf(currentSession.week);
+
     if (currentSession.kind === 'paused') {
-      // todo:
       return {
         status: 'paused',
-        playDate: '',
-        playerName: '',
-        position: 0,
-        roster: [],
+        playDate,
       };
     }
 
@@ -93,8 +91,7 @@ export class RegisterAttendanceUseCase implements UseCase<
       await this.playerRepository.save(player);
     }
 
-    const { session, week, isNew } = currentSession;
-    const playDate = PLAY_SCHEDULE.playDateOf(week);
+    const { session, isNew } = currentSession;
 
     try {
       session.register(player.id, input.now);

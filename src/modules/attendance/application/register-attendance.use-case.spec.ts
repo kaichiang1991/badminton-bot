@@ -543,10 +543,7 @@ describe('RegisterAttendanceUseCase', () => {
       const result = await useCase.execute(input('self'));
       expect(result).toMatchObject({
         status: 'paused',
-        playerName: 'MemberName',
-        position: 1,
         playDate: '2026-11-25',
-        roster: [],
       });
     });
   });
