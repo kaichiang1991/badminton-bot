@@ -8,6 +8,10 @@ import { CurrentSessionResolver } from '../../attendance/application/current-ses
 import { InMemorySeasonRepository } from '../../attendance/infrastructure/in-memory-season.repository.js';
 import { AttendanceRegistrarAdapter } from './attendance-registrar.adapter.js';
 import { CancelAttendanceUseCase } from '../../attendance/application/cancel-attendance.use-case.js';
+import { SeasonRepository } from '../../attendance/domain/ports/season.repository.js';
+import { Season } from '../../attendance/domain/season.js';
+import { SeasonId } from '../../attendance/domain/season-id.js';
+import { WeekOf } from '../../attendance/domain/week-of.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z'); // 台北週三 12:00
 
@@ -25,15 +29,14 @@ class FixedPlayerIdGenerator extends PlayerIdGenerator {
 describe('AttendanceRegistrarAdapter', () => {
   let adapter: AttendanceRegistrarAdapter;
 
-  beforeEach(() => {
+  const createAdapter = (
+    seasons: SeasonRepository = InMemorySeasonRepository.empty(),
+  ) => {
     // register 和 cancel 要共用同一份 repository，取消才看得到報名開的場次
     const players = InMemoryPlayerRepository.empty();
     const sessions = InMemorySessionRepository.empty();
-    const resolver = new CurrentSessionResolver(
-      sessions,
-      InMemorySeasonRepository.empty(),
-    );
-    adapter = new AttendanceRegistrarAdapter(
+    const resolver = new CurrentSessionResolver(sessions, seasons);
+    return new AttendanceRegistrarAdapter(
       new FindPlayerByLineUserUseCase(players),
       new RegisterAttendanceUseCase(
         sessions,
@@ -43,6 +46,25 @@ describe('AttendanceRegistrarAdapter', () => {
       ),
       new CancelAttendanceUseCase(sessions, players, resolver),
     );
+  };
+
+  /** NOW 那一週（2026-W48）暫停的季 */
+  const pausedSeasons = () =>
+    InMemorySeasonRepository.with(
+      Season.restore({
+        id: SeasonId.of('S1'),
+        groupId: 'C123',
+        firstWeek: WeekOf.parse('2026-W48'),
+        count: 3,
+        memberIds: [],
+        pausedWeeks: [WeekOf.parse('2026-W48')],
+      }),
+    );
+
+  const PAUSED = { status: 'paused', playDate: '2026-11-25', roster: [] };
+
+  beforeEach(() => {
+    adapter = createAdapter();
   });
 
   const self = (lineUserId: string, displayName: string) =>
@@ -93,6 +115,12 @@ describe('AttendanceRegistrarAdapter', () => {
         roster: ['小明'],
       });
     });
+
+    it('passes through paused', async () => {
+      adapter = createAdapter(pausedSeasons());
+
+      await expect(self('U1', '小明')).resolves.toEqual(PAUSED);
+    });
   });
 
   describe('registerProxy', () => {
@@ -119,6 +147,14 @@ describe('AttendanceRegistrarAdapter', () => {
 
       await expect(adapter.findPlayerName('C123', '阿華')).resolves.toBeNull();
     });
+
+    it('passes through paused', async () => {
+      adapter = createAdapter(pausedSeasons());
+
+      await expect(
+        adapter.registerProxy({ groupId: 'C123', name: '阿華', now: NOW }),
+      ).resolves.toEqual(PAUSED);
+    });
   });
 
   describe('cancelSelf', () => {
@@ -144,6 +180,12 @@ describe('AttendanceRegistrarAdapter', () => {
         playDate: '2026-11-25',
         roster: [],
       });
+    });
+
+    it('passes through paused', async () => {
+      adapter = createAdapter(pausedSeasons());
+
+      await expect(cancelSelf('U1')).resolves.toEqual(PAUSED);
     });
   });
 
@@ -175,6 +217,12 @@ describe('AttendanceRegistrarAdapter', () => {
         playDate: '2026-11-25',
         roster: ['小明'],
       });
+    });
+
+    it('passes through paused', async () => {
+      adapter = createAdapter(pausedSeasons());
+
+      await expect(cancelProxy('阿華')).resolves.toEqual(PAUSED);
     });
   });
 });
