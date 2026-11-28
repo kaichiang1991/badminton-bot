@@ -404,12 +404,16 @@ describe('RegisterAttendanceUseCase', () => {
 
   describe('Season', () => {
     // id 用 P8 / P9，避開 FixedPlayerIdGenerator 會發的 P1
-    const seasonMember = (id: string, displayName: string) =>
+    const seasonMember = (
+      id: string,
+      overrides: Partial<Parameters<typeof Player.restore>[0]> = {},
+    ) =>
       Player.restore({
         id: PlayerId.of(id),
         groupId: 'G1',
-        displayName,
+        displayName: `Season${id}`,
         lineUserId: `L-${id}`,
+        ...overrides,
       });
 
     const seasonWith = (
@@ -430,8 +434,8 @@ describe('RegisterAttendanceUseCase', () => {
       const useCase = createUseCase(
         sessionRepository,
         InMemoryPlayerRepository.with(
-          seasonMember('P8', 'SeasonA'),
-          seasonMember('P9', 'SeasonB'),
+          seasonMember('P8', { displayName: 'SeasonA' }),
+          seasonMember('P9', { displayName: 'SeasonB' }),
         ),
         new FixedPlayerIdGenerator(),
         InMemorySeasonRepository.with(
