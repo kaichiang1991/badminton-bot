@@ -75,9 +75,11 @@ describe('CancelAttendanceUseCase', () => {
 
     const result = await useCase.execute(input('self'));
 
-    expect(result.status).toBe('not-registered');
-    expect(result.playerName).toBeNull();
-    expect(result.roster).toEqual([]);
+    expect(result).toMatchObject({
+      status: 'not-registered',
+      playDate: '2026-11-25',
+      roster: [],
+    });
   });
 
   it("uses the name from the command as playerName when the guest doesn't exist", async () => {
@@ -88,8 +90,11 @@ describe('CancelAttendanceUseCase', () => {
 
     const result = await useCase.execute(input('proxy'));
 
-    expect(result.status).toBe('not-registered');
-    expect(result.playerName).toBe('Guest');
+    expect(result).toMatchObject({
+      status: 'not-registered',
+      playerName: 'Guest',
+      roster: [],
+    });
   });
 
   it("returns 'canceled' and roster after canceling when player(member) has registered", async () => {
@@ -105,9 +110,11 @@ describe('CancelAttendanceUseCase', () => {
 
     const result = await useCase.execute(input('self'));
 
-    expect(result.status).toBe('canceled');
-    expect(result.playerName).toBe(memberPlayer.displayName);
-    expect(result.roster).toEqual([]);
+    expect(result).toMatchObject({
+      status: 'canceled',
+      playerName: memberPlayer.displayName,
+      roster: [],
+    });
   });
 
   it("returns 'canceled' and roster after canceling when player(guest) has registered", async () => {
@@ -123,9 +130,11 @@ describe('CancelAttendanceUseCase', () => {
 
     const result = await useCase.execute(input('proxy'));
 
-    expect(result.status).toBe('canceled');
-    expect(result.playerName).toBe(guestPlayer.displayName);
-    expect(result.roster).toEqual([]);
+    expect(result).toMatchObject({
+      status: 'canceled',
+      playerName: guestPlayer.displayName,
+      roster: [],
+    });
   });
 
   it('returns remain roster after canceling', async () => {
@@ -163,9 +172,11 @@ describe('CancelAttendanceUseCase', () => {
 
     const result = await useCase.execute(input('self'));
 
-    expect(result.status).toBe('not-registered');
-    expect(result.playerName).toBe(memberPlayer.displayName);
-    expect(result.roster).toEqual([guestPlayer.displayName]);
+    expect(result).toMatchObject({
+      status: 'not-registered',
+      playerName: memberPlayer.displayName,
+      roster: [guestPlayer.displayName],
+    });
     expect(save).not.toHaveBeenCalled();
   });
 
