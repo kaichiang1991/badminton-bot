@@ -23,6 +23,7 @@ class OpenSeasonUseCase implements UseCase<
     const firstWeek = PLAY_SCHEDULE.sessionWeekFor(
       startOfTaipeiDay(input.startDate),
     );
+
     const seasonId = this.seasonIdGenerator.next();
     const season = Season.open({
       id: seasonId,
@@ -148,14 +149,17 @@ describe('OpenSeasonUseCase', () => {
       });
 
     it('rejects when a season is in progress', async () => {
+      const seasonRepository = InMemorySeasonRepository.with(seasonWith());
+      const save = vi.spyOn(seasonRepository, 'save');
       useCase = new OpenSeasonUseCase(
-        InMemorySeasonRepository.with(seasonWith()),
+        seasonRepository,
         new FixedSeasonIdGenerator(),
       );
 
       const result = await useCase.execute(input());
 
       expect(result).toMatchObject({ status: 'season-exists' });
+      expect(save).not.toHaveBeenCalled();
     });
   });
 });
