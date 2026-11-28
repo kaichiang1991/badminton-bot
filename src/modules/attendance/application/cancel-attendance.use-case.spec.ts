@@ -260,21 +260,146 @@ describe('CancelAttendanceUseCase', () => {
       expect(result.roster).toEqual(['Player2']);
     });
 
+    const rosterIdsOf = async (
+      sessionRepository: SessionRepository,
+      week = '2026-W48',
+    ) => {
+      const session = await sessionRepository.findById(
+        SessionId.of('G1', w(week)),
+      );
+      return session?.roster.map((a) => a.id.value) ?? null;
+    };
+
     it('keeps the season members when a non-member cancels on a new session', async () => {
+      const sessionRepository = InMemorySessionRepository.empty();
       useCase = createUseCase(
-        InMemorySessionRepository.with(
-          Session.restore({
-            id: SessionId.of('G1', w('2026-W48')),
-            attendances: [Attendance.of(PlayerId.of('P1'), NOW)],
-          }),
-        ),
-        InMemoryPlayerRepository.with(
-          seasonMember({ id: PlayerId.of('P1'), lineUserId: 'L1' }),
+        sessionRepository,
+        InMemoryPlayerRepository.with(seasonMember(), guestPlayer),
+        InMemorySeasonRepository.with(
+          seasonWith({ memberIds: [PlayerId.of('P1')] }),
         ),
       );
 
       const result = await useCase.execute(input('proxy'));
-      expect(result.roster).toEqual(['Member']);
+
+      expect(result).toEqual({
+        status: 'not-registered',
+        playerName: 'Guest',
+        playDate: '2026-11-25',
+        roster: ['Member'],
+      });
+      // 開場由 resolver 存檔：use case 沒存，帶季租成員的新場次也要留著
+      expect(await rosterIdsOf(sessionRepository)).toEqual(['P1']);
+    });
+
+    it("opens the session with season members when the player doesn't exist", async () => {
+      const sessionRepository = InMemorySessionRepository.empty();
+      useCase = createUseCase(
+        sessionRepository,
+        InMemoryPlayerRepository.with(
+          seasonMember({ id: PlayerId.of('P8'), lineUserId: 'L8' }),
+        ),
+        InMemorySeasonRepository.with(
+          seasonWith({ memberIds: [PlayerId.of('P8')] }),
+        ),
+      );
+
+      const result = await useCase.execute(input('self'));
+
+      expect(result).toEqual({
+        status: 'not-registered',
+        playerName: null,
+        playDate: '2026-11-25',
+        roster: ['Member'],
+      });
+      expect(await rosterIdsOf(sessionRepository)).toEqual(['P8']);
+    });
+
+    it("returns 'paused' on a paused week", async () => {
+      useCase = createUseCase(
+        InMemorySessionRepository.empty(),
+        InMemoryPlayerRepository.with(seasonMember()),
+        InMemorySeasonRepository.with(
+          seasonWith({
+            memberIds: [PlayerId.of('P1')],
+            pausedWeeks: [w('2026-W48')],
+          }),
+        ),
+      );
+
+      const result = await useCase.execute(input('self'));
+
+      expect(result).toEqual({
+        status: 'paused',
+        playDate: '2026-11-25',
+        roster: [],
+      });
+    });
+
+    it("doesn't open a session on a paused week", async () => {
+      const sessionRepository = InMemorySessionRepository.empty();
+      useCase = createUseCase(
+        sessionRepository,
+        InMemoryPlayerRepository.with(seasonMember()),
+        InMemorySeasonRepository.with(
+          seasonWith({
+            memberIds: [PlayerId.of('P1')],
+            pausedWeeks: [w('2026-W48')],
+          }),
+        ),
+      );
+
+      await useCase.execute(input('self'));
+
+      expect(await rosterIdsOf(sessionRepository)).toBeNull();
+    });
+
+    it('keeps the attendance when the paused week already has a session', async () => {
+      const sessionRepository = InMemorySessionRepository.with(
+        Session.restore({
+          id: SessionId.of('G1', w('2026-W48')),
+          attendances: [Attendance.of(PlayerId.of('P1'), NOW)],
+        }),
+      );
+      useCase = createUseCase(
+        sessionRepository,
+        InMemoryPlayerRepository.with(seasonMember()),
+        InMemorySeasonRepository.with(
+          seasonWith({
+            memberIds: [PlayerId.of('P1')],
+            pausedWeeks: [w('2026-W48')],
+          }),
+        ),
+      );
+
+      const result = await useCase.execute(input('self'));
+
+      expect(result.status).toBe('paused');
+      expect(await rosterIdsOf(sessionRepository)).toEqual(['P1']);
+    });
+
+    it('does not auto-register season members before the first week', async () => {
+      const sessionRepository = InMemorySessionRepository.empty();
+      useCase = createUseCase(
+        sessionRepository,
+        InMemoryPlayerRepository.with(seasonMember()),
+        InMemorySeasonRepository.with(
+          seasonWith({
+            firstWeek: w('2026-W49'),
+            memberIds: [PlayerId.of('P1')],
+          }),
+        ),
+      );
+
+      const result = await useCase.execute(input('self'));
+
+      expect(result).toEqual({
+        status: 'not-registered',
+        playerName: 'Member',
+        playDate: '2026-11-25',
+        roster: [],
+      });
+      expect(await rosterIdsOf(sessionRepository)).toEqual([]);
     });
   });
 });
