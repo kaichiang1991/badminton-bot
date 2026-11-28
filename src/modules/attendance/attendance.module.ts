@@ -12,6 +12,7 @@ import { SeasonIdGenerator } from './application/ports/season-id-generator.js';
 import { SeasonRepository } from './domain/ports/season.repository.js';
 import { InMemorySeasonRepository } from './infrastructure/in-memory-season.repository.js';
 import { UuidSeasonIdGenerator } from './infrastructure/uuid-season-id-generator.js';
+import { CurrentSessionResolver } from './application/current-session-resolver.js';
 
 /**
  * 在這裡把 domain/ports 的 repository 綁到 infrastructure 的實作。
@@ -24,6 +25,7 @@ import { UuidSeasonIdGenerator } from './infrastructure/uuid-season-id-generator
 @Module({
   providers: [
     FindPlayerByLineUserUseCase,
+    CurrentSessionResolver,
     RegisterAttendanceUseCase,
     CancelAttendanceUseCase,
     { provide: PlayerRepository, useValue: InMemoryPlayerRepository.empty() },

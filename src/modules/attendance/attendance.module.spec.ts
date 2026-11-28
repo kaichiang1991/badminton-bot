@@ -6,7 +6,11 @@ import { RegisterAttendanceUseCase } from './application/register-attendance.use
 import { RegisterAttendanceInput } from './application/register-attendance.input.js';
 import { CancelAttendanceUseCase } from './application/cancel-attendance.use-case.js';
 import { CancelAttendanceInput } from './application/cancel-attendance.input.js';
+import { CurrentSessionResolver } from './application/current-session-resolver.js';
 import { SeasonRepository } from './domain/ports/season.repository.js';
+import { SessionRepository } from './domain/ports/session.repository.js';
+import { SessionId } from './domain/session-id.js';
+import { WeekOf } from './domain/week-of.js';
 import { SeasonIdGenerator } from './application/ports/season-id-generator.js';
 import { InMemorySeasonRepository } from './infrastructure/in-memory-season.repository.js';
 import { UuidSeasonIdGenerator } from './infrastructure/uuid-season-id-generator.js';
@@ -21,6 +25,24 @@ describe('AttendanceModule', () => {
     // 還沒有 use case 用到它們（Step 7 / 3-3 才用），先確認綁定存在
     expect(moduleRef.get(SeasonRepository)).toBeInstanceOf(InMemorySeasonRepository);
     expect(moduleRef.get(SeasonIdGenerator)).toBeInstanceOf(UuidSeasonIdGenerator);
+  });
+
+  it('resolves CurrentSessionResolver sharing the same session repository', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AttendanceModule],
+    }).compile();
+
+    const current = await moduleRef
+      .get(CurrentSessionResolver)
+      .resolve('G1', new Date('2026-11-25T04:00:00Z'));
+
+    expect(current).toMatchObject({ kind: 'open', isNew: true });
+    // resolver 開場後存進的是 module 綁定的那一份 repository
+    expect(
+      await moduleRef
+        .get(SessionRepository)
+        .findById(SessionId.of('G1', WeekOf.parse('2026-W48'))),
+    ).not.toBeNull();
   });
 
   it('resolves FindPlayerByLineUserUseCase with the in-memory repository', async () => {
