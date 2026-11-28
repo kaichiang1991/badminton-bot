@@ -14,7 +14,10 @@ class OpenSeasonUseCase implements UseCase<
   OpenSeasonInput,
   Promise<OpenSeasonResult>
 > {
-  constructor(private readonly seasonRepository: SeasonRepository) {}
+  constructor(
+    private readonly seasonRepository: SeasonRepository,
+    private readonly seasonIdGenerator: SeasonIdGenerator,
+  ) {}
 
   async execute(input: OpenSeasonInput): Promise<OpenSeasonResult> {
     const firstWeek = PLAY_SCHEDULE.sessionWeekFor(
@@ -60,7 +63,10 @@ describe('OpenSeasonUseCase', () => {
   it('opens a season and saves it', async () => {
     const seasonRepository = InMemorySeasonRepository.empty();
     const save = vi.spyOn(seasonRepository, 'save');
-    useCase = new OpenSeasonUseCase(seasonRepository);
+    useCase = new OpenSeasonUseCase(
+      seasonRepository,
+      new FixedSeasonIdGenerator(),
+    );
 
     await useCase.execute(input());
 
@@ -71,7 +77,10 @@ describe('OpenSeasonUseCase', () => {
   });
 
   it("uses the start date's week when it is a play day", async () => {
-    useCase = new OpenSeasonUseCase(InMemorySeasonRepository.empty());
+    useCase = new OpenSeasonUseCase(
+      InMemorySeasonRepository.empty(),
+      new FixedSeasonIdGenerator(),
+    );
 
     const result = await useCase.execute(input({ startDate: '2026-11-25' }));
 
@@ -80,7 +89,10 @@ describe('OpenSeasonUseCase', () => {
   });
 
   it("uses the next play day when the start date is after this week's play day", async () => {
-    useCase = new OpenSeasonUseCase(InMemorySeasonRepository.empty());
+    useCase = new OpenSeasonUseCase(
+      InMemorySeasonRepository.empty(),
+      new FixedSeasonIdGenerator(),
+    );
 
     const result = await useCase.execute(input({ startDate: '2026-11-26' }));
 
@@ -89,7 +101,10 @@ describe('OpenSeasonUseCase', () => {
   });
 
   it("uses the next play day when the start date is after this week's play day", async () => {
-    useCase = new OpenSeasonUseCase(InMemorySeasonRepository.empty());
+    useCase = new OpenSeasonUseCase(
+      InMemorySeasonRepository.empty(),
+      new FixedSeasonIdGenerator(),
+    );
 
     const result = await useCase.execute(input({ startDate: '2026-11-30' }));
 
@@ -102,11 +117,8 @@ describe('OpenSeasonUseCase', () => {
     const seasonRepository = InMemorySeasonRepository.empty();
     useCase = new OpenSeasonUseCase(seasonRepository, idGenerator);
 
-    const result = await useCase.execute(input());
-    expect(
-      (await seasonRepository.findCurrent('G1', w('2026-W48')))?.id.equals(
-        SeasonId.of('S1'),
-      ),
-    ).toBe(true);
+    await useCase.execute(input());
+    const season = await seasonRepository.findCurrent('G1', w('2026-W48'));
+    expect(season?.id.equals(SeasonId.of('S1'))).toBe(true);
   });
 });
