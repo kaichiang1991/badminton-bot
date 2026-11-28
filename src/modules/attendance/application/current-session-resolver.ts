@@ -26,11 +26,7 @@ export class CurrentSessionResolver {
       Session.open(sessionId, now);
     const season = await this.seasonRepository.findCurrent(groupId, week);
 
-    if (!season) {
-      return this.resolveOpenSession(week, session);
-    }
-
-    return season.isPaused(week)
+    return season?.isPaused(week)
       ? this.resolvePausedSession(week)
       : this.resolveOpenSession(week, session);
   }

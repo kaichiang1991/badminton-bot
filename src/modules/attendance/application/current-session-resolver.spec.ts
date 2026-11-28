@@ -13,14 +13,18 @@ function w(week: string) {
   return WeekOf.parse(week);
 }
 
-const seasonInGroup1 = Season.restore({
-  id: SeasonId.of('S1'),
-  groupId: 'G1',
-  firstWeek: w('2026-W48'),
-  count: 3,
-  memberIds: [],
-  pausedWeeks: [],
-});
+const seasonInGroup1 = (
+  overrides: Partial<Parameters<typeof Season.restore>[0]> = {},
+) =>
+  Season.restore({
+    id: SeasonId.of('S1'),
+    groupId: 'G1',
+    firstWeek: w('2026-W48'),
+    count: 3,
+    memberIds: [],
+    pausedWeeks: [],
+    ...overrides,
+  });
 const sessionInGroup1 = Session.restore({
   id: SessionId.of('G1', w('2026-W48')),
   attendances: [],
@@ -61,10 +65,13 @@ describe('CurrentSessionResolver', () => {
   });
 
   describe('Not In Season', () => {
+    const seasonRepository = InMemorySeasonRepository.with(
+      seasonInGroup1({ firstWeek: w('2026-W49') }),
+    );
     it('opens new session', async () => {
       const resolver = new CurrentSessionResolver(
         InMemorySessionRepository.with(),
-        InMemorySeasonRepository.with(seasonInGroup1),
+        seasonRepository,
       );
 
       await expectCurrenSessionOpened(
@@ -77,7 +84,7 @@ describe('CurrentSessionResolver', () => {
     it('session already exists', async () => {
       const resolver = new CurrentSessionResolver(
         InMemorySessionRepository.with(sessionInGroup1),
-        InMemorySeasonRepository.with(seasonInGroup1),
+        seasonRepository,
       );
 
       await expectCurrenSessionOpened(
