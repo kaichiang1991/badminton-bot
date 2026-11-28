@@ -12,12 +12,18 @@ export type RegistrationOutcome =
       roster: string[];
     };
 
-export interface CancellationOutcome {
-  status: 'not-registered' | 'canceled';
-  playerName: string | null;
-  playDate: string;
-  roster: string[];
-}
+export type CancellationOutcome =
+  | {
+      status: 'not-registered' | 'canceled';
+      playerName: string | null;
+      playDate: string;
+      roster: string[];
+    }
+  | {
+      status: 'paused';
+      playDate: string;
+      roster: string[];
+    };
 
 /** 本人用 LINE 帳號（self），代報用名字（proxy） */
 export abstract class AttendanceRegistrar {
