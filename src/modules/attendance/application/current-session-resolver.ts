@@ -36,10 +36,12 @@ export class CurrentSessionResolver {
         season?.isPlayWeek(week) ? season.memberIds : [],
       );
 
-    await this.sessionRepository.save(session);
+    if (!existingSession) {
+      await this.sessionRepository.save(session);
+    }
 
     if (!season?.isPlayWeek(week)) {
-      return this.resolveOpenSession(week, Session.open(sessionId, now), true);
+      return this.resolveOpenSession(week, session, !existingSession);
     }
 
     return this.resolveOpenSession(week, session, !existingSession);
