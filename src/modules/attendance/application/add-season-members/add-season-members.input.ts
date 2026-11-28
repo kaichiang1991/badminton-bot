@@ -1,4 +1,4 @@
-export class AddSeasonMemberInput {
+export class AddSeasonMembersInput {
   constructor(
     readonly groupId: string,
     readonly members: Array<{
@@ -13,6 +13,6 @@ export class AddSeasonMemberInput {
     members: Array<{ lineUserId: string; displayName: string }>,
     now: Date,
   ) {
-    return new AddSeasonMemberInput(groupId, members, now);
+    return new AddSeasonMembersInput(groupId, members, now);
   }
 }
