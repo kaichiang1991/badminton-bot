@@ -8,6 +8,7 @@ import { Season } from '../../domain/season.js';
 import { SeasonId } from '../../domain/season-id.js';
 import { PLAY_SCHEDULE } from '../../domain/play-schedule.js';
 import { startOfTaipeiDay } from '../../domain/taipei-time.js';
+import { SeasonIdGenerator } from '../ports/season-id-generator.js';
 
 class OpenSeasonUseCase implements UseCase<
   OpenSeasonInput,
@@ -30,6 +31,13 @@ class OpenSeasonUseCase implements UseCase<
     await this.seasonRepository.save(season);
 
     return { firstDate: PLAY_SCHEDULE.playDateOf(firstWeek), success: true };
+  }
+}
+
+class FixedSeasonIdGenerator extends SeasonIdGenerator {
+  private seq = 0;
+  next() {
+    return SeasonId.of(`S${++this.seq}`);
   }
 }
 
@@ -87,5 +95,18 @@ describe('OpenSeasonUseCase', () => {
 
     expect(result.success).toBe(true);
     expect(result.firstDate).toBe('2026-12-02');
+  });
+
+  it('uses the id from the generator', async () => {
+    const idGenerator = new FixedSeasonIdGenerator();
+    const seasonRepository = InMemorySeasonRepository.empty();
+    useCase = new OpenSeasonUseCase(seasonRepository, idGenerator);
+
+    const result = await useCase.execute(input());
+    expect(
+      (await seasonRepository.findCurrent('G1', w('2026-W48')))?.id.equals(
+        SeasonId.of('S1'),
+      ),
+    ).toBe(true);
   });
 });
