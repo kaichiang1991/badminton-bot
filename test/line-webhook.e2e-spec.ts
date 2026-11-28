@@ -134,4 +134,44 @@ describe('POST /webhook (e2e)', () => {
     expect(replyText(2)).toMatch(/^\d{4}\/\d{2}\/\d{2}\n1\. 阿華$/);
     expect(replyText(3)).toMatch(/^小明 不在名單上！\n\d{4}\/\d{2}\/\d{2}\n1\. 阿華$/);
   });
+
+  /**
+   * 走真的 conversation + attendance（in-memory）：/season 從解析、開季到回覆。
+   * 起始日用固定的未來日期（2030/1/2 是週三），結果不受執行當天影響；
+   * season repository 也是跨 app 實例共用，所以用獨立的 groupId。
+   */
+  it('opens a season through /season and rejects a second one', async () => {
+    const groupId = 'C-E2E-SEASON';
+    const replyText = (call: number) =>
+      (JSON.parse(fetchMock.mock.calls[call][1]?.body as string) as {
+        messages: { text: string }[];
+      }).messages[0].text;
+
+    await post(
+      webhookBody(
+        groupText('/season 2030/1/2 12', 'S1', groupId),
+        groupText('/season 2030/1/9 8', 'S2', groupId),
+      ),
+    ).expect(200);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(replyText(0)).toBe('季租已開\n2030/01/02開始，共12週');
+    expect(replyText(1)).toBe('當前季租未結束');
+  });
+
+  it('replies with the usage when the /season arguments are wrong', async () => {
+    await post(webhookBody(groupText('/season 2030/1/2 31', 'S3'))).expect(200);
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [, init] = fetchMock.mock.calls[0];
+    expect(JSON.parse(init?.body as string)).toEqual({
+      replyToken: 'RT-S3',
+      messages: [
+        {
+          type: 'text',
+          text: '用法：/season 起始日 次數（1～30）\n例如：/season 2026/12/2 12',
+        },
+      ],
+    });
+  });
 });
