@@ -568,15 +568,15 @@ describe('RegisterAttendanceUseCase', () => {
       ).toBeNull();
     });
 
-    it('keeps roster to 0 when season created but firstWeek not yet', async () => {
+    it('does not auto-register season members before the first week', async () => {
       const useCase = createUseCase(
         InMemorySessionRepository.empty(),
-        InMemoryPlayerRepository.empty(),
+        InMemoryPlayerRepository.with(seasonMember('P8')),
         new FixedPlayerIdGenerator(),
         InMemorySeasonRepository.with(
           seasonWith({
             firstWeek: w('2026-W48'),
-            memberIds: [PlayerId.of('P1')],
+            memberIds: [PlayerId.of('P8')],
           }),
         ),
       );
