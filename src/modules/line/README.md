@@ -38,7 +38,7 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 | application | `ports/processed-event-store.ts` | port：`markIfNew(eventId)`，檢查與記錄必須是原子操作 |
 | application | `ports/message-interpreter.ts` | port：`interpret(text)` → `LineCommand \| null` |
 | application | `line-command.ts` | line 自己的指令型別（不直接用 conversation 的 `CommandDto`） |
-| application | `handle-incoming-message.use-case.ts` | 去重後分派，唯一協調其他 context 的地方（透過 port：`MessageInterpreter`、`AttendanceRegistrar`、`MemberProfileFetcher`） |
+| application | `handle-incoming-message/handle-incoming-message.use-case.ts` | 去重後分派，唯一協調其他 context 的地方（透過 port：`MessageInterpreter`、`AttendanceRegistrar`、`MemberProfileFetcher`） |
 | infrastructure | `line-messaging.client.ts` | `MessageSender` 實作，直接用 `fetch` 打 reply API（不用 `@line/bot-sdk`） |
 | infrastructure | `in-memory-processed-event.store.ts` | `ProcessedEventStore` 實作，記最近 5,000 筆 |
 | infrastructure | `conversation-message-interpreter.ts` | `MessageInterpreter` 實作：呼叫 conversation 的 `ParseCommandUseCase`，回傳 `LineCommand`（形狀和 `CommandDto` 一樣時直接回傳，不一樣時才寫轉換） |

@@ -85,9 +85,9 @@
 
 | 檔案 | 說明 |
 |---|---|
-| `application/parse-command.input.ts` | `ParseCommandInput.of(text)`：use case 的輸入，只帶資料不放邏輯 |
+| `application/parse-command/parse-command.input.ts` | `ParseCommandInput.of(text)`：use case 的輸入，只帶資料不放邏輯 |
 | `application/command.dto.ts` | `CommandDto`：對外的指令形狀，和 domain 的 `Command` 分開宣告 |
-| `application/parse-command.use-case.ts` | `ParseCommandUseCase`（`implements UseCase`）：`execute(input) → CommandDto \| null`，直接回傳 `CommandParser.parse` 的結果 |
+| `application/parse-command/parse-command.use-case.ts` | `ParseCommandUseCase`（`implements UseCase`）：`execute(input) → CommandDto \| null`，直接回傳 `CommandParser.parse` 的結果 |
 | `conversation.module.ts` | providers / exports 只有 `ParseCommandUseCase`，domain 不對外 |
 
 ## 進度

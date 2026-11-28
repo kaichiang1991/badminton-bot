@@ -42,7 +42,7 @@ src/
 ├── shared/application/     UseCase<Input, Output> interface（use case 用 implements 統一形狀）
 └── modules/<context>/      一個 bounded context 一個資料夾
     ├── domain/             聚合、值物件、領域事件；ports/ 放 repository 介面（不依賴 Nest 和任何框架）
-    ├── application/        use case：協調 domain 物件與 repository，一個 use case 一個 class
+    ├── application/        use case：協調 domain 物件與 repository，一個 use case 一個 class、一個資料夾
     ├── infrastructure/     repository 實作、外部 API client（LINE、DB）
     ├── presentation/       controller、guard、DTO（HTTP 進來的入口）
     └── <context>.module.ts Nest module，在這裡把介面綁到實作
@@ -55,7 +55,9 @@ Ports 放哪裡:
 - 其他 use case 需要的外部能力（LINE API、id 產生器、其他 context 的 adapter）放 `application/ports/`。
 - 兩者都用 abstract class，直接當 Nest 的 DI token。
 
-Use case input: 一律用 class + `private constructor` + static factory 產生（範例 `conversation/application/parse-command.input.ts` 的 `ParseCommandInput.of(text)`），不用 interface 或 type literal。有多種形狀時用多個 factory（例如 `RegisterAttendanceInput.self(...)` / `.guest(...)`）。Input 只帶資料，不放邏輯。
+Use case 放哪裡: 每個 use case 一個資料夾 `application/<use-case>/`，裡面放 `<use-case>.input.ts`、`<use-case>.result.ts`（有的話）、`<use-case>.use-case.ts`、`<use-case>.use-case.spec.ts`（範例 `attendance/application/open-season/`）。不屬於單一 use case 的檔案留在 `application/` 根目錄：`ports/`、共用元件（`current-session-resolver.ts`）、對外的 DTO 與型別（`player.dto.ts`、`command.dto.ts`、`inbound-event.ts`、`line-command.ts`）。
+
+Use case input: 一律用 class + `private constructor` + static factory 產生（範例 `conversation/application/parse-command/parse-command.input.ts` 的 `ParseCommandInput.of(text)`），不用 interface 或 type literal。有多種形狀時用多個 factory（例如 `RegisterAttendanceInput.self(...)` / `.guest(...)`）。Input 只帶資料，不放邏輯。
 
 Contexts（各自的 `README.md` 記錄職責與狀態）:
 - `line`（已實作）: LINE webhook 與 Messaging API 的入口與 adapter。協調 conversation 與 attendance。

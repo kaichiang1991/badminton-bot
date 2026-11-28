@@ -74,8 +74,8 @@
     - `isNew` 由「`findById` 有沒有找到」決定，不看 session 身上的領域事件（事件留在聚合上不代表這次才開場），也不 `pullEvents`
   - 沒有季、季還沒開始、季已打完、只有別的群組有季：都是開空場
   - 由 resolver 存檔的原因見下方 Step 7
-- `application/find-player-by-line-user.use-case.ts`：`FindPlayerByLineUserUseCase`，`FindPlayerByLineUserInput.of({ groupId, lineUserId })` → `PlayerDto | null`
-- `application/register-attendance.use-case.ts`：`RegisterAttendanceUseCase`
+- `application/find-player-by-line-user/find-player-by-line-user.use-case.ts`：`FindPlayerByLineUserUseCase`，`FindPlayerByLineUserInput.of({ groupId, lineUserId })` → `PlayerDto | null`
+- `application/register-attendance/register-attendance.use-case.ts`：`RegisterAttendanceUseCase`
   - `RegisterAttendanceInput.self({ groupId, lineUserId, displayName, now })` / `.proxy({ groupId, name, now })`（本人 / 代報）
   - 報名對象放在 `target`（discriminated union，`kind: 'self' | 'proxy'`），`switch` / `if` 判斷 `kind` 後 TypeScript 會收窄型別，不需要 `!`；`CancelAttendanceInput` 同樣形狀，但 self 不帶名字
   - self 用 `findByGroupAndLineUserId`、proxy 用 `findUnlinkedByName` 找 Player，找不到才 `createWithLineUser` / `createByName` 並存檔（既有的不重存）
@@ -89,7 +89,7 @@
     - 這次才開的場（`isNew`）→ `registered`：季租成員自己 `+1` 開場，已被自動報名，對本人來說就是報名成功
     - 既有的場 → `already-registered`
   - `playerName` 用 repository 裡的名字，不是這次 input 的名字（`rename` 還沒做）
-- `application/cancel-attendance.use-case.ts`：`CancelAttendanceUseCase`
+- `application/cancel-attendance/cancel-attendance.use-case.ts`：`CancelAttendanceUseCase`
   - `CancelAttendanceInput.self({ groupId, lineUserId, now })` / `.proxy({ groupId, name, now })`；self 不帶名字（取消不建立 Player，不需要為了名字打 LINE profile API）
   - self 用 `findByGroupAndLineUserId`、proxy 用 `findUnlinkedByName` 找 Player，**找不到不建立**
   - 順序：`CurrentSessionResolver.resolve` → 暫停就回 `paused` → 找 Player → `session.cancel` → 存檔。use case 不再自己算週、找場次
@@ -182,8 +182,8 @@ await sessionRepository.save(session)
 2. ~~`domain/ports/player.repository.ts`：`PlayerRepository` 介面，回傳 `Player`，不回傳 DTO~~
 3. ~~`infrastructure/in-memory-session.repository.ts`：`Map<string, Session>`，key 用 `SessionId.toString()`~~
 4. ~~`infrastructure/in-memory-player.repository.ts`~~
-5. ~~`application/find-player-by-line-user.use-case.ts`：`FindPlayerByLineUserUseCase`~~
-6. ~~`application/register-attendance.use-case.ts`：本人與代報都完成；`AlreadyRegisteredError` 轉成結果 DTO（`line` 不能 import `attendance` 的 domain）~~
+5. ~~`application/find-player-by-line-user/find-player-by-line-user.use-case.ts`：`FindPlayerByLineUserUseCase`~~
+6. ~~`application/register-attendance/register-attendance.use-case.ts`：本人與代報都完成；`AlreadyRegisteredError` 轉成結果 DTO（`line` 不能 import `attendance` 的 domain）~~
 7. ~~`attendance.module.ts`：綁定介面到 in-memory 實作，export `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`（之後加上 `CancelAttendanceUseCase`）~~
 8. ~~`line`：`register` 時先 `FindPlayerByLineUserUseCase`，找不到才用 LINE profile API 取名字，再呼叫 `RegisterAttendanceUseCase`（取代固定文字）~~（流程見 `src/modules/line/README.md` 的「`+1` 的流程」；還沒接測試用官方帳號實測）
 
