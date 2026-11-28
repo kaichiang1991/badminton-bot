@@ -46,6 +46,13 @@ class FakeMessageInterpreter extends MessageInterpreter {
   }
 }
 
+/** 暫停週的結果沒有名字與名單，報名和取消的形狀一樣 */
+const PAUSED_OUTCOME = {
+  status: 'paused',
+  playDate: '2026-11-25',
+  roster: [],
+} satisfies RegistrationOutcome & CancellationOutcome;
+
 /** 報名結果固定用傳入的名字、第 1 位；storedName / status 可以在測試裡改。 */
 class FakeAttendanceRegistrar extends AttendanceRegistrar {
   storedName: string | null = null;
@@ -72,6 +79,9 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
     now: Date;
   }): Promise<RegistrationOutcome> {
     this.selfCalls.push(p);
+    if (this.status === 'paused') {
+      return Promise.resolve(PAUSED_OUTCOME);
+    }
     return Promise.resolve({
       status: this.status,
       playerName: p.displayName,
@@ -87,6 +97,9 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
     now: Date;
   }): Promise<RegistrationOutcome> {
     this.proxyCalls.push(p);
+    if (this.status === 'paused') {
+      return Promise.resolve(PAUSED_OUTCOME);
+    }
     return Promise.resolve({
       status: this.status,
       playerName: p.name,
@@ -115,6 +128,10 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
     now: Date;
   }): Promise<CancellationOutcome> {
     this.cancelSelfCalls.push(p);
+    // 暫停週不查 Player，所以要排在 storedName 的判斷前面
+    if (this.cancelStatus === 'paused') {
+      return Promise.resolve(PAUSED_OUTCOME);
+    }
     return Promise.resolve({
       status: this.storedName === null ? 'not-registered' : this.cancelStatus,
       playerName: this.storedName,
@@ -129,6 +146,9 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
     now: Date;
   }): Promise<CancellationOutcome> {
     this.cancelProxyCalls.push(p);
+    if (this.cancelStatus === 'paused') {
+      return Promise.resolve(PAUSED_OUTCOME);
+    }
     return Promise.resolve({
       status: this.cancelStatus,
       playerName: p.name,
@@ -396,6 +416,28 @@ describe('HandleIncomingMessageUseCase', () => {
       expect(sender.replies[1]?.text).toContain('Kai');
       expect(sender.replies[1]?.text).not.toBe(sender.replies[0]?.text);
     });
+
+    describe('on a paused week', () => {
+      beforeEach(() => {
+        attendance.status = 'paused';
+      });
+
+      it('replies that this week is paused', async () => {
+        await useCase.execute(text('+1 Kai'));
+
+        expect(sender.replies).toEqual([
+          { replyToken: 'RT1', text: '2026/11/25 這週暫停' },
+        ]);
+      });
+
+      it('replies that this week is paused for the sender', async () => {
+        await useCase.execute(text('+1'));
+
+        expect(sender.replies).toEqual([
+          { replyToken: 'RT1', text: '2026/11/25 這週暫停' },
+        ]);
+      });
+    });
   });
 
   describe('cancel', () => {
@@ -497,6 +539,31 @@ describe('HandleIncomingMessageUseCase', () => {
 
         expect(attendance.cancelSelfCalls).toEqual([]);
         expect(sender.replies).toHaveLength(1);
+      });
+    });
+
+    describe('on a paused week', () => {
+      beforeEach(() => {
+        attendance.cancelStatus = 'paused';
+      });
+
+      it('replies that this week is paused', async () => {
+        await useCase.execute(text('-1 Kai'));
+
+        expect(sender.replies).toEqual([
+          { replyToken: 'RT1', text: '2026/11/25 這週暫停' },
+        ]);
+      });
+
+      it('replies that this week is paused for the sender', async () => {
+        // 不認識的人也是回暫停，不是「你不在名單上！」
+        attendance.storedName = null;
+
+        await useCase.execute(text('-1'));
+
+        expect(sender.replies).toEqual([
+          { replyToken: 'RT1', text: '2026/11/25 這週暫停' },
+        ]);
       });
     });
   });
