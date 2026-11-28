@@ -62,13 +62,32 @@
 - `infrastructure/`：`InMemoryPlayerRepository`、`InMemorySessionRepository`、`InMemorySeasonRepository`（`empty()` / `with(...)`，測試也直接用它們當 fake）、`UuidPlayerIdGenerator`、`UuidSeasonIdGenerator`
 - `application/ports/player-id-generator.ts`：`PlayerIdGenerator` port，測試用固定序號的 fake
 - `application/ports/season-id-generator.ts`：`SeasonIdGenerator` port（3-3 的 `OpenSeasonUseCase` 才會用）
+- `application/current-session-resolver.ts`：`CurrentSessionResolver`，「找目前場次，沒有就依季租開場」的共用元件（`@Injectable` class，不是 use case；register 已改用，cancel / `名單` 之後也用它）
+  - `resolve(groupId, now)` 的順序：
+    1. `PLAY_SCHEDULE.sessionWeekFor(now)` 算目前場次的週
+    2. `seasonRepository.findCurrent` 取目前這一季（可能是 `null`）
+    3. 這週被季暫停 → 回 `paused`，不開場、不存檔（那週已經有 session 也一樣，資料保留但不使用）
+    4. 找得到 session → 直接回，不重存
+    5. 找不到 → `Session.open`，這週是季的打球週（`isPlayWeek`）才帶 `season.memberIds`，**開場後自己存檔**
+  - 回傳 `CurrentSession`（discriminated union）：`{ kind: 'paused', week }` 或 `{ kind: 'open', week, session, isNew }`
+    - 兩種都帶 `week`：暫停時沒有 session，use case 仍要用它算 `playDate`
+    - `isNew` 由「`findById` 有沒有找到」決定，不看 session 身上的領域事件（事件留在聚合上不代表這次才開場），也不 `pullEvents`
+  - 沒有季、季還沒開始、季已打完、只有別的群組有季：都是開空場
+  - 由 resolver 存檔的原因見下方 Step 7
 - `application/find-player-by-line-user.use-case.ts`：`FindPlayerByLineUserUseCase`，`FindPlayerByLineUserInput.of({ groupId, lineUserId })` → `PlayerDto | null`
 - `application/register-attendance.use-case.ts`：`RegisterAttendanceUseCase`
   - `RegisterAttendanceInput.self({ groupId, lineUserId, displayName, now })` / `.proxy({ groupId, name, now })`（本人 / 代報）
   - 報名對象放在 `target`（discriminated union，`kind: 'self' | 'proxy'`），`switch` / `if` 判斷 `kind` 後 TypeScript 會收窄型別，不需要 `!`；`CancelAttendanceInput` 同樣形狀，但 self 不帶名字
   - self 用 `findByGroupAndLineUserId`、proxy 用 `findUnlinkedByName` 找 Player，找不到才 `createWithLineUser` / `createByName` 並存檔（既有的不重存）
-  - `PLAY_SCHEDULE.sessionWeekFor(now)` 算 `SessionId`，找不到就 `Session.open`
-  - 回傳 `RegisterAttendanceResult`：`{ status: 'registered' | 'already-registered', playerName, position, playDate, roster }`，`playDate` 是報名那一場的打球日（台北日期 `YYYY-MM-DD`），`roster` 是整場名單的名字（依報名時間排序，兩種 status 都帶；session 裡的人找不到 `Player` 時丟錯）；`AlreadyRegisteredError` 在 use case 內轉成 `already-registered`，此時不存 session（`register` 先檢查再修改，session 沒變）
+  - 順序：`CurrentSessionResolver.resolve` → 暫停就回 `paused` → 找或建立 Player → `session.register` → 存檔。use case 不再自己算週、找場次、開場
+  - resolve 放在最前面，所以**暫停週不建立 Player**（暫停週不留下任何資料）
+  - 回傳 `RegisterAttendanceResult`，用 `status` 分辨的 union：
+    - `{ status: 'registered' | 'already-registered', playerName, position, playDate, roster }`
+    - `{ status: 'paused', playDate, roster: [] }`（沒有建立 Player，所以沒有 `playerName`、`position`）
+    - `playDate` 是那一場的打球日（台北日期 `YYYY-MM-DD`，`PLAY_SCHEDULE.playDateOf(resolver 回的 week)`），`roster` 是整場名單的名字（依報名時間排序；session 裡的人找不到 `Player` 時丟錯）
+  - `AlreadyRegisteredError` 在 use case 內轉成結果，此時不存 session（`register` 先檢查再修改，session 沒變；新開的場 resolver 已經存過）：
+    - 這次才開的場（`isNew`）→ `registered`：季租成員自己 `+1` 開場，已被自動報名，對本人來說就是報名成功
+    - 既有的場 → `already-registered`
   - `playerName` 用 repository 裡的名字，不是這次 input 的名字（`rename` 還沒做）
 - `application/cancel-attendance.use-case.ts`：`CancelAttendanceUseCase`
   - `CancelAttendanceInput.self({ groupId, lineUserId, now })` / `.proxy({ groupId, name, now })`；self 不帶名字（取消不建立 Player，不需要為了名字打 LINE profile API）
@@ -79,8 +98,8 @@
     - 這週的 session 不存在：直接回 `roster: []`，**不 `Session.open`**（取消不該有開場次的副作用）
     - Player 存在但不在這週名單：`session.cancel` 丟的 `NotRegisteredError` 在 use case 內轉成結果（「沒報名不能取消」只由 domain 判斷，跟 register catch `AlreadyRegisteredError` 一致）
   - `playerName`：找得到 Player 用 repository 的名字；找不到時 guest 用指令裡的名字，self 是 `null`（`line` 回覆時自行處理）
-- `attendance.module.ts`：repository 綁 in-memory（`useValue`，全 app 共用一份），`PlayerIdGenerator` / `SeasonIdGenerator` 綁 UUID 實作；export `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`
-  - `attendance.module.spec.ts` 確認 DI 綁定完整，以及 use case 之間共用同一份 repository（register 後 cancel 找得到）
+- `attendance.module.ts`：repository 綁 in-memory（`useValue`，全 app 共用一份），`PlayerIdGenerator` / `SeasonIdGenerator` 綁 UUID 實作，註冊 `CurrentSessionResolver`（只在 context 內部用，不 export）；export `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`
+  - `attendance.module.spec.ts` 確認 DI 綁定完整，以及 use case、resolver 之間共用同一份 repository（register 後 cancel 找得到；resolver 開的場從 `SessionRepository` 找得到）
 
 ## 職責
 
