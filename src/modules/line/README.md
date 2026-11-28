@@ -8,11 +8,11 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 - `+1` / `+1 小明`：**已接到 `attendance`**，真的記錄報名，回覆用報名結果組出來（見下方「`+1` 的流程」）；季租暫停的週回「這週暫停」
 - `-1` / `-1 小明`：**已接到 `attendance`**，真的取消報名，回覆用取消結果組出來（見下方「`-1` 的流程」）；季租暫停的週回「這週暫停」
 - 斜線指令參數不對（`invalid-usage`，例如 `/season abc`）：回該指令的用法（`USAGE_REPLIES`）
-- `/season 2026/12/2 12`（`open-season`）：**還沒接上**。`attendance` 的 `OpenSeasonUseCase` 還沒做，`ConversationMessageInterpreter` 先把它當成不是指令（不回覆），`LineCommand` 也還沒有這個種類
+- `/season 2026/12/2 12`（`open-season`）：**已接到 `attendance`**，經 `SeasonManager` port 開季並回結果（見下方「`/season` 的流程」）
 
 另有進群招呼（程式裡標了 `TODO`）。
 
-`+1`、`-1` 目前只有單元測試與 e2e 驗證過，**還沒接測試用官方帳號實測**（`+1` 第一次會真的打群組成員 profile API）。
+`+1`、`-1`、`/season` 目前只有單元測試與 e2e 驗證過，**還沒接測試用官方帳號實測**（`+1` 第一次會真的打群組成員 profile API）。
 
 ## 職責
 
@@ -46,6 +46,8 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 | application | `ports/member-profile-fetcher.ts` | port：`fetchDisplayName(groupId, userId)`，取群組成員在 LINE 的名字 |
 | infrastructure | `attendance-registrar.adapter.ts` | `AttendanceRegistrar` 實作：呼叫 attendance 的 `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`（參數與結果形狀一樣，直接把 `p` 傳進 input factory、結果直接回傳） |
 | infrastructure | `member-profile-fetcher.adapter.ts` | `MemberProfileFetcher` 實作：`GET /v2/bot/group/{groupId}/member/{userId}`（不算訊息額度）；非 2xx 丟 `LineApiError`，沒有 `displayName` 丟錯 |
+| application | `ports/season-manager.ts` | port：`openSeason({ groupId, startDate, count, now })`，回傳 line 自己的 `SeasonOpeningOutcome`（`opened` 帶 `firstDate`、`count`；或 `season-exists`）。之後 `/add`、`/pause`、`/resume`、`/detail` 也放這裡 |
+| infrastructure | `season-manager.adapter.ts` | `SeasonManager` 實作：呼叫 attendance 的 `OpenSeasonUseCase`（參數與結果形狀一樣，直接轉傳） |
 
 port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，abstract class 可以直接當 Nest 的 DI token。
 
@@ -111,6 +113,23 @@ port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，ab
   - 沒報名不是錯誤，不用 try/catch（`attendance` 已經把 `NotRegisteredError` 轉成結果）。
   - `paused`（這週被季租暫停）：跟 `+1` 一樣只回一行 `2026/11/25 這週暫停`；不認識的人也是回這句，不是 `你不在名單上！`
 - `-1` 也會開場（`attendance` 的 `CurrentSessionResolver`）：這週還沒開場時，季租成員會先被自動報名，名單是他們；沒有季時名單是空的，回覆只有日期那一行。
+
+## `/season` 的流程
+
+`HandleIncomingMessageUseCase.openSeason`，`now` 一樣用 `event.occurredAt`：
+
+- 指令的格式由 `conversation` 驗過才會到這裡（起始日是存在的日期、次數 1～30）；格式不對走 `invalid-usage`，回 `USAGE_REPLIES` 的用法。
+- 不需要 `userId`、不打 LINE profile API：群組裡任何人都能開季，也不記錄是誰開的。
+- 回覆由 `SeasonOpeningOutcome` 組出來：
+  - `opened`：
+
+    ```
+    季租已開
+    2026/12/02開始，共12週
+    ```
+
+    日期和次數用結果裡的 `firstDate`、`count`，不是指令的參數：起始日不是打球日時，第一場會往後移到打球日。日期格式跟其他回覆共用 `formatPlayDate`。不列最後一場（要看用 `/detail`）。
+  - `season-exists`：`當前季租未結束`。這個群組已經有目前這一季（進行中或還沒開始），已有一季不是錯誤，不用 try/catch。
 
 ## 設計決定
 

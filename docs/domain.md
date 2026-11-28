@@ -75,7 +75,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | 類型 | 名稱 | 說明 |
 |---|---|---|
 | Value Object | `Matcher` | `keyword`（包含）/ `exact`（完全相等）/ `regex`；`match` 回傳 regex 的 named groups，`CommandParser` 用它取名字 |
-| Type | `Command` | `register{name?}` / `cancel{name?}`（`name` 有值是代報）/ `show-roster` / `ping`；規劃中：`open-season{startDate, count}` / `add-season-members{lineUserIds}` / `pause{date?}` / `resume{date?}` / `show-season` |
+| Type | `Command` | `register{name?}` / `cancel{name?}`（`name` 有值是代報）/ `show-roster` / `ping` / `open-season{startDate, count}` / `invalid-usage{command}`（斜線指令參數不對）；規劃中：`add-season-members{lineUserIds}` / `pause{date?}` / `resume{date?}` / `show-season` |
 | Domain Service | `CommandParser` | `parse(text, mentionedUserIds): Command \| null`，`null` 代表一般聊天（忽略） |
 
 **日常指令**（`+` / `-` 和數字 `1` 都接受半形與全形）
@@ -93,7 +93,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 - 名字在前：空白可有可無，名字本身不能有空白（`今天 好累 +1` 不是指令）
 - 已知誤判：`1+1`、`B-1` 會被當成指令
 
-**季租管理指令**（規劃中）：用 `/` 開頭，和聊天內容與日常指令分開。群組裡任何人都能下。
+**季租管理指令**（`/season` 已實作，其餘規劃中）：用 `/` 開頭，和聊天內容與日常指令分開。群組裡任何人都能下。
 
 | 訊息 | 意思 |
 |---|---|
@@ -197,7 +197,8 @@ attendance (bounded context)
 - `RegisterAttendanceUseCase`：`RegisterAttendanceInput.self(...)` / `.proxy(...)`（本人 / 代報）→ 結果 DTO（`registered` / `already-registered` / `paused`）
 - `CancelAttendanceUseCase`：`CancelAttendanceInput.self(...)` / `.proxy(...)` → 結果 DTO（`canceled` / `not-registered` / `paused`）；找不到 Player 算 `not-registered`，不建立 Player；跟 `+1` 一樣會開場
 - `GetWeeklyRosterUseCase`
-- 規劃中：`OpenSeasonUseCase`、`AddSeasonMembersUseCase`（不存在的 Player 用 profile API 的名字建立，由 `line` 先查好帶進來，同 `+1`）、`PauseSessionUseCase`、`ResumeSessionUseCase`、`GetSeasonDetailUseCase`
+- `OpenSeasonUseCase`：`OpenSeasonInput.of({ groupId, startDate, count, now })` → 結果 DTO（`opened{firstDate, count}` / `season-exists`）；已有目前這一季（含還沒開始的）就拒絕
+- 規劃中：`AddSeasonMembersUseCase`（不存在的 Player 用 profile API 的名字建立，由 `line` 先查好帶進來，同 `+1`）、`PauseSessionUseCase`、`ResumeSessionUseCase`、`GetSeasonDetailUseCase`
 - 「找目前場次，不存在就依季租開場」是 register / cancel / roster 共用的步驟，由 application 層的 `CurrentSessionResolver` 負責；暫停週回 `paused` 結果（register、cancel 已改用，roster 規劃中）
 - domain 的錯誤（`AlreadyRegisteredError` 等）在 use case 內 catch，轉成結果 DTO：其他 context 不能 import `attendance` 的 domain
 
@@ -272,5 +273,5 @@ LINE webhook
 2. ~~`CancelAttendanceUseCase`，接到 `line` 的 `-1`~~（已完成，`-1` 待接測試帳號實測）、`GetWeeklyRosterUseCase`，`conversation` 補 `名單`
 3. ~~移除 `Player.type`，member / guest 命名清理~~（已完成）
 4. ~~`Season` 聚合、`SeasonRepository`（in-memory）、開場改成「任一指令開場 + 季租自動報名」~~（已完成；`reschedule` 暫緩，`名單` 的開場等 `GetWeeklyRosterUseCase`）
-5. 季租管理指令：`conversation` 解析 `/season`、`/add`、`/pause`、`/resume`、`/detail`（含 mention），`line` 傳入 mentionees 並接上各 use case
+5. 季租管理指令：`conversation` 解析 `/season`、`/add`、`/pause`、`/resume`、`/detail`（含 mention），`line` 傳入 mentionees 並接上各 use case（`/season` 已完成；下一個是 `/add`）
 6. Postgres repository

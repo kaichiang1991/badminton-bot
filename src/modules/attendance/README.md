@@ -2,7 +2,7 @@
 
 記錄每週打球的人：球員（`Player`）、每週場次（`Session`）、季租（`Season`）、報名與取消。
 
-**狀態：實作中**（domain、in-memory repository、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 完成，`line` 的 `+1` / `-1` 已接上；季租的 domain 與開場（`Season`、`CurrentSessionResolver`、暫停週）也完成，見下方「季租（Season）實作計畫」；接下來是 `GetWeeklyRosterUseCase` 與季租管理指令）
+**狀態：實作中**（domain、in-memory repository、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 完成，`line` 的 `+1` / `-1` 已接上；季租的 domain 與開場（`Season`、`CurrentSessionResolver`、暫停週）也完成，見下方「季租（Season）實作計畫」；`OpenSeasonUseCase`（`/season`）已完成並接到 `line`；接下來是其餘季租管理指令（`/add`、`/pause`、`/resume`、`/detail`）與 `GetWeeklyRosterUseCase`）
 
 ## 已完成
 
@@ -61,7 +61,7 @@
   - `findCurrent(groupId, currentWeek)`：`lastWeek` 不早於 `currentWeek` 的那一季（包含還沒開始的）。`lastWeek` 是推算的、不存 DB，Postgres 實作撈該群組所有季再用 `season.lastWeek` 過濾，不另存 `last_week` 欄位
 - `infrastructure/`：`InMemoryPlayerRepository`、`InMemorySessionRepository`、`InMemorySeasonRepository`（`empty()` / `with(...)`，測試也直接用它們當 fake）、`UuidPlayerIdGenerator`、`UuidSeasonIdGenerator`
 - `application/ports/player-id-generator.ts`：`PlayerIdGenerator` port，測試用固定序號的 fake
-- `application/ports/season-id-generator.ts`：`SeasonIdGenerator` port（3-3 的 `OpenSeasonUseCase` 才會用）
+- `application/ports/season-id-generator.ts`：`SeasonIdGenerator` port（`OpenSeasonUseCase` 用它產生 id）
 - `application/current-session-resolver.ts`：`CurrentSessionResolver`，「找目前場次，沒有就依季租開場」的共用元件（`@Injectable` class，不是 use case；register、cancel 都用它，`名單` 之後也用它）
   - `resolve(groupId, now)` 的順序：
     1. `PLAY_SCHEDULE.sessionWeekFor(now)` 算目前場次的週
@@ -101,7 +101,7 @@
     - Player 不存在
     - Player 存在但不在這週名單：`session.cancel` 丟的 `NotRegisteredError` 在 use case 內轉成結果（「沒報名不能取消」只由 domain 判斷，跟 register catch `AlreadyRegisteredError` 一致）
   - `playerName`：找得到 Player 用 repository 的名字；找不到時 guest 用指令裡的名字，self 是 `null`（`line` 回覆時自行處理）
-- `attendance.module.ts`：repository 綁 in-memory（`useValue`，全 app 共用一份），`PlayerIdGenerator` / `SeasonIdGenerator` 綁 UUID 實作，註冊 `CurrentSessionResolver`（只在 context 內部用，不 export）；export `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`
+- `attendance.module.ts`：repository 綁 in-memory（`useValue`，全 app 共用一份），`PlayerIdGenerator` / `SeasonIdGenerator` 綁 UUID 實作，註冊 `CurrentSessionResolver`（只在 context 內部用，不 export）；export `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`、`OpenSeasonUseCase`
   - `attendance.module.spec.ts` 確認 DI 綁定完整，以及 use case、resolver 之間共用同一份 repository（register 後 cancel 找得到；resolver 開的場從 `SessionRepository` 找得到）
 
 ## 職責
@@ -144,6 +144,18 @@ attendance
 
 **Repository（port）**
 - `PlayerRepository`（`domain/ports/`）：`findByGroupAndLineUserId`、`findUnlinkedByName`、`findAllByIds`（組名單時查名字用，找不到的略過、不保證順序）、`save`（已完成）；`findById` 之後補
+- `application/open-season/open-season.use-case.ts`：`OpenSeasonUseCase`（`/season`）
+  - `OpenSeasonInput.of({ groupId, startDate, count, now })`；`startDate` 是指令裡的起始日（台北日期 `YYYY-MM-DD`），不一定是打球日
+  - 順序：`findCurrent(groupId, 目前場次的週)` → 已有目前這一季就回 `season-exists`（不存檔、不消耗 id）→ 算 `firstWeek` → `Season.open` → 存檔
+  - 用到兩個不同的週，不要混用：`currentWeek` 從 `now` 算，只給 `findCurrent`；`firstWeek` 從 `startDate` 算，給 `Season.open` 和回傳的 `firstDate`
+  - `firstWeek = PLAY_SCHEDULE.sessionWeekFor(startOfTaipeiDay(startDate))`：起始日當天或之後的第一個打球日所在的週（週三 → 當週；週四 → 下週）
+  - 回傳 `OpenSeasonResult`，用 `status` 分辨的 union：
+    - `{ status: 'opened', firstDate, count }`，`firstDate` 是第一場的打球日（`PLAY_SCHEDULE.playDateOf(firstWeek)`），不是輸入的起始日；不回最後一場
+    - `{ status: 'season-exists' }`：包含還沒開始的季（`findCurrent` 也會回），`reschedule` 暫緩所以一律拒絕
+  - 「同一群組同時只有一季」跨多個 `Season`，單一聚合判斷不了，所以由 use case 查 repository 後直接回結果，不丟錯誤也不記事件
+  - **過去的起始日不擋**：過去的打球週直接算已打；整季都在過去時季會建立，但馬上就不是目前這一季，可以再開新的
+  - 次數上限（30）在 `conversation` 解析時擋，這裡不重複檢查；`count ≥ 1` 仍是 `Season.open` 的不變條件
+- `domain/taipei-time.ts` 的 `startOfTaipeiDay(date)`：台北日期（`YYYY-MM-DD`）當天 00:00 的時間點，字串不合法丟 `Invalid date`。寫明 `+08:00`，不靠 `new Date('YYYY-MM-DD')` 被當成 UTC 的巧合
 - `SessionRepository`（`domain/ports/`）：`findById`、`save`（已完成）
 
 ## 預計的 use case（application/）
@@ -151,7 +163,9 @@ attendance
 - ~~`FindPlayerByLineUserUseCase`（`line` 判斷要不要查 LINE profile）~~（已完成）
 - ~~`RegisterAttendanceUseCase`（`+1` / `+1 小明`）~~（已完成）
 - ~~`CancelAttendanceUseCase`（`-1` / `-1 小明`）~~（已完成，`line` 已接上）
+- ~~`OpenSeasonUseCase`（`/season`）~~（已完成，`line` 已接上）
 - `GetWeeklyRosterUseCase`（`名單`）
+- `AddSeasonMembersUseCase`（`/add`）、`PauseSessionUseCase`（`/pause`）、`ResumeSessionUseCase`（`/resume`）、`GetSeasonDetailUseCase`（`/detail`）
 
 詳細流程見 `docs/domain.md` §6。
 
