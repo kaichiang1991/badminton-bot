@@ -187,7 +187,7 @@ describe('CancelAttendanceUseCase', () => {
     ).not.toBeNull();
   });
 
-  it("doesn't open a session when this week's session doesn't exist", async () => {
+  it("opens this week's session when it doesn't exist", async () => {
     const open = vi.spyOn(Session, 'open');
     useCase = createUseCase(
       InMemorySessionRepository.empty(),
@@ -196,6 +196,6 @@ describe('CancelAttendanceUseCase', () => {
 
     await useCase.execute(input('self'));
 
-    expect(open).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalled();
   });
 });
