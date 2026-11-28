@@ -1,10 +1,16 @@
-export interface RegistrationOutcome {
-  status: 'registered' | 'already-registered' | 'paused';
-  playerName: string;
-  position: number;
-  playDate: string;
-  roster: string[];
-}
+export type RegistrationOutcome =
+  | {
+      status: 'registered' | 'already-registered';
+      playerName: string;
+      position: number;
+      playDate: string;
+      roster: string[];
+    }
+  | {
+      status: 'paused';
+      playDate: string;
+      roster: string[];
+    };
 
 export interface CancellationOutcome {
   status: 'not-registered' | 'canceled';
