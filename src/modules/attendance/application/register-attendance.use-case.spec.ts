@@ -549,5 +549,23 @@ describe('RegisterAttendanceUseCase', () => {
         roster: [],
       });
     });
+
+    it("registers at pause week won't create player", async () => {
+      const playerRepository = InMemoryPlayerRepository.empty();
+      const useCase = createUseCase(
+        InMemorySessionRepository.empty(),
+        playerRepository,
+        new FixedPlayerIdGenerator(),
+        InMemorySeasonRepository.with(
+          seasonWith({ pausedWeeks: [w('2026-W48')] }),
+        ),
+      );
+
+      await useCase.execute(input('self'));
+
+      expect(
+        await playerRepository.findByGroupAndLineUserId('G1', 'L1'),
+      ).toBeNull();
+    });
   });
 });
