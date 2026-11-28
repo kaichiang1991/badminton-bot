@@ -28,7 +28,6 @@ export class CancelAttendanceUseCase implements UseCase<
     );
 
     if (currentSession.kind === 'paused') {
-      // todo:
       return {
         status: 'paused',
         playDate: PLAY_SCHEDULE.playDateOf(currentSession.week),
@@ -51,21 +50,25 @@ export class CancelAttendanceUseCase implements UseCase<
     const playerName =
       player?.displayName ?? (target.kind === 'proxy' ? target.name : null);
 
-    const sessionId = currentSession.session.id;
-    const playDate = PLAY_SCHEDULE.playDateOf(currentSession.week);
-
-    const session: Session | null =
-      await this.sessionRepository.findById(sessionId);
+    const { session } = currentSession;
 
     if (!session || !player) {
-      return this.notRegistered(playerName, playDate, session);
+      return this.notRegistered(
+        playerName,
+        PLAY_SCHEDULE.playDateOf(currentSession.week),
+        session,
+      );
     }
 
     try {
       session.cancel(player.id, input.now);
     } catch (e) {
       if (e instanceof NotRegisteredError) {
-        return this.notRegistered(playerName, playDate, session);
+        return this.notRegistered(
+          playerName,
+          PLAY_SCHEDULE.playDateOf(currentSession.week),
+          session,
+        );
       }
       throw e;
     }
@@ -74,7 +77,7 @@ export class CancelAttendanceUseCase implements UseCase<
     return {
       status: 'canceled',
       playerName,
-      playDate,
+      playDate: PLAY_SCHEDULE.playDateOf(currentSession.week),
       roster: await this.getSessionRosterNames(session),
     };
   }
