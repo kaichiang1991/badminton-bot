@@ -16,19 +16,20 @@ class OpenSeasonUseCase implements UseCase<
   constructor(private readonly seasonRepository: SeasonRepository) {}
 
   async execute(input: OpenSeasonInput): Promise<OpenSeasonResult> {
+    const firstWeek = PLAY_SCHEDULE.sessionWeekFor(
+      startOfTaipeiDay(input.startDate),
+    );
     const season = Season.open({
       id: SeasonId.of('S1'), // todo
       groupId: input.groupId,
-      firstWeek: PLAY_SCHEDULE.sessionWeekFor(
-        startOfTaipeiDay(input.startDate),
-      ),
+      firstWeek,
       count: input.count,
       now: input.now,
     });
 
     await this.seasonRepository.save(season);
 
-    return { firstDate: input.startDate, success: true };
+    return { firstDate: PLAY_SCHEDULE.playDateOf(firstWeek), success: true };
   }
 }
 
@@ -76,6 +77,6 @@ describe('OpenSeasonUseCase', () => {
     const result = await useCase.execute(input({ startDate: '2026-11-26' }));
 
     expect(result.success).toBe(true);
-    expect(result.firstDate).toBe('2026-12-2');
+    expect(result.firstDate).toBe('2026-12-02');
   });
 });
