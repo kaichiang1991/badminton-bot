@@ -114,12 +114,20 @@ export class HandleIncomingMessageUseCase implements UseCase<
   /** 打球日（YYYY/MM/DD）加上依報名順序編號的名單 */
   private formatRoster(playDate: string, names: string[]): string {
     return [
-      playDate.replaceAll('-', '/'),
+      this.formatPlayDate(playDate),
       ...names.map((name, index) => `${index + 1}. ${name}`),
     ].join('\n');
   }
 
+  private formatPlayDate(playDate: string) {
+    return playDate.replaceAll('-', '/');
+  }
+
   private registrationReply(outcome: RegistrationOutcome): string {
+    if (outcome.status === 'paused') {
+      return `${this.formatPlayDate(outcome.playDate)} 這週暫停`;
+    }
+
     const roster = this.formatRoster(outcome.playDate, outcome.roster);
 
     if (outcome.status === 'already-registered') {
@@ -196,6 +204,10 @@ export class HandleIncomingMessageUseCase implements UseCase<
   }
 
   private cancellationReply(outcome: CancellationOutcome): string {
+    if (outcome.status === 'paused') {
+      return `${this.formatPlayDate(outcome.playDate)} 這週暫停`;
+    }
+
     const roster = this.formatRoster(outcome.playDate, outcome.roster);
 
     if (outcome.status === 'not-registered') {
