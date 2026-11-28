@@ -324,6 +324,7 @@ describe('HandleIncomingMessageUseCase', () => {
       interpreter,
       attendance,
       profiles,
+      seasons,
     );
 
     await expect(useCase.execute(text('ping'))).rejects.toThrow('LINE down');
@@ -334,6 +335,7 @@ describe('HandleIncomingMessageUseCase', () => {
       interpreter,
       attendance,
       profiles,
+      seasons,
     );
     await useCase.execute(text('ping'));
     expect(sender.replies).toEqual([]);
