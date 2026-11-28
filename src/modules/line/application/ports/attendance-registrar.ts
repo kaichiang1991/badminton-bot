@@ -1,5 +1,5 @@
 export interface RegistrationOutcome {
-  status: 'registered' | 'already-registered';
+  status: 'registered' | 'already-registered' | 'paused';
   playerName: string;
   position: number;
   playDate: string;
