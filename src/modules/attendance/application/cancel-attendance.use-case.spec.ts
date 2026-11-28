@@ -8,6 +8,11 @@ import { Player } from '../domain/player.js';
 import { PlayerId } from '../domain/player-id.js';
 import { Attendance } from '../domain/attendance.js';
 import { CancelAttendanceUseCase } from './cancel-attendance.use-case.js';
+import { CurrentSessionResolver } from './current-session-resolver.js';
+import { InMemorySeasonRepository } from '../infrastructure/in-memory-season.repository.js';
+import { SessionRepository } from '../domain/ports/session.repository.js';
+import { PlayerRepository } from '../domain/ports/player.repository.js';
+import { SeasonRepository } from '../domain/ports/season.repository.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z');
 const input = (kind: CancelAttendanceInput['target']['kind']) =>
@@ -42,13 +47,28 @@ const guestPlayer = Player.createByName({
   now: NOW,
 });
 
+/**
+ * resolver 和 use case 必須共用同一個 sessionRepository：
+ * resolver 開場存進去的場次，use case 之後要在同一份上存檔。
+ */
+const createUseCase = (
+  sessionRepository: SessionRepository,
+  playerRepository: PlayerRepository,
+  seasonRepository: SeasonRepository = InMemorySeasonRepository.empty(),
+) =>
+  new CancelAttendanceUseCase(
+    sessionRepository,
+    playerRepository,
+    new CurrentSessionResolver(sessionRepository, seasonRepository),
+  );
+
 describe('CancelAttendanceUseCase', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
   it("returns 'not-registered' when the player hasn't registered", async () => {
-    useCase = new CancelAttendanceUseCase(
+    useCase = createUseCase(
       InMemorySessionRepository.with(sessionWithNoRoster),
       InMemoryPlayerRepository.empty(),
     );
@@ -61,7 +81,7 @@ describe('CancelAttendanceUseCase', () => {
   });
 
   it("uses the name from the command as playerName when the guest doesn't exist", async () => {
-    useCase = new CancelAttendanceUseCase(
+    useCase = createUseCase(
       InMemorySessionRepository.with(sessionWithNoRoster),
       InMemoryPlayerRepository.empty(),
     );
@@ -73,7 +93,7 @@ describe('CancelAttendanceUseCase', () => {
   });
 
   it("returns 'canceled' and roster after canceling when player(member) has registered", async () => {
-    useCase = new CancelAttendanceUseCase(
+    useCase = createUseCase(
       InMemorySessionRepository.with(
         Session.restore({
           id: SessionId.of('G1', WeekOf.parse('2026-W48')),
@@ -91,7 +111,7 @@ describe('CancelAttendanceUseCase', () => {
   });
 
   it("returns 'canceled' and roster after canceling when player(guest) has registered", async () => {
-    useCase = new CancelAttendanceUseCase(
+    useCase = createUseCase(
       InMemorySessionRepository.with(
         Session.restore({
           id: SessionId.of('G1', WeekOf.parse('2026-W48')),
@@ -109,7 +129,7 @@ describe('CancelAttendanceUseCase', () => {
   });
 
   it('returns remain roster after canceling', async () => {
-    useCase = new CancelAttendanceUseCase(
+    useCase = createUseCase(
       InMemorySessionRepository.with(
         Session.restore({
           id: SessionId.of('G1', WeekOf.parse('2026-W48')),
@@ -136,7 +156,7 @@ describe('CancelAttendanceUseCase', () => {
       }),
     );
     const save = vi.spyOn(sessionRepository, 'save');
-    useCase = new CancelAttendanceUseCase(
+    useCase = createUseCase(
       sessionRepository,
       InMemoryPlayerRepository.with(memberPlayer, guestPlayer),
     );
@@ -151,7 +171,7 @@ describe('CancelAttendanceUseCase', () => {
 
   it("returns 'not-registered' with empty roster when the player exists but this week's session hasn't been opened", async () => {
     const sessionRepository = InMemorySessionRepository.empty();
-    useCase = new CancelAttendanceUseCase(
+    useCase = createUseCase(
       sessionRepository,
       InMemoryPlayerRepository.with(memberPlayer),
     );
@@ -169,7 +189,7 @@ describe('CancelAttendanceUseCase', () => {
 
   it("doesn't open a session when this week's session doesn't exist", async () => {
     const open = vi.spyOn(Session, 'open');
-    useCase = new CancelAttendanceUseCase(
+    useCase = createUseCase(
       InMemorySessionRepository.empty(),
       InMemoryPlayerRepository.with(memberPlayer),
     );

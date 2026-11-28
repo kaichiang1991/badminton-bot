@@ -29,15 +29,19 @@ describe('AttendanceRegistrarAdapter', () => {
     // register 和 cancel 要共用同一份 repository，取消才看得到報名開的場次
     const players = InMemoryPlayerRepository.empty();
     const sessions = InMemorySessionRepository.empty();
+    const resolver = new CurrentSessionResolver(
+      sessions,
+      InMemorySeasonRepository.empty(),
+    );
     adapter = new AttendanceRegistrarAdapter(
       new FindPlayerByLineUserUseCase(players),
       new RegisterAttendanceUseCase(
         sessions,
         players,
         new FixedPlayerIdGenerator(),
-        new CurrentSessionResolver(sessions, InMemorySeasonRepository.empty()),
+        resolver,
       ),
-      new CancelAttendanceUseCase(sessions, players),
+      new CancelAttendanceUseCase(sessions, players, resolver),
     );
   });
 

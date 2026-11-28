@@ -9,6 +9,7 @@ import { SessionId } from '../domain/session-id.js';
 import { Session } from '../domain/session.js';
 import { NotRegisteredError } from '../domain/session-errors.js';
 import { Injectable } from '@nestjs/common';
+import { CurrentSessionResolver } from './current-session-resolver.js';
 
 @Injectable()
 export class CancelAttendanceUseCase implements UseCase<
@@ -18,6 +19,7 @@ export class CancelAttendanceUseCase implements UseCase<
   constructor(
     private readonly sessionRepository: SessionRepository,
     private readonly playerRepository: PlayerRepository,
+    private readonly currentSessionResolver: CurrentSessionResolver,
   ) {}
 
   async execute(input: CancelAttendanceInput): Promise<CancelAttendanceResult> {
