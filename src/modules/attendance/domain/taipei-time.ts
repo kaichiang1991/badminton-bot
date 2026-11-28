@@ -22,3 +22,12 @@ export function isoWeekdayOfUtc(date: Date): number {
 export function taipeiIsoWeekday(date: Date): number {
   return isoWeekdayOfUtc(toTaipeiFields(date));
 }
+
+/** 台北日期（YYYY-MM-DD）當天 00:00 的時間點 */
+export function startOfTaipeiDay(date: string): Date {
+  const instant = new Date(`${date}T00:00:00+08:00`);
+  if (Number.isNaN(instant.getTime())) {
+    throw new Error('Invalid date');
+  }
+  return instant;
+}

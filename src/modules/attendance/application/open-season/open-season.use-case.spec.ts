@@ -4,17 +4,46 @@ import { OpenSeasonResult } from './open-season.result.js';
 import { InMemorySeasonRepository } from '../../infrastructure/in-memory-season.repository.js';
 import { SeasonRepository } from '../../domain/ports/season.repository.js';
 import { WeekOf } from '../../domain/week-of.js';
+import { Season } from '../../domain/season.js';
+import { SeasonId } from '../../domain/season-id.js';
+import { PLAY_SCHEDULE } from '../../domain/play-schedule.js';
+import { startOfTaipeiDay } from '../../domain/taipei-time.js';
 
-class OpenSeasonUseCase implements UseCase<OpenSeasonInput, OpenSeasonResult> {
+class OpenSeasonUseCase implements UseCase<
+  OpenSeasonInput,
+  Promise<OpenSeasonResult>
+> {
   constructor(private readonly seasonRepository: SeasonRepository) {}
 
-  execute(input: OpenSeasonInput): OpenSeasonResult {
-    throw new Error('Method not implemented.');
+  async execute(input: OpenSeasonInput): Promise<OpenSeasonResult> {
+    const season = Season.open({
+      id: SeasonId.of('S1'), // todo
+      groupId: input.groupId,
+      firstWeek: PLAY_SCHEDULE.sessionWeekFor(
+        startOfTaipeiDay(input.startDate),
+      ),
+      count: input.count,
+      now: input.now,
+    });
+
+    await this.seasonRepository.save(season);
+
+    return { firstDate: input.startDate, success: true };
   }
 }
 
+const NOW = new Date('2026-11-25T04:00:00Z');
 const w = (week: string) => WeekOf.parse(week);
-const input = () => OpenSeasonInput.of('G1', '2026-11-25', 10);
+const input = (
+  overrides: Partial<Parameters<typeof OpenSeasonInput.of>[0]> = {},
+) =>
+  OpenSeasonInput.of({
+    groupId: 'G1',
+    startDate: '2026-11-25',
+    count: 10,
+    now: NOW,
+    ...overrides,
+  });
 
 describe('OpenSeasonUseCase', () => {
   let useCase: OpenSeasonUseCase;
