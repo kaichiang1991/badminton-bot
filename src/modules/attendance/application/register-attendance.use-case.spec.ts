@@ -403,11 +403,12 @@ describe('RegisterAttendanceUseCase', () => {
   });
 
   describe('Season', () => {
+    const w = (week: string) => WeekOf.parse(week);
     // id 用 P8 / P9，避開 FixedPlayerIdGenerator 會發的 P1
     const seasonMember = (
       id: string,
       overrides: Partial<Parameters<typeof Player.restore>[0]> = {},
-    ) =>
+    ): Player =>
       Player.restore({
         id: PlayerId.of(id),
         groupId: 'G1',
@@ -418,7 +419,7 @@ describe('RegisterAttendanceUseCase', () => {
 
     const seasonWith = (
       overrides: Partial<Parameters<typeof Season.restore>[0]> = {},
-    ) =>
+    ): Season =>
       Season.restore({
         id: SeasonId.of('S1'),
         groupId: 'G1',
@@ -479,7 +480,7 @@ describe('RegisterAttendanceUseCase', () => {
       });
     });
 
-    it('registers season members opens the session', async () => {
+    it('season members opens the session', async () => {
       const sessionRepository = InMemorySessionRepository.empty();
       const useCase = createUseCase(
         sessionRepository,
@@ -496,6 +497,32 @@ describe('RegisterAttendanceUseCase', () => {
 
       expect(result).toMatchObject({
         status: 'registered',
+        playerName: 'MemberName',
+        position: 1,
+        playDate: '2026-11-25',
+        roster: ['MemberName'],
+      });
+    });
+
+    it('registers season members to opened session', async () => {
+      const player = seasonMember('P1', {
+        lineUserId: 'L1',
+        displayName: 'MemberName',
+      });
+      const useCase = createUseCase(
+        InMemorySessionRepository.with(
+          Session.open(SessionId.of('G1', w('2026-W48')), NOW, [player.id]),
+        ),
+        InMemoryPlayerRepository.with(player),
+        new FixedPlayerIdGenerator(),
+        InMemorySeasonRepository.with(
+          seasonWith({ memberIds: [PlayerId.of('P1')] }),
+        ),
+      );
+
+      const result = await useCase.execute(input('self'));
+      expect(result).toMatchObject({
+        status: 'already-registered',
         playerName: 'MemberName',
         position: 1,
         playDate: '2026-11-25',

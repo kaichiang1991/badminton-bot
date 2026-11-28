@@ -96,16 +96,6 @@ export class RegisterAttendanceUseCase implements UseCase<
     const { session, week, isNew } = currentSession;
     const playDate = PLAY_SCHEDULE.playDateOf(week);
 
-    if (isNew) {
-      return toDto(
-        session,
-        player,
-        'registered',
-        playDate,
-        await this.getSessionRosterNames(session),
-      );
-    }
-
     try {
       session.register(player.id, input.now);
     } catch (e) {
@@ -113,7 +103,7 @@ export class RegisterAttendanceUseCase implements UseCase<
         return toDto(
           session,
           player,
-          'already-registered',
+          isNew ? 'registered' : 'already-registered',
           playDate,
           await this.getSessionRosterNames(session),
         );
