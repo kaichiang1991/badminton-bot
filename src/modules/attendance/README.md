@@ -306,14 +306,19 @@ Season 要判斷「這週在不在季內」「打過了沒」，都是週的大�
     - 代價：register / cancel 成功時同一個 session 存兩次（開場一次、異動後一次），可以接受
     - 用條件 `isPlayWeek` 而不是「有季」：`findCurrent` 也會回還沒開始的季，那幾週不自動報名
 - `RegisterAttendanceUseCase`：
-  - 改用 resolver；`paused` 直接回 `{ status: 'paused', playDate }`
+  - 改用 resolver，而且 **resolve 放在最前面**（找 / 建立 Player 之前）；`paused` 直接回 `{ status: 'paused', playDate, roster: [] }`
+  - **暫停週不建立 Player**：暫停週不該留下任何資料（跟「暫停週不開場」一致），所以順序是 resolve → 暫停就回 → 找或建立 Player → `register`
+    - 因此 `paused` 的結果沒有 `playerName`、`position`，`RegisterAttendanceResult` 是 discriminated union（用 `status` 分辨），不是只在 `status` 多一個值：
+      - `{ status: 'registered' | 'already-registered', playerName, position, playDate, roster }`
+      - `{ status: 'paused', playDate, roster: [] }`
+    - 已知：本人 `+1` 時 `line` 會先 `FindPlayerByLineUserUseCase`、找不到再打 LINE profile API，才呼叫 register；暫停週遇到新的人，這次 profile API 會白打（不建立 Player，只是多一次呼叫），先不處理
   - 剛開場（`isNew`）而且報名者已被自動報進去（季租成員自己 `+1`）→ 回 `registered`，不是 `already-registered`
 - `CancelAttendanceUseCase`：改用 resolver，「這週沒開場」那條路徑消失（任一指令都會開場）；`paused` 回 `{ status: 'paused', playDate }`
-- 結果 DTO（`register-attendance.result.ts`、`cancel-attendance.result.ts`）的 `status` 加 `'paused'`；`paused` 時 `roster` 為空陣列
+- 結果 DTO（`register-attendance.result.ts`、`cancel-attendance.result.ts`）加 `paused`；`paused` 時 `roster` 為空陣列。register 的結果是 union（見上）；cancel 本來就不建立 Player，`playerName` 可以是 `null`
 - `line`：`RegistrationOutcome` / `CancellationOutcome` 的 `status` 加 `'paused'`；`HandleIncomingMessageUseCase` 遇到 `paused` 回 `YYYY/MM/DD 這週暫停`
 - `attendance.module.ts` 註冊 resolver
 - resolver 的測試：沒有 session → 開場、`isNew: true`、repository 找得到那一場；已有 session → 回同一場、`isNew: false`；暫停週 → `paused`（已有 session 也一樣）；季的打球週開場 → 季租成員依序在 `roster`；季開始前的週、別的群組的季 → 不自動報名
-- use case 的測試：沒有季 → 行為跟現在一樣；季的打球週第一個 `+1` → 季租成員在前、觸發者在後；季租成員自己 `+1` 開場 → `registered`；季租成員在任何人 `+1` 前 `-1` → `canceled`；暫停週 `+1` / `-1` → `paused`；季開始前的週 → 不自動報名
+- use case 的測試：沒有季 → 行為跟現在一樣；季的打球週第一個 `+1` → 季租成員在前、觸發者在後；季租成員自己 `+1` 開場 → `registered`；季租成員在任何人 `+1` 前 `-1` → `canceled`；暫停週 `+1` / `-1` → `paused`，而且沒有建立 Player（`playerRepository` 找不到這個人）；季開始前的週 → 不自動報名
 
 `名單`（`GetWeeklyRosterUseCase`）之後也要用同一個 resolver。
 

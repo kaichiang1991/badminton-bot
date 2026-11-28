@@ -257,6 +257,7 @@ LINE webhook
   2. 這週是暫停週 → 回 `paused`（`line` 回「這週暫停」），不開場
   3. 找 session，沒有就 `Session.open(id, now, 這週是季的打球週 ? season.memberIds : [])` 並**立刻存檔**（由共用元件存，不等 use case：`already-registered` / `not-registered` 時 use case 不存 session，新開的場次會消失）
   - 回傳 `{ kind: 'paused', week }` 或 `{ kind: 'open', week, session, isNew }`，細節見 `src/modules/attendance/README.md` Step 7
+- RegisterAttendanceUseCase 把「找目前場次」移到第 1 步（找 / 建立 Player 之前）：**暫停週不建立 Player**，直接回 `{ status: 'paused', playDate, roster: [] }`（沒有 `playerName`、`position`，結果是用 `status` 分辨的 union）
 - 所以 `-1` 不再出現「這週沒開場」；本人 `-1` 找不到 Player 仍回 `not-registered`
 
 `now` 用 webhook 事件的 `occurredAt`；`PlayerId` 由 `PlayerIdGenerator` port（`application/ports/`）產生，測試可固定。
