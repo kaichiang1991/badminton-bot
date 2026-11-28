@@ -478,5 +478,29 @@ describe('RegisterAttendanceUseCase', () => {
         roster: ['SeasonA', 'SeasonB', 'MemberName'],
       });
     });
+
+    it('registers season members opens the session', async () => {
+      const sessionRepository = InMemorySessionRepository.empty();
+      const useCase = createUseCase(
+        sessionRepository,
+        InMemoryPlayerRepository.with(
+          seasonMember('L1', { displayName: 'MemberName', lineUserId: 'L1' }),
+        ),
+        new FixedPlayerIdGenerator(),
+        InMemorySeasonRepository.with(
+          seasonWith({ memberIds: ['L1'].map(PlayerId.of) }),
+        ),
+      );
+
+      const result = await useCase.execute(input('self'));
+
+      expect(result).toMatchObject({
+        status: 'registered',
+        playerName: 'MemberName',
+        position: 1,
+        playDate: 3,
+        roster: ['MemberName'],
+      });
+    });
   });
 });
