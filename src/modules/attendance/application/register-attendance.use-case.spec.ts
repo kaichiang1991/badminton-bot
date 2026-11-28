@@ -453,5 +453,30 @@ describe('RegisterAttendanceUseCase', () => {
         roster: ['SeasonA', 'SeasonB', 'Guest'],
       });
     });
+
+    it('registers season members first when a line user opens the session', async () => {
+      const sessionRepository = InMemorySessionRepository.empty();
+      const useCase = createUseCase(
+        sessionRepository,
+        InMemoryPlayerRepository.with(
+          seasonMember('P8', { displayName: 'SeasonA' }),
+          seasonMember('P9', { displayName: 'SeasonB' }),
+        ),
+        new FixedPlayerIdGenerator(),
+        InMemorySeasonRepository.with(
+          seasonWith({ memberIds: ['P8', 'P9'].map(PlayerId.of) }),
+        ),
+      );
+
+      const result = await useCase.execute(input('self'));
+
+      expect(result).toEqual({
+        status: 'registered',
+        playerName: 'MemberName',
+        position: 3,
+        playDate: '2026-11-25',
+        roster: ['SeasonA', 'SeasonB', 'MemberName'],
+      });
+    });
   });
 });
