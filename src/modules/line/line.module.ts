@@ -16,6 +16,8 @@ import { AttendanceRegistrar } from './application/ports/attendance-registrar.js
 import { AttendanceRegistrarAdapter } from './infrastructure/attendance-registrar.adapter.js';
 import { MemberProfileFetcherAdapter } from './infrastructure/member-profile-fetcher.adapter.js';
 import { MemberProfileFetcher } from './application/ports/member-profile-fetcher.js';
+import { SeasonManager } from './application/ports/season-manager.js';
+import { SeasonManagerAdapter } from './infrastructure/season-manager.adapter.js';
 
 /**
  * 在這裡把 application 的 port 綁到 infrastructure 的實作。
@@ -43,6 +45,7 @@ import { MemberProfileFetcher } from './application/ports/member-profile-fetcher
       useClass: AttendanceRegistrarAdapter,
     },
     { provide: MemberProfileFetcher, useClass: MemberProfileFetcherAdapter },
+    { provide: SeasonManager, useClass: SeasonManagerAdapter },
   ],
 })
 export class LineModule {}
