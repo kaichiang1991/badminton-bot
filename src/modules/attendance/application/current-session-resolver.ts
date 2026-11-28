@@ -27,7 +27,8 @@ export class CurrentSessionResolver {
     }
 
     const existingSession = await this.sessionRepository.findById(sessionId);
-    const session = existingSession ?? Session.open(sessionId, now);
+    const session =
+      existingSession ?? Session.open(sessionId, now, season?.memberIds);
 
     await this.sessionRepository.save(session);
 
