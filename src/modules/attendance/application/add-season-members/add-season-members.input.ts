@@ -1,5 +1,5 @@
 export class AddSeasonMembersInput {
-  constructor(
+  private constructor(
     readonly groupId: string,
     readonly members: Array<{
       lineUserId: string;
