@@ -93,8 +93,18 @@ export class RegisterAttendanceUseCase implements UseCase<
       await this.playerRepository.save(player);
     }
 
-    const { session, week } = currentSession;
+    const { session, week, isNew } = currentSession;
     const playDate = PLAY_SCHEDULE.playDateOf(week);
+
+    if (isNew) {
+      return toDto(
+        session,
+        player,
+        'registered',
+        playDate,
+        await this.getSessionRosterNames(session),
+      );
+    }
 
     try {
       session.register(player.id, input.now);

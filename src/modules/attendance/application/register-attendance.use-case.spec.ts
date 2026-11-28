@@ -498,7 +498,7 @@ describe('RegisterAttendanceUseCase', () => {
         status: 'registered',
         playerName: 'MemberName',
         position: 1,
-        playDate: 3,
+        playDate: '2026-11-25',
         roster: ['MemberName'],
       });
     });
