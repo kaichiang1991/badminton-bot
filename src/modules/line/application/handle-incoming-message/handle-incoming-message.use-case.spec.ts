@@ -402,9 +402,7 @@ describe('HandleIncomingMessageUseCase', () => {
 
       await useCase.execute(text('/season 2026/12/2 12'));
 
-      expect(sender.replies[0]?.text).toBe(
-        '已開季，第一場 2026/12/09，共 12 次',
-      );
+      expect(sender.replies[0]?.text).toBe('季租已開\n2026-12-09開始，共12週');
     });
 
     it('replies that a season already exists', async () => {
