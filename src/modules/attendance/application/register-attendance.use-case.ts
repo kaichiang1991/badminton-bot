@@ -10,6 +10,7 @@ import { Session } from '../domain/session.js';
 import { PlayerIdGenerator } from './ports/player-id-generator.js';
 import { RegisterAttendanceInput } from './register-attendance.input.js';
 import { RegisterAttendanceResult } from './register-attendance.result.js';
+import { CurrentSessionResolver } from './current-session-resolver.js';
 
 const toDto = (
   session: Session,
@@ -34,11 +35,28 @@ export class RegisterAttendanceUseCase implements UseCase<
     private readonly sessionRepository: SessionRepository,
     private readonly playerRepository: PlayerRepository,
     private readonly playerIdGenerator: PlayerIdGenerator,
+    private readonly currentSessionResolver: CurrentSessionResolver,
   ) {}
 
   async execute(
     input: RegisterAttendanceInput,
   ): Promise<RegisterAttendanceResult> {
+    const currentSession = await this.currentSessionResolver.resolve(
+      input.groupId,
+      input.now,
+    );
+
+    if (currentSession.kind === 'paused') {
+      // todo:
+      return {
+        status: 'paused',
+        playDate: '',
+        playerName: '',
+        position: 0,
+        roster: [],
+      };
+    }
+
     const { target } = input;
     let existing: Player | null;
     let player: Player;
@@ -75,13 +93,8 @@ export class RegisterAttendanceUseCase implements UseCase<
       await this.playerRepository.save(player);
     }
 
-    const week = PLAY_SCHEDULE.sessionWeekFor(input.now);
-    const sessionId = SessionId.of(input.groupId, week);
+    const { session, week } = currentSession;
     const playDate = PLAY_SCHEDULE.playDateOf(week);
-
-    const session =
-      (await this.sessionRepository.findById(sessionId)) ??
-      Session.open(sessionId, input.now);
 
     try {
       session.register(player.id, input.now);

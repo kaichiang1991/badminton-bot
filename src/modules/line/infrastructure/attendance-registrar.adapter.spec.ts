@@ -4,6 +4,8 @@ import { RegisterAttendanceUseCase } from '../../attendance/application/register
 import { PlayerId } from '../../attendance/domain/player-id.js';
 import { InMemoryPlayerRepository } from '../../attendance/infrastructure/in-memory-player.repository.js';
 import { InMemorySessionRepository } from '../../attendance/infrastructure/in-memory-session.repository.js';
+import { CurrentSessionResolver } from '../../attendance/application/current-session-resolver.js';
+import { InMemorySeasonRepository } from '../../attendance/infrastructure/in-memory-season.repository.js';
 import { AttendanceRegistrarAdapter } from './attendance-registrar.adapter.js';
 import { CancelAttendanceUseCase } from '../../attendance/application/cancel-attendance.use-case.js';
 
@@ -33,6 +35,7 @@ describe('AttendanceRegistrarAdapter', () => {
         sessions,
         players,
         new FixedPlayerIdGenerator(),
+        new CurrentSessionResolver(sessions, InMemorySeasonRepository.empty()),
       ),
       new CancelAttendanceUseCase(sessions, players),
     );

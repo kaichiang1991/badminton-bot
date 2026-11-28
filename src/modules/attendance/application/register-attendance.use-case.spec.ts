@@ -9,6 +9,13 @@ import { SessionId } from '../domain/session-id.js';
 import { WeekOf } from '../domain/week-of.js';
 import { Session } from '../domain/session.js';
 import { Attendance } from '../domain/attendance.js';
+import { CurrentSessionResolver } from './current-session-resolver.js';
+import { InMemorySeasonRepository } from '../infrastructure/in-memory-season.repository.js';
+import { Season } from '../domain/season.js';
+import { SeasonId } from '../domain/season-id.js';
+import { SessionRepository } from '../domain/ports/session.repository.js';
+import { PlayerRepository } from '../domain/ports/player.repository.js';
+import { SeasonRepository } from '../domain/ports/season.repository.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z'); // 台北週三 12:00，2026-W48
 const THURSDAY = new Date('2026-11-25T16:00:00Z'); // UTC 仍是週三，台北已是週四 00:00
@@ -44,11 +51,28 @@ class FixedPlayerIdGenerator extends PlayerIdGenerator {
   }
 }
 
+/**
+ * resolver 和 use case 必須共用同一個 sessionRepository：
+ * resolver 開場存進去的場次，use case 之後要在同一份上存檔。
+ */
+const createUseCase = (
+  sessionRepository: SessionRepository,
+  playerRepository: PlayerRepository,
+  playerIdGenerator: PlayerIdGenerator,
+  seasonRepository: SeasonRepository = InMemorySeasonRepository.empty(),
+) =>
+  new RegisterAttendanceUseCase(
+    sessionRepository,
+    playerRepository,
+    playerIdGenerator,
+    new CurrentSessionResolver(sessionRepository, seasonRepository),
+  );
+
 describe('RegisterAttendanceUseCase', () => {
   describe('Self Registration', () => {
     it('creates a member when player does not exist', async () => {
       const playerRepository = InMemoryPlayerRepository.empty();
-      const useCase = new RegisterAttendanceUseCase(
+      const useCase = createUseCase(
         InMemorySessionRepository.empty(),
         playerRepository,
         new FixedPlayerIdGenerator(),
@@ -78,7 +102,7 @@ describe('RegisterAttendanceUseCase', () => {
       const playerIdGenerator = new FixedPlayerIdGenerator();
       const next = vi.spyOn(playerIdGenerator, 'next');
 
-      const useCase = new RegisterAttendanceUseCase(
+      const useCase = createUseCase(
         InMemorySessionRepository.empty(),
         playerRepository,
         playerIdGenerator,
@@ -94,7 +118,7 @@ describe('RegisterAttendanceUseCase', () => {
   describe('Guest Registration', () => {
     it('creates a guest when player does not exist', async () => {
       const playerRepository = InMemoryPlayerRepository.empty();
-      const useCase = new RegisterAttendanceUseCase(
+      const useCase = createUseCase(
         InMemorySessionRepository.empty(),
         playerRepository,
         new FixedPlayerIdGenerator(),
@@ -125,7 +149,7 @@ describe('RegisterAttendanceUseCase', () => {
       const playerIdGenerator = new FixedPlayerIdGenerator();
       const next = vi.spyOn(playerIdGenerator, 'next');
 
-      const useCase = new RegisterAttendanceUseCase(
+      const useCase = createUseCase(
         InMemorySessionRepository.empty(),
         playerRepository,
         playerIdGenerator,
@@ -148,7 +172,7 @@ describe('RegisterAttendanceUseCase', () => {
         }),
       );
       const sessionRepository = InMemorySessionRepository.empty();
-      const useCase = new RegisterAttendanceUseCase(
+      const useCase = createUseCase(
         sessionRepository,
         playerRepository,
         new FixedPlayerIdGenerator(),
@@ -172,7 +196,7 @@ describe('RegisterAttendanceUseCase', () => {
   describe('session', () => {
     it('creates a session and register when no session exists', async () => {
       const sessionRepository = InMemorySessionRepository.empty();
-      const useCase = new RegisterAttendanceUseCase(
+      const useCase = createUseCase(
         sessionRepository,
         InMemoryPlayerRepository.empty(),
         new FixedPlayerIdGenerator(),
@@ -196,7 +220,7 @@ describe('RegisterAttendanceUseCase', () => {
 
     it('registers to next week session from Thursday in Taipei', async () => {
       const sessionRepository = InMemorySessionRepository.empty();
-      const useCase = new RegisterAttendanceUseCase(
+      const useCase = createUseCase(
         sessionRepository,
         InMemoryPlayerRepository.empty(),
         new FixedPlayerIdGenerator(),
@@ -229,7 +253,7 @@ describe('RegisterAttendanceUseCase', () => {
       const sessionRepository = InMemorySessionRepository.with(existingSession);
       const save = vi.spyOn(sessionRepository, 'save');
 
-      const useCase = new RegisterAttendanceUseCase(
+      const useCase = createUseCase(
         sessionRepository,
         InMemoryPlayerRepository.with(existingPlayer),
         new FixedPlayerIdGenerator(),
@@ -258,7 +282,7 @@ describe('RegisterAttendanceUseCase', () => {
         displayName: 'MemberName',
         lineUserId: 'L1',
       });
-      const useCase = new RegisterAttendanceUseCase(
+      const useCase = createUseCase(
         InMemorySessionRepository.empty(),
         InMemoryPlayerRepository.with(existingPlayer),
         new FixedPlayerIdGenerator(),
@@ -285,7 +309,7 @@ describe('RegisterAttendanceUseCase', () => {
           ],
         }),
       );
-      const useCase = new RegisterAttendanceUseCase(
+      const useCase = createUseCase(
         sessionRepository,
         InMemoryPlayerRepository.with(guest('P0', 'Earlier')),
         new FixedPlayerIdGenerator(),
@@ -309,7 +333,7 @@ describe('RegisterAttendanceUseCase', () => {
         guest('P8', 'Second'),
         guest('P9', 'First'),
       );
-      const useCase = new RegisterAttendanceUseCase(
+      const useCase = createUseCase(
         InMemorySessionRepository.with(
           Session.restore({
             id: sessionId,
@@ -336,7 +360,7 @@ describe('RegisterAttendanceUseCase', () => {
         displayName: 'MemberName',
         lineUserId: 'L1',
       });
-      const useCase = new RegisterAttendanceUseCase(
+      const useCase = createUseCase(
         InMemorySessionRepository.with(
           Session.restore({
             id: sessionId,
@@ -359,7 +383,7 @@ describe('RegisterAttendanceUseCase', () => {
     });
 
     it('throws when the session has a player that does not exist', async () => {
-      const useCase = new RegisterAttendanceUseCase(
+      const useCase = createUseCase(
         InMemorySessionRepository.with(
           Session.restore({
             id: sessionId,
@@ -375,6 +399,50 @@ describe('RegisterAttendanceUseCase', () => {
       await expect(useCase.execute(input('self'))).rejects.toThrow(
         'Player not found: GONE',
       );
+    });
+  });
+
+  describe('Season', () => {
+    // id 用 P8 / P9，避開 FixedPlayerIdGenerator 會發的 P1
+    const seasonMember = (id: string, displayName: string) =>
+      Player.restore({
+        id: PlayerId.of(id),
+        groupId: 'G1',
+        displayName,
+        lineUserId: `L-${id}`,
+      });
+
+    const seasonWith = (...memberIds: string[]) =>
+      Season.restore({
+        id: SeasonId.of('S1'),
+        groupId: 'G1',
+        firstWeek: WeekOf.parse('2026-W48'),
+        count: 3,
+        memberIds: memberIds.map((id) => PlayerId.of(id)),
+        pausedWeeks: [],
+      });
+
+    it('registers season members first when a walk-in opens the session', async () => {
+      const sessionRepository = InMemorySessionRepository.empty();
+      const useCase = createUseCase(
+        sessionRepository,
+        InMemoryPlayerRepository.with(
+          seasonMember('P8', 'SeasonA'),
+          seasonMember('P9', 'SeasonB'),
+        ),
+        new FixedPlayerIdGenerator(),
+        InMemorySeasonRepository.with(seasonWith('P8', 'P9')),
+      );
+
+      const result = await useCase.execute(input('proxy'));
+
+      expect(result).toEqual({
+        status: 'registered',
+        playerName: 'Guest',
+        position: 3,
+        playDate: '2026-11-25',
+        roster: ['SeasonA', 'SeasonB', 'Guest'],
+      });
     });
   });
 });
