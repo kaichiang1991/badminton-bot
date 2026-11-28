@@ -567,5 +567,31 @@ describe('RegisterAttendanceUseCase', () => {
         await playerRepository.findByGroupAndLineUserId('G1', 'L1'),
       ).toBeNull();
     });
+
+    it('keeps roster to 0 when season created but firstWeek not yet', async () => {
+      const useCase = createUseCase(
+        InMemorySessionRepository.empty(),
+        InMemoryPlayerRepository.empty(),
+        new FixedPlayerIdGenerator(),
+        InMemorySeasonRepository.with(
+          seasonWith({
+            firstWeek: w('2026-W48'),
+            memberIds: [PlayerId.of('P1')],
+          }),
+        ),
+      );
+
+      const result = await useCase.execute(
+        input('self', new Date('2026-11-18T04:00:00Z')),
+      );
+
+      expect(result).toEqual({
+        status: 'registered',
+        playerName: 'MemberName',
+        position: 1,
+        playDate: '2026-11-18',
+        roster: ['MemberName'],
+      });
+    });
   });
 });
