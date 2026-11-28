@@ -529,5 +529,25 @@ describe('RegisterAttendanceUseCase', () => {
         roster: ['MemberName'],
       });
     });
+
+    it('registers at pause week', async () => {
+      const useCase = createUseCase(
+        InMemorySessionRepository.empty(),
+        InMemoryPlayerRepository.empty(),
+        new FixedPlayerIdGenerator(),
+        InMemorySeasonRepository.with(
+          seasonWith({ pausedWeeks: [w('2026-W48')] }),
+        ),
+      );
+
+      const result = await useCase.execute(input('self'));
+      expect(result).toMatchObject({
+        status: 'paused',
+        playerName: 'MemberName',
+        position: 1,
+        playDate: '2026-11-25',
+        roster: [],
+      });
+    });
   });
 });
