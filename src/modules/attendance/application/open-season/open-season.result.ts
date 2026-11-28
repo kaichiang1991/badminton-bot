@@ -1,4 +1,9 @@
-export type OpenSeasonResult = {
-  firstDate: string;
-  success: boolean;
-};
+export type OpenSeasonResult =
+  | {
+      success: true;
+      firstDate: string;
+    }
+  | {
+      success: false;
+      reason: string;
+    };

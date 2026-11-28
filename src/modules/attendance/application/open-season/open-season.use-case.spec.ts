@@ -85,8 +85,10 @@ describe('OpenSeasonUseCase', () => {
 
     const result = await useCase.execute(input({ startDate: '2026-11-25' }));
 
-    expect(result.success).toBe(true);
-    expect(result.firstDate).toBe('2026-11-25');
+    expect(result).toMatchObject({
+      success: true,
+      firstDate: '2026-11-25',
+    });
   });
 
   it("uses the next play day when the start date is after this week's play day", async () => {
@@ -97,8 +99,10 @@ describe('OpenSeasonUseCase', () => {
 
     const result = await useCase.execute(input({ startDate: '2026-11-26' }));
 
-    expect(result.success).toBe(true);
-    expect(result.firstDate).toBe('2026-12-02');
+    expect(result).toMatchObject({
+      success: true,
+      firstDate: '2026-12-02',
+    });
   });
 
   it("uses the same week's play day when the start date is before it", async () => {
@@ -109,8 +113,10 @@ describe('OpenSeasonUseCase', () => {
 
     const result = await useCase.execute(input({ startDate: '2026-11-30' }));
 
-    expect(result.success).toBe(true);
-    expect(result.firstDate).toBe('2026-12-02');
+    expect(result).toMatchObject({
+      success: true,
+      firstDate: '2026-12-02',
+    });
   });
 
   it('uses the id from the generator', async () => {
@@ -121,5 +127,27 @@ describe('OpenSeasonUseCase', () => {
     await useCase.execute(input());
     const season = await seasonRepository.findCurrent('G1', w('2026-W48'));
     expect(season?.id.equals(SeasonId.of('S1'))).toBe(true);
+  });
+
+  describe('Already has one season', () => {
+    const seasonWith = (
+      overrides: Partial<Parameters<typeof Season.restore>[0]> = {},
+    ): Season =>
+      Season.restore({
+        id: SeasonId.of('S1'),
+        groupId: 'G1',
+        firstWeek: WeekOf.parse('2026-W48'),
+        count: 3,
+        memberIds: [],
+        pausedWeeks: [],
+        ...overrides,
+      });
+
+    it('rejects when a season is in progress', async () => {
+      useCase = new OpenSeasonUseCase(
+        InMemorySeasonRepository.with(seasonWith()),
+        new FixedSeasonIdGenerator(),
+      );
+    });
   });
 });
