@@ -125,7 +125,7 @@ export class HandleIncomingMessageUseCase implements UseCase<
 
   private registrationReply(outcome: RegistrationOutcome): string {
     if (outcome.status === 'paused') {
-      return `${this.formatPlayDate(outcome.playDate)} 這週暫停`;
+      return this.pauseReply(outcome.playDate);
     }
 
     const roster = this.formatRoster(outcome.playDate, outcome.roster);
@@ -205,7 +205,7 @@ export class HandleIncomingMessageUseCase implements UseCase<
 
   private cancellationReply(outcome: CancellationOutcome): string {
     if (outcome.status === 'paused') {
-      return `${this.formatPlayDate(outcome.playDate)} 這週暫停`;
+      return this.pauseReply(outcome.playDate);
     }
 
     const roster = this.formatRoster(outcome.playDate, outcome.roster);
@@ -217,6 +217,10 @@ export class HandleIncomingMessageUseCase implements UseCase<
     }
 
     return roster;
+  }
+
+  private pauseReply(playDate: string) {
+    return `${this.formatPlayDate(playDate)} 這週暫停`;
   }
 
   // TODO: 呼叫 group context 的 use case 記錄群組
