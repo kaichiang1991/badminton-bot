@@ -1,56 +1,10 @@
-import { UseCase } from '../../../../shared/application/index.js';
 import { OpenSeasonInput } from './open-season.input.js';
-import { OpenSeasonResult } from './open-season.result.js';
 import { InMemorySeasonRepository } from '../../infrastructure/in-memory-season.repository.js';
-import { SeasonRepository } from '../../domain/ports/season.repository.js';
 import { WeekOf } from '../../domain/week-of.js';
 import { Season } from '../../domain/season.js';
 import { SeasonId } from '../../domain/season-id.js';
-import { PLAY_SCHEDULE } from '../../domain/play-schedule.js';
 import { SeasonIdGenerator } from '../ports/season-id-generator.js';
-import { startOfTaipeiDay } from '../../domain/taipei-time.js';
-
-class OpenSeasonUseCase implements UseCase<
-  OpenSeasonInput,
-  Promise<OpenSeasonResult>
-> {
-  constructor(
-    private readonly seasonRepository: SeasonRepository,
-    private readonly seasonIdGenerator: SeasonIdGenerator,
-  ) {}
-
-  async execute(input: OpenSeasonInput): Promise<OpenSeasonResult> {
-    const firstWeek = PLAY_SCHEDULE.sessionWeekFor(
-      startOfTaipeiDay(input.startDate),
-    );
-
-    const currentWeek = PLAY_SCHEDULE.sessionWeekFor(input.now);
-    const existing = await this.seasonRepository.findCurrent(
-      input.groupId,
-      currentWeek,
-    );
-    if (existing) {
-      return { status: 'season-exists' };
-    }
-
-    const seasonId = this.seasonIdGenerator.next();
-    const season = Season.open({
-      id: seasonId,
-      groupId: input.groupId,
-      firstWeek,
-      count: input.count,
-      now: input.now,
-    });
-
-    await this.seasonRepository.save(season);
-
-    return {
-      status: 'opened',
-      firstDate: PLAY_SCHEDULE.playDateOf(firstWeek),
-      count: input.count,
-    };
-  }
-}
+import { OpenSeasonUseCase } from './open-season.use-case.js';
 
 class FixedSeasonIdGenerator extends SeasonIdGenerator {
   private seq = 0;
