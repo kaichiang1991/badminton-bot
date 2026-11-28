@@ -22,19 +22,27 @@ export class CurrentSessionResolver {
     const week = PLAY_SCHEDULE.sessionWeekFor(now);
     const sessionId = SessionId.of(groupId, week);
     const season = await this.seasonRepository.findCurrent(groupId, week);
+
     if (season?.isPaused(week)) {
       return this.resolvePausedSession(week);
     }
 
     const existingSession = await this.sessionRepository.findById(sessionId);
     const session =
-      existingSession ?? Session.open(sessionId, now, season?.memberIds);
+      existingSession ??
+      Session.open(
+        sessionId,
+        now,
+        season?.isPlayWeek(week) ? season.memberIds : [],
+      );
 
     await this.sessionRepository.save(session);
 
-    return season?.isPaused(week)
-      ? this.resolvePausedSession(week)
-      : this.resolveOpenSession(week, session, !existingSession);
+    if (!season?.isPlayWeek(week)) {
+      return this.resolveOpenSession(week, Session.open(sessionId, now), true);
+    }
+
+    return this.resolveOpenSession(week, session, !existingSession);
   }
 
   private resolveOpenSession(
