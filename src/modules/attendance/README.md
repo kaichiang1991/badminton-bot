@@ -1,8 +1,8 @@
 # attendance context
 
-記錄每週打球的人：球員（`Player`）、每週場次（`Session`）、季租（`Season`，規劃中）、報名與取消。
+記錄每週打球的人：球員（`Player`）、每週場次（`Session`）、季租（`Season`）、報名與取消。
 
-**狀態：實作中**（domain、in-memory repository、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 完成，`line` 的 `+1` / `-1` 已接上；接下來是季租，見下方「季租（Season）實作計畫」）
+**狀態：實作中**（domain、in-memory repository、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 完成，`line` 的 `+1` / `-1` 已接上；季租的 domain 與開場（`Season`、`CurrentSessionResolver`、暫停週）也完成，見下方「季租（Season）實作計畫」；接下來是 `GetWeeklyRosterUseCase` 與季租管理指令）
 
 ## 已完成
 
@@ -62,7 +62,7 @@
 - `infrastructure/`：`InMemoryPlayerRepository`、`InMemorySessionRepository`、`InMemorySeasonRepository`（`empty()` / `with(...)`，測試也直接用它們當 fake）、`UuidPlayerIdGenerator`、`UuidSeasonIdGenerator`
 - `application/ports/player-id-generator.ts`：`PlayerIdGenerator` port，測試用固定序號的 fake
 - `application/ports/season-id-generator.ts`：`SeasonIdGenerator` port（3-3 的 `OpenSeasonUseCase` 才會用）
-- `application/current-session-resolver.ts`：`CurrentSessionResolver`，「找目前場次，沒有就依季租開場」的共用元件（`@Injectable` class，不是 use case；register 已改用，cancel / `名單` 之後也用它）
+- `application/current-session-resolver.ts`：`CurrentSessionResolver`，「找目前場次，沒有就依季租開場」的共用元件（`@Injectable` class，不是 use case；register、cancel 都用它，`名單` 之後也用它）
   - `resolve(groupId, now)` 的順序：
     1. `PLAY_SCHEDULE.sessionWeekFor(now)` 算目前場次的週
     2. `seasonRepository.findCurrent` 取目前這一季（可能是 `null`）
@@ -92,10 +92,13 @@
 - `application/cancel-attendance.use-case.ts`：`CancelAttendanceUseCase`
   - `CancelAttendanceInput.self({ groupId, lineUserId, now })` / `.proxy({ groupId, name, now })`；self 不帶名字（取消不建立 Player，不需要為了名字打 LINE profile API）
   - self 用 `findByGroupAndLineUserId`、proxy 用 `findUnlinkedByName` 找 Player，**找不到不建立**
-  - 回傳 `CancelAttendanceResult`：`{ status: 'canceled' | 'not-registered', playerName, playDate, roster }`，`roster` 是取消後的名單
-  - `not-registered` 的三種情況，都不存 session：
+  - 順序：`CurrentSessionResolver.resolve` → 暫停就回 `paused` → 找 Player → `session.cancel` → 存檔。use case 不再自己算週、找場次
+  - resolve 放在最前面，所以暫停週不查 Player、不開場；其他週**一定會開場**（任一指令都會開場），季租成員在任何人 `+1` 之前 `-1` 也能取消
+  - 回傳 `CancelAttendanceResult`，用 `status` 分辨的 union（跟 register 一致）：
+    - `{ status: 'canceled' | 'not-registered', playerName, playDate, roster }`，`roster` 是取消後的名單
+    - `{ status: 'paused', playDate, roster: [] }`（沒有 `playerName`）
+  - `not-registered` 的兩種情況，use case 都不存 session（新開的場 resolver 已經存過，帶著的季租成員不會消失）：
     - Player 不存在
-    - 這週的 session 不存在：直接回 `roster: []`，**不 `Session.open`**（取消不該有開場次的副作用）
     - Player 存在但不在這週名單：`session.cancel` 丟的 `NotRegisteredError` 在 use case 內轉成結果（「沒報名不能取消」只由 domain 判斷，跟 register catch `AlreadyRegisteredError` 一致）
   - `playerName`：找得到 Player 用 repository 的名字；找不到時 guest 用指令裡的名字，self 是 `null`（`line` 回覆時自行處理）
 - `attendance.module.ts`：repository 綁 in-memory（`useValue`，全 app 共用一份），`PlayerIdGenerator` / `SeasonIdGenerator` 綁 UUID 實作，註冊 `CurrentSessionResolver`（只在 context 內部用，不 export）；export `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`
@@ -242,7 +245,7 @@ infrastructure/in-memory-roster.query.ts   ← 用 SessionRepository + PlayerRep
 | 4 | `domain/season.ts` | `reschedule`：第一場打之前才能改 | TODO（暫緩，少用；3-3 前沒有它，`/season` 在季進行中一律拒絕） |
 | 5 | `domain/ports` + `infrastructure` + `application/ports` | `SeasonRepository`（`findCurrent`、`save`）、in-memory 實作、`SeasonIdGenerator` | ✅ |
 | 6 | `domain/session.ts` | `Session.open(id, openAt, seasonMemberIds = [])`：開場時依序報名季租成員 | ✅ |
-| 7 | `application` + `line` | 共用的「找目前場次」；register / cancel 改用它；暫停週回 `paused`，`line` 回「這週暫停」 | |
+| 7 | `application` + `line` | 共用的「找目前場次」；register / cancel 改用它；暫停週回 `paused`，`line` 回「這週暫停」 | ✅ |
 
 #### Step 1：`WeekOf` 比較
 
@@ -332,9 +335,9 @@ Season 要判斷「這週在不在季內」「打過了沒」，都是週的大�
       - `{ status: 'paused', playDate, roster: [] }`
     - 已知：本人 `+1` 時 `line` 會先 `FindPlayerByLineUserUseCase`、找不到再打 LINE profile API，才呼叫 register；暫停週遇到新的人，這次 profile API 會白打（不建立 Player，只是多一次呼叫），先不處理
   - 剛開場（`isNew`）而且報名者已被自動報進去（季租成員自己 `+1`）→ 回 `registered`，不是 `already-registered`
-- `CancelAttendanceUseCase`：改用 resolver，「這週沒開場」那條路徑消失（任一指令都會開場）；`paused` 回 `{ status: 'paused', playDate }`
-- 結果 DTO（`register-attendance.result.ts`、`cancel-attendance.result.ts`）加 `paused`；`paused` 時 `roster` 為空陣列。register 的結果是 union（見上）；cancel 本來就不建立 Player，`playerName` 可以是 `null`
-- `line`：`RegistrationOutcome` / `CancellationOutcome` 的 `status` 加 `'paused'`；`HandleIncomingMessageUseCase` 遇到 `paused` 回 `YYYY/MM/DD 這週暫停`
+- `CancelAttendanceUseCase`：改用 resolver，「這週沒開場」那條路徑消失（任一指令都會開場）；resolve 一樣放在最前面，`paused` 回 `{ status: 'paused', playDate, roster: [] }`
+- 結果 DTO（`register-attendance.result.ts`、`cancel-attendance.result.ts`）加 `paused`；`paused` 時 `roster` 為空陣列。register 的結果是 union（見上）；cancel 也用同樣的 union，`paused` 沒有 `playerName`（暫停週不查 Player；`line` 的回覆也用不到名字）
+- `line`：`RegistrationOutcome` / `CancellationOutcome` 都是 union，多一個 `paused` 的形狀；`HandleIncomingMessageUseCase` 遇到 `paused` 回 `YYYY/MM/DD 這週暫停`
 - `attendance.module.ts` 註冊 resolver
 - resolver 的測試：沒有 session → 開場、`isNew: true`、repository 找得到那一場；已有 session → 回同一場、`isNew: false`；暫停週 → `paused`（已有 session 也一樣）；季的打球週開場 → 季租成員依序在 `roster`；季開始前的週、別的群組的季 → 不自動報名
 - use case 的測試：沒有季 → 行為跟現在一樣；季的打球週第一個 `+1` → 季租成員在前、觸發者在後；季租成員自己 `+1` 開場 → `registered`；季租成員在任何人 `+1` 前 `-1` → `canceled`；暫停週 `+1` / `-1` → `paused`，而且沒有建立 Player（`playerRepository` 找不到這個人）；季開始前的週 → 不自動報名

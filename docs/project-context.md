@@ -7,7 +7,7 @@
 
 - 一個 **LINE 群組 bot**，用 LINE 官方帳號 + Messaging API 加進一般 LINE 群組。
 - 同時也是練手專案：練 **NestJS、DDD 分層、Docker 化、Cloud Run 部署**。寫法以「清楚示範概念」優先，不要為了省幾行而犧牲分層。
-- bot 功能已確定：**解析群組指令並回覆**（回覆都是查資料的動態內容，沒有固定文字的自動回覆）、**記錄每週打球的人**、**季租**（規劃中：季租成員每場自動報名、整團暫停順延）。需求、通用語言、bounded context 與 domain model 見 `docs/domain.md`。超出那份文件的功能（費用、人數上限等），先問使用者再設計。
+- bot 功能已確定：**解析群組指令並回覆**（回覆都是查資料的動態內容，沒有固定文字的自動回覆）、**記錄每週打球的人**、**季租**（季租成員每場自動報名、整團暫停順延；domain 與開場已實作，管理指令規劃中）。需求、通用語言、bounded context 與 domain model 見 `docs/domain.md`。超出那份文件的功能（費用、人數上限等），先問使用者再設計。
 
 ## 2. 技術選擇與原因
 
@@ -80,9 +80,9 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 
 - `shared/domain/`：Entity、ValueObject、AggregateRoot（含領域事件記錄）、DomainEvent。
 - `shared/application/`：`UseCase<Input, Output>` interface，各 use case `implements` 它。
-- `modules/line/`：**已實作**。`POST /webhook` 驗簽 → 轉成內部事件 → 去重（記憶體）→ use case → reply。文字訊息經 `MessageInterpreter` port 交給 conversation 解析：`ping` → `pong`；`+1` / `+1 小明` 經 `AttendanceRegistrar`、`MemberProfileFetcher` port 交給 attendance 報名並回結果；`-1` / `-1 小明` 經 `AttendanceRegistrar` 交給 attendance 取消並回結果（不打 profile API）；另有進群招呼。細節與已知問題見 `src/modules/line/README.md`。
+- `modules/line/`：**已實作**。`POST /webhook` 驗簽 → 轉成內部事件 → 去重（記憶體）→ use case → reply。文字訊息經 `MessageInterpreter` port 交給 conversation 解析：`ping` → `pong`；`+1` / `+1 小明` 經 `AttendanceRegistrar`、`MemberProfileFetcher` port 交給 attendance 報名並回結果；`-1` / `-1 小明` 經 `AttendanceRegistrar` 交給 attendance 取消並回結果（不打 profile API）；季租暫停的週 `+1` / `-1` 都回「YYYY/MM/DD 這週暫停」；另有進群招呼。細節與已知問題見 `src/modules/line/README.md`。
 - `modules/conversation/`：**實作中**，domain 的 `Matcher`、`CommandParser`（`+1` / `-1`、`ping`）已完成，application 的 `ParseCommandUseCase` 由 `ConversationModule` export（`ReplyRule` 已移除，回覆全部走 `Command`）。進度見 `src/modules/conversation/README.md`。
-- `modules/attendance/`：**實作中**，domain（`Player`、`Session`、`WeekOf`、`PlaySchedule` 等）、in-memory repository、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`（都支援本人 / 代報）已完成，由 `AttendanceModule` export。`line` 的 `+1` 已接上（`AttendanceRegistrar`、`MemberProfileFetcher` 綁進 `LineModule`，`HandleIncomingMessageUseCase` 先 `FindPlayerByLineUserUseCase`、找不到才打 LINE 群組成員 profile API）；`-1` 也已接上 `CancelAttendanceUseCase`（同一個 `AttendanceRegistrar` port）。進度見 `src/modules/attendance/README.md`。
+- `modules/attendance/`：**實作中**，domain（`Player`、`Session`、`Season`、`WeekOf`、`PlaySchedule` 等）、in-memory repository、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`（都支援本人 / 代報）已完成，由 `AttendanceModule` export。季租的開場也完成：`+1` / `-1` 都經 `CurrentSessionResolver` 找目前場次，沒有就開場並自動報名季租成員，暫停週回 `paused`（目前沒有指令能建立季，只有單元測試驗證）。`line` 的 `+1` 已接上（`AttendanceRegistrar`、`MemberProfileFetcher` 綁進 `LineModule`，`HandleIncomingMessageUseCase` 先 `FindPlayerByLineUserUseCase`、找不到才打 LINE 群組成員 profile API）；`-1` 也已接上 `CancelAttendanceUseCase`（同一個 `AttendanceRegistrar` port）。進度見 `src/modules/attendance/README.md`。
 - `modules/group/`：只有空的分層資料夾，**尚未實作**。`README.md` 記錄它要做的事。
 - `health/`：`GET /`、`GET /healthz`。
 - 設定：`@nestjs/config`，`AppModule` 用 `ConfigModule.forRoot({ isGlobal: true })` 讀 `.env`。
@@ -94,10 +94,10 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 
 0. ~~**`line` context：webhook 入口、驗簽、事件去重（記憶體）**~~（已完成）
 1. **`conversation` context**（進行中，`+1` / `-1`、`ping` 已接到 `HandleIncomingMessageUseCase`）：剩 `名單`（`show-roster`），回覆要等 `attendance` 的 `GetWeeklyRosterUseCase`
-2. **`attendance` context**（進行中，`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 已完成，`line` 的 `+1` / `-1` 已接上、待實測）：接下來 `GetWeeklyRosterUseCase`（之前先抽 `RosterQuery`，見 `src/modules/attendance/README.md`）
-3. **季租**（已定案、待實作，規格見 `docs/domain.md` §5 `Season` 與 §7）：
-   1. 移除 `Player.type`（舊的 member / guest 是「有沒有 LINE 帳號」，不是季租），清理 member / guest 命名
-   2. `attendance` 新增 `Season` 聚合與 `SeasonRepository`（in-memory）；開場改成 `+1` / `-1` / `名單` 任一個都會開場，並自動報名季租成員，暫停週不開場
+2. **`attendance` context**（進行中，`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 已完成，`line` 的 `+1` / `-1` 已接上、待實測）：接下來 `GetWeeklyRosterUseCase`（之前先抽 `RosterQuery`，並改用 `CurrentSessionResolver`，見 `src/modules/attendance/README.md`）
+3. **季租**（進行中，規格見 `docs/domain.md` §5 `Season` 與 §7）：
+   1. ~~移除 `Player.type`（舊的 member / guest 是「有沒有 LINE 帳號」，不是季租），清理 member / guest 命名~~（已完成）
+   2. ~~`attendance` 新增 `Season` 聚合與 `SeasonRepository`（in-memory）；開場改成 `+1` / `-1` / `名單` 任一個都會開場，並自動報名季租成員，暫停週不開場~~（已完成；`Season.reschedule` 暫緩，`名單` 等第 2 步的 `GetWeeklyRosterUseCase`）
    3. 季租管理指令 `/season`、`/add`（@mention）、`/pause`、`/resume`、`/detail`：`conversation` 解析，`line` 傳入 mentionees 並接上 use case
 4. **`group` context**：接 `join` / `leave` 事件
 5. **Postgres repository**：開 Neon / Supabase，實作各 context 的 repository 和去重 store，在各自的 module 換綁定（名單同時間排序用 serial 欄位）

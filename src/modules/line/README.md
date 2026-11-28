@@ -5,8 +5,8 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 **狀態：已實作 webhook 到 reply 的整條流程。** 文字訊息經 `MessageInterpreter` 解析成 `LineCommand` 後，由 `handleCommand` 用 `switch` 分派（`LineCommand` 新增種類卻沒處理時編譯會失敗）：
 
 - `ping`：回 `pong`
-- `+1` / `+1 小明`：**已接到 `attendance`**，真的記錄報名，回覆用報名結果組出來（見下方「`+1` 的流程」）
-- `-1` / `-1 小明`：**已接到 `attendance`**，真的取消報名，回覆用取消結果組出來（見下方「`-1` 的流程」）
+- `+1` / `+1 小明`：**已接到 `attendance`**，真的記錄報名，回覆用報名結果組出來（見下方「`+1` 的流程」）；季租暫停的週回「這週暫停」
+- `-1` / `-1 小明`：**已接到 `attendance`**，真的取消報名，回覆用取消結果組出來（見下方「`-1` 的流程」）；季租暫停的週回「這週暫停」
 
 另有進群招呼（程式裡標了 `TODO`）。
 
@@ -40,7 +40,7 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 | infrastructure | `line-messaging.client.ts` | `MessageSender` 實作，直接用 `fetch` 打 reply API（不用 `@line/bot-sdk`） |
 | infrastructure | `in-memory-processed-event.store.ts` | `ProcessedEventStore` 實作，記最近 5,000 筆 |
 | infrastructure | `conversation-message-interpreter.ts` | `MessageInterpreter` 實作：呼叫 conversation 的 `ParseCommandUseCase`，回傳 `LineCommand`（形狀和 `CommandDto` 一樣時直接回傳，不一樣時才寫轉換） |
-| application | `ports/attendance-registrar.ts` | port：`findPlayerName`、`registerSelf`、`registerProxy`（本人 / 代報），回傳 line 自己的 `RegistrationOutcome`（`registered` / `already-registered`、`playerName`、`position`、`playDate`、`roster`）；`cancelSelf`、`cancelProxy`，回傳 `CancellationOutcome`（`canceled` / `not-registered`、`playerName`（本人找不到 Player 時是 `null`）、`playDate`、`roster`） |
+| application | `ports/attendance-registrar.ts` | port：`findPlayerName`、`registerSelf`、`registerProxy`（本人 / 代報），回傳 line 自己的 `RegistrationOutcome`（`registered` / `already-registered`、`playerName`、`position`、`playDate`、`roster`）；`cancelSelf`、`cancelProxy`，回傳 `CancellationOutcome`（`canceled` / `not-registered`、`playerName`（本人找不到 Player 時是 `null`）、`playDate`、`roster`）。兩種 outcome 都是用 `status` 分辨的 union，另有 `paused`（只有 `playDate`、`roster: []`，沒有名字） |
 | application | `ports/member-profile-fetcher.ts` | port：`fetchDisplayName(groupId, userId)`，取群組成員在 LINE 的名字 |
 | infrastructure | `attendance-registrar.adapter.ts` | `AttendanceRegistrar` 實作：呼叫 attendance 的 `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`（參數與結果形狀一樣，直接把 `p` 傳進 input factory、結果直接回傳） |
 | infrastructure | `member-profile-fetcher.adapter.ts` | `MemberProfileFetcher` 實作：`GET /v2/bot/group/{groupId}/member/{userId}`（不算訊息額度）；非 2xx 丟 `LineApiError`，沒有 `displayName` 丟錯 |
@@ -85,6 +85,8 @@ port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，ab
   - 日期來自 `RegistrationOutcome.playDate`（`YYYY-MM-DD`，由 `attendance` 算好），`line` 只負責換成 `YYYY/MM/DD`。
   - 名單來自 `RegistrationOutcome.roster`（名字陣列，`attendance` 已排好順序），編號是陣列位置 + 1。`position` 目前沒有用在回覆上。
   - `already-registered` 會在前面多一行 `小明 已經在名單上囉！`。重複報名不是錯誤，不用 try/catch。
+  - `paused`（這週被季租暫停）只回一行 `2026/11/25 這週暫停`，沒有名單。要先判斷它，TypeScript 才會把 outcome 收窄成有 `playerName` 的形狀。
+- 已知：暫停週遇到第一次 `+1` 的人，`findPlayerName` 找不到還是會打一次 profile API（`attendance` 不會建立 Player，只是多一次呼叫）。
 - profile API 失敗時不在 use case 裡接：錯誤往外丟，controller 記 log 並回 200，使用者不會收到回覆（事件已記為處理過，重送也不會再試）。
 
 ## `-1` 的流程
@@ -105,7 +107,8 @@ port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，ab
   - `canceled`：只回名單（跟 `registered` 一樣不加前綴）
   - `not-registered`：前面多一行 `小明 不在名單上！`；本人且找不到 Player 時 `playerName` 是 `null`，改成 `你不在名單上！`
   - 沒報名不是錯誤，不用 try/catch（`attendance` 已經把 `NotRegisteredError` 轉成結果）。
-- 這週還沒開場時名單是空的，回覆只有日期那一行。
+  - `paused`（這週被季租暫停）：跟 `+1` 一樣只回一行 `2026/11/25 這週暫停`；不認識的人也是回這句，不是 `你不在名單上！`
+- `-1` 也會開場（`attendance` 的 `CurrentSessionResolver`）：這週還沒開場時，季租成員會先被自動報名，名單是他們；沒有季時名單是空的，回覆只有日期那一行。
 
 ## 設計決定
 
