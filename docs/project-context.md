@@ -51,6 +51,7 @@
 gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bot-515707
 ```
 `--source .` 會用 Dockerfile 經 Cloud Build 建 image、推到 Artifact Registry、再部署。
+完整流程（改 schema 時的順序、部署後檢查、切回上一版）見 `docs/deployment.md`。
 
 ## 4. LINE 平台的規則（實作時一定要遵守）
 
