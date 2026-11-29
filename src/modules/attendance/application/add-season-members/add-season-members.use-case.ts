@@ -49,7 +49,7 @@ export class AddSeasonMembersUseCase implements UseCase<
           await this.playerRepository.save(player);
         }
         season.addMember(player.id, input.now);
-        added.push(member.displayName);
+        added.push(player.displayName);
       }),
     );
 
