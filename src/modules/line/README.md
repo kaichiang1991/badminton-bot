@@ -229,7 +229,7 @@ mapper：mention → mentionedUserIds（濾掉 bot 自己、@All、沒有 userId
 - **依序處理**：保留同一批事件的順序（例如同一人先 `+1` 再 `-1`）。
 - **at-most-once**：先記下 eventId 再處理。處理失敗時，LINE 重送也不會再處理——寧可漏回一次，也不要重複報名。
 - **單一事件失敗仍回 200**：只記 eventId 和事件種類到 log，不記使用者訊息內容。
-- **去重目前在記憶體**：Cloud Run 縮到 0 或重啟就清空。目前最多 1 個 instance，大部分重送都擋得住；接 Postgres 時只要改 `line.module.ts` 的綁定。
+- **去重只在記憶體，不進 DB**（使用者決定）：重送和原本的事件間隔很短，同一個 instance 的記憶體就擋得住；Cloud Run 最多 1 個 instance，不會有兩台各記各的。擋不到的只有「兩次送達之間 instance 剛好重啟」，後果是同一則指令處理兩次（`+1` 第二次會是 `already-registered`），可以接受。之後 instance 上限調高到 2 以上、或實際看到重複回覆時，再換成 Postgres（`ProcessedEventStore` 的實作，只改 `line.module.ts` 的綁定）。
 
 ## 事件怎麼分派
 

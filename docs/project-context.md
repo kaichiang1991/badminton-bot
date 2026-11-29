@@ -79,7 +79,19 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
   - `schema.prisma` 的 `datasource` 不寫 `url`。CLI 的連線在 `prisma.config.ts`，而且 CLI 不會自己讀 `.env`（`prisma.config.ts` 裡用 `process.loadEnvFile()` 讀）。
 - **兩個連線字串**：應用程式（`PrismaService`）只讀 `DATABASE_URL`；CLI（`prisma.config.ts`）讀 `DATABASE_URL_DIRECT`，沒設才用 `DATABASE_URL`。Neon 上前者填 pooled、後者填 direct；本機只設 `DATABASE_URL`。
 - **不在啟動時連線**：`PrismaService` 沒有 `onModuleInit` 的 `$connect()`，第一次查詢才連，冷啟動不用等 DB。`main.ts` 開了 `enableShutdownHooks()`，收到 SIGTERM 時 `onModuleDestroy` 會 `$disconnect()`。
-- **指令**：`npm run db:up`（起本機 DB）、`db:migrate`（`prisma migrate dev`，改 schema 後產生並套用 migration）、`db:deploy`（`prisma migrate deploy`，給正式環境）、`db:generate`、`db:studio`、`db:psql`、`db:reset`。
+- **整合測試**（`*.int-spec.ts`，放在 repository 實作旁邊）：對真的 Postgres 跑，驗 SQL、unique index、排序。`npm run db:up` 後跑 `npm run test:int`（`vitest.config.int.ts`）；`npm test` 不包含它，不需要 DB。
+  - 用獨立的資料庫 `badminton_bot_test`（`test/int/test-database-url.ts`，可用 `TEST_DATABASE_URL` 覆蓋），`test/int/global-setup.ts` 每次先跑 `prisma migrate deploy`（資料庫不存在會建立）。
+  - 每個測試前 `truncateAll` 清空所有表；所有檔案共用一個資料庫，所以不平行跑。新增資料表時要把它加進 `test/int/test-database.ts` 的 `truncateAll`。
+  - `createTestPrisma` 會拒絕名稱不是 `_test` 結尾的資料庫，避免清到開發或正式資料。
+- **Prisma 7 的 `migrate dev` 不會自動 `generate`**：`npm run db:migrate` 已經串上 `prisma generate`；直接跑 `npx prisma migrate dev` 的話要自己再 `npm run db:generate`，否則 client 上沒有新的 model（`prisma.player` 是 `undefined`）。
+- **指令**：`npm run db:up`（起本機 DB）、`db:migrate`（`prisma migrate dev` + `generate`，改 schema 後產生並套用 migration）、`db:deploy`（`prisma migrate deploy`，給正式環境）、`db:generate`、`db:studio`、`db:psql`、`db:reset`。
+- **Schema 的決定**（`prisma/schema.prisma` 開頭也有寫）：
+  - 一個聚合一組表；推算的值（`lastWeek` 等）和領域事件不存；`group_id` 目前沒有 FK。
+  - 名單順序存 `attendances.position`、季租成員順序存 `season_members.position`（repository 依聚合裡的順序寫入），不用 serial。
+  - `Season.pausedWeeks` 用陣列欄位 `paused_weeks`，不另開表。
+  - 「同群組同名、沒綁 LINE 的球員視為同一人」由 partial unique index `players_unlinked_name_key`（`WHERE line_user_id IS NULL`）保證，用 Prisma 的 preview feature `partialIndexes` 寫在 schema 裡。
+  - **沒有 optimistic locking**（使用者決定先不做）：兩個人同一瞬間對同一場 `+1`，後存的會蓋掉先存的。之後要做就在 `sessions` / `seasons` 加 `version` 欄位。
+  - **webhook 去重不進 DB**（使用者決定）：留在記憶體的 `InMemoryProcessedEventStore`，原因見 `src/modules/line/README.md`。
 - **還沒決定**：正式環境的 migration 什麼時候跑（部署前手動 `db:deploy`，或放進部署流程）。對 Neon 跑 migration 會改到正式資料，先問使用者。
 
 ## 6. 環境規劃
@@ -94,7 +106,7 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 
 - `shared/domain/`：Entity、ValueObject、AggregateRoot（含領域事件記錄）、DomainEvent。
 - `shared/application/`：`UseCase<Input, Output>` interface，各 use case `implements` 它。
-- `shared/infrastructure/prisma/`：`PrismaService`、`PrismaModule`（**已建立，還沒有 module 使用**）。`prisma/schema.prisma` 目前沒有任何 model，也還沒有 migration。本機 DB 用 `compose.yaml`（`npm run db:up`）。
+- `shared/infrastructure/prisma/`：`PrismaService`、`PrismaModule`（**已建立，還沒有 module 使用**）。`prisma/schema.prisma` 已有 `players`、`sessions`、`attendances`、`seasons`、`season_members` 五張表與第一個 migration（`init`），repository 實作中：`PrismaPlayerRepository`、`PrismaSessionRepository` 已完成（含整合測試），`Season` 還沒做；**`attendance.module.ts` 仍綁 in-memory**，三個都完成才一起換。本機 DB 用 `compose.yaml`（`npm run db:up`）。
 - `modules/line/`：**已實作**。`POST /webhook` 驗簽 → 轉成內部事件 → 去重（記憶體）→ use case → reply。文字訊息經 `MessageInterpreter` port 交給 conversation 解析：`ping` → `pong`；`+1` / `+1 小明` 經 `AttendanceRegistrar`、`MemberProfileFetcher` port 交給 attendance 報名並回結果；`-1` / `-1 小明` 經 `AttendanceRegistrar` 交給 attendance 取消並回結果（不打 profile API）；季租暫停的週 `+1` / `-1` 都回「YYYY/MM/DD 這週暫停」；`/season 2026/12/2 12` 經 `SeasonManager` port 交給 attendance 開季並回結果，參數不對回用法提示；`/add @A @B` 由 mapper 把 mention 轉成 `mentionedUserIds`（濾掉 bot 自己、`@All`），逐人查名字（查不到 LINE profile 的只略過那個人）後經同一個 `SeasonManager` port 加入季租，回覆分別列出加入的、已是成員的、查不到的人數；`/pause` / `/pause 2026/12/30` 經 `SeasonManager` port 暫停目前場次那週 / 指定的打球日，回被暫停的日期與順延後的最後一場；`/resume` 參數相同，取消暫停；另有進群招呼。細節與已知問題見 `src/modules/line/README.md`。
 - `modules/conversation/`：**實作中**，domain 的 `Matcher`、`CommandParser`（`+1` / `-1`、`ping`）、`SlashCommandParser`（`/` 開頭的斜線指令走同一條路徑，目前有 `/season`、`/add`（只看傳進來的 `mentionedUserIds`，不看文字）、`/pause` / `/resume`（日期可省略）；參數不對回 `invalid-usage`）已完成，application 的 `ParseCommandUseCase` 由 `ConversationModule` export（`ReplyRule` 已移除，回覆全部走 `Command`）。進度見 `src/modules/conversation/README.md`。
 - `modules/attendance/`：**實作中**，domain（`Player`、`Session`、`Season`、`WeekOf`、`PlaySchedule` 等）、in-memory repository、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`（都支援本人 / 代報）已完成，由 `AttendanceModule` export。季租的開場也完成：`+1` / `-1` 都經 `CurrentSessionResolver` 找目前場次，沒有就開場並自動報名季租成員，暫停週回 `paused`。`OpenSeasonUseCase`（`/season`）已完成並接到 `line`；`AddSeasonMembersUseCase`（`/add`）也已完成並接到 `line`，所以季租成員的自動報名已經可以從 LINE 操作；`PauseSessionUseCase`（`/pause`）、`ResumeSessionUseCase`（`/resume`）也已完成並接到 `line`，暫停週可以從 LINE 操作。`line` 的 `+1` 已接上（`AttendanceRegistrar`、`MemberProfileFetcher` 綁進 `LineModule`，`HandleIncomingMessageUseCase` 先 `FindPlayerByLineUserUseCase`、找不到才打 LINE 群組成員 profile API）；`-1` 也已接上 `CancelAttendanceUseCase`（同一個 `AttendanceRegistrar` port）。進度見 `src/modules/attendance/README.md`。
@@ -115,7 +127,7 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
    2. ~~`attendance` 新增 `Season` 聚合與 `SeasonRepository`（in-memory）；開場改成 `+1` / `-1` / `名單` 任一個都會開場，並自動報名季租成員，暫停週不開場~~（已完成；`Season.reschedule` 暫緩，`名單` 等第 2 步的 `GetWeeklyRosterUseCase`）
    3. 季租管理指令 `/season`、`/add`（@mention）、`/pause`、`/resume`、`/detail`：`conversation` 解析，`line` 傳入 mentionees 並接上 use case（**進行中**：`/season`、`/add`、`/pause`、`/resume` 已完成、待實測，都是 `conversation` 的 `SlashCommandParser` → `line` 的 `SeasonManager` port → `attendance` 的 `OpenSeasonUseCase` / `AddSeasonMembersUseCase` / `PauseSessionUseCase` / `ResumeSessionUseCase`；剩 `/detail`）
 4. **`group` context**：接 `join` / `leave` 事件
-5. **Postgres repository**（進行中：本機 DB、Prisma、`PrismaService` 已建立）：在 `prisma/schema.prisma` 加 model 與 migration，用 Prisma 實作各 context 的 repository 和去重 store，在各自的 module 換綁定（名單同時間排序用 serial 欄位）；之後開 Neon
+5. **Postgres repository**（進行中：本機 DB、Prisma、`PrismaService`、schema 與第一個 migration 已建立）：用 Prisma 實作各 context 的 repository，在各自的 module 換綁定（`line` 的去重 store 維持記憶體，不換）；之後開 Neon
 6. **部署**：確認 Cloud Run 環境變數已設定、`gcloud run deploy`，把 Cloud Run 網址 + `/webhook` 填到 LINE Developers Console
 7. **cron endpoint + Cloud Scheduler**（有定時通知需求時）
 8. 之後要做費用時，新增 `billing` context
@@ -123,6 +135,6 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 ## 9. 工作方式
 
 - 每個改動都要有對應的單元測試；domain 層的測試不依賴 Nest。
-- 提交前跑 `npm run lint`、`npm test`、`npx tsc --noEmit`。
+- 提交前跑 `npm run lint`、`npm test`、`npx tsc --noEmit`；改到 repository 的 Postgres 實作或 schema 時再加 `npm run test:int`（要先 `npm run db:up`）。
 - 有不可逆或會花錢的操作（GCP 設定、推播到正式群組、刪資源）先問使用者。
 - 使用者的工作語言是繁體中文（台灣）。

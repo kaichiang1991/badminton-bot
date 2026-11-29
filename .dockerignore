@@ -7,3 +7,4 @@ coverage
 *.log
 test
 **/*.spec.ts
+**/*.int-spec.ts

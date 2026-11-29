@@ -29,6 +29,8 @@ Nest's packages are ESM only, and this project is ESM too: relative imports end 
 
 In this project, `src/main.ts` creates the app and listens on `PORT` (3000 by default), `src/app.module.ts` is the root module that imports the others, and `AppController` and `AppService` are samples. Unit tests sit beside the code as `*.spec.ts` and the e2e test is in `test/`; Vitest runs them (`npm test`, `npm run test:e2e`).
 
+Repository 的 Postgres 實作用整合測試（`*.int-spec.ts`，`npm run test:int`，要先 `npm run db:up`）對真的資料庫驗，不要 mock Prisma。
+
 When a task says how to test, follow it. When it says nothing, cover the behaviour you change with focused tests rather than adding broad e2e suites.
 
 ## Architecture (DDD)

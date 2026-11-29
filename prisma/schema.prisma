@@ -1,12 +1,108 @@
 // Prisma schema：資料表定義。改完跑 `npm run db:migrate` 產生 migration，
 // client 由 `npm run db:generate`（npm install 後會自動跑）產生到 src/generated/prisma。
 // 連線字串不寫在這裡，見 prisma.config.ts（CLI 用）與 PrismaService（應用程式用）。
+//
+// 一個聚合對一組表，對照 docs/domain.md §5：
+// - 推算的值（Season 的 lastWeek、playedCount）不存
+// - 領域事件不存
+// - created_at / opened_at 只是 DB 的稽核欄位，domain 沒有這些欄位，還原聚合時不讀
+// - group_id 目前只是文字，沒有 FK（group context 還沒做）
+// - 週（WeekOf）存文字 "2026-W48"：週數補零，字串排序就是時間順序
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+// ---- attendance ----
+// （line 的 webhook 去重留在記憶體，不進 DB，見 src/modules/line/README.md）
+
+/// Player 聚合。範圍限定在群組：同一個 LINE 使用者在兩個群組是兩筆。
+model Player {
+  /// PlayerId，由應用程式產生（PlayerIdGenerator）
+  id          String   @id
+  groupId     String   @map("group_id")
+  displayName String   @map("display_name")
+  /// 沒有 LINE 帳號（被代報的）是 null
+  lineUserId  String?  @map("line_user_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  attendances       Attendance[]
+  seasonMemberships SeasonMember[]
+
+  /// 一個群組裡一個 LINE 帳號只有一個 Player。null 不算重複，所以沒綁 LINE 的不受限
+  @@unique([groupId, lineUserId])
+  /// 同群組同名、沒綁 LINE 的球員視為同一人：兩則 `+1 小明` 同時進來也只會有一筆
+  @@unique([groupId, displayName], where: raw("line_user_id IS NULL"), map: "players_unlinked_name_key")
+  @@map("players")
+}
+
+/// Session 聚合。SessionId = groupId + week。
+model Session {
+  groupId  String   @map("group_id")
+  week     String
+  openedAt DateTime @default(now()) @map("opened_at") @db.Timestamptz(3)
+
+  attendances Attendance[]
+
+  @@id([groupId, week])
+  @@map("sessions")
+}
+
+/// Session 裡的一筆報名（entity，身分是 playerId）。取消就刪掉，不留狀態。
+model Attendance {
+  groupId      String   @map("group_id")
+  week         String
+  playerId     String   @map("player_id")
+  registeredAt DateTime @map("registered_at") @db.Timestamptz(3)
+  /// 放入順序（從 0 開始）。名單依 registered_at 排，同時間（開場時一次報名的季租成員）靠它排
+  position     Int
+
+  session Session @relation(fields: [groupId, week], references: [groupId, week], onDelete: Cascade)
+  player  Player  @relation(fields: [playerId], references: [id])
+
+  /// 同一場同一人最多一筆
+  @@id([groupId, week, playerId])
+  @@index([playerId])
+  @@map("attendances")
+}
+
+/// Season 聚合。
+model Season {
+  /// SeasonId，由應用程式產生（SeasonIdGenerator）
+  id          String   @id
+  groupId     String   @map("group_id")
+  /// 第一場所在的週
+  firstWeek   String   @map("first_week")
+  /// 次數 N
+  count       Int
+  /// 暫停的週。沒有身分的值物件清單，隨 Season 整批讀寫，所以用陣列欄位不另開表
+  pausedWeeks String[] @map("paused_weeks")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  members SeasonMember[]
+
+  /// findCurrent：撈該群組所有季，再在程式裡用 lastWeek 過濾
+  @@index([groupId])
+  @@map("seasons")
+}
+
+/// 季租成員（Season.memberIds）。
+model SeasonMember {
+  seasonId String @map("season_id")
+  playerId String @map("player_id")
+  /// 加入順序（從 0 開始），開場時依這個順序自動報名
+  position Int
+
+  season Season @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  player Player @relation(fields: [playerId], references: [id])
+
+  @@id([seasonId, playerId])
+  @@index([playerId])
+  @@map("season_members")
 }

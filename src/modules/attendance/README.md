@@ -33,7 +33,7 @@
 
 - `domain/session.ts`：`Session` 聚合根
   - `Session.open(sessionId, openAt, seasonMemberIds = [])`：記錄 `SessionOpened`，再依序 `register(id, openAt)` 季租成員（各記一個 `AttendanceRegistered`）
-    - `roster` 是穩定排序：同時間維持放入順序，所以季租成員照傳入順序，之後同一時間 `register` 的人排在後面（換 Postgres 時同時間要靠 serial 欄位排序）
+    - `roster` 是穩定排序：同時間維持放入順序，所以季租成員照傳入順序，之後同一時間 `register` 的人排在後面（Postgres 的 `attendances.position` 存放入順序，同時間靠它排序）
     - 傳入重複 id 丟 `AlreadyRegisteredError`，由呼叫端保證不重複（`Season.addMember` 已擋）
   - `register(playerId, now)`：重複報名丟 `AlreadyRegisteredError`，記錄 `AttendanceRegistered`
   - `cancel(playerId, now)`：未報名丟 `NotRegisteredError`，記錄 `AttendanceCanceled`；取消後再報名排到最後（移除後重新 push）
@@ -402,8 +402,20 @@ Season 要判斷「這週在不在季內」「打過了沒」，都是週的大�
 
 ## infrastructure/
 
-- 目前是 in-memory repository，之後換成 Postgres（只改 `attendance.module.ts` 的綁定）
-- Cloud Run 縮到 0 或重新部署時，in-memory 的資料會消失
+- `attendance.module.ts` 目前綁的仍是 in-memory repository；Cloud Run 縮到 0 或重新部署時，in-memory 的資料會消失
+- Postgres 實作（Prisma）進行中，**三個都完成後才一起換綁定**（只換一個的話，e2e 與本機啟動都會需要 DB，而且 Player 在 DB、Session 在記憶體，重啟後對不起來）：
+  - `PrismaPlayerRepository`（`prisma-player.repository.ts`）：**已完成**，整合測試 `prisma-player.repository.int-spec.ts`
+    - `save` 用 upsert（聚合不知道自己是不是新的）；`groupId` 不會變，update 只寫 `displayName`、`lineUserId`
+    - 資料列 → 聚合用 `Player.restore`，不記錄領域事件
+    - 違反 unique index（同群組同一個 LINE 帳號、同群組同名且沒綁 LINE）時，Prisma 丟 `P2002`，**目前不處理、直接往上丟**；只會在兩則訊息同時建立同一個人時發生，之後要處理就在 use case 重查一次
+  - `PrismaSessionRepository`（`prisma-session.repository.ts`）：**已完成**，整合測試 `prisma-session.repository.int-spec.ts`
+    - 聚合跨 `sessions`、`attendances` 兩張表：`findById` 用 `include` 一次讀齊，`save` 在同一個 transaction 寫完
+    - `save` 整份名單換掉：upsert `sessions` → 刪掉這一場的 `attendances` → 照 `session.roster` 寫回，`position` 是在 `roster` 裡的位置。不比對差異
+    - 讀回時 `ORDER BY registered_at, position`，和 `Session.roster` 的順序一致
+    - `attendances.player_id` 有 FK：報名的 Player 要先存檔（use case 本來就是先存 Player 再存 Session）
+    - 沒有 optimistic locking：兩個人同一瞬間 `+1`，後存的整份名單會蓋掉先存的
+  - `PrismaSeasonRepository`：還沒做
+- 整合測試（`*.int-spec.ts`）對本機的 Postgres 跑：`npm run db:up` 後 `npm run test:int`，細節見 `docs/project-context.md` §5.1
 
 ## 被誰呼叫
 

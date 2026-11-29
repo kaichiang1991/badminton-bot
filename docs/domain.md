@@ -150,7 +150,7 @@ attendance (bounded context)
   - 同一人不能重複報名，違反時丟 `AlreadyRegisteredError`
   - 只能取消已報名的人，違反時丟 `NotRegisteredError`
   - 取消後可以再報名，報名時間會更新，所以排到名單最後
-- 名單排序：依 `registeredAt`，同時間依放入順序（JS `sort` 是穩定排序）。中間有人取消，後面的人順位自動往前。換 Postgres 時用 serial 欄位 `ORDER BY registered_at, seq` 保留放入順序，domain 不加序號
+- 名單排序：依 `registeredAt`，同時間依放入順序（JS `sort` 是穩定排序）。中間有人取消，後面的人順位自動往前。Postgres 的 `attendances` 有 `position` 欄位（repository 存檔時依放入順序寫入），讀回時 `ORDER BY registered_at, position` 保留放入順序，domain 不加序號
 - 事件：`SessionOpened`、`AttendanceRegistered`、`AttendanceCanceled`
 - 建立時機：`+1`、`-1` **任一個**碰到目前場次、場次不存在時就開場（`Session.open`，暫停週除外），所以**不需要 cron**。這樣季租成員在任何人 `+1` 之前先 `-1` 也能取消
   - 規劃中：`名單` 也一樣會開場，才看得到季租成員
