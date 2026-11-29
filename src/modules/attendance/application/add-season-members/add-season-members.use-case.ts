@@ -71,9 +71,9 @@ export class AddSeasonMembersUseCase implements UseCase<
 
     await this.seasonRepository.save(season);
 
-    // 同時加入當週已開的場次
-    if (session) {
+    if (session && !season.isPaused(week)) {
       added.map(({ id }) => {
+        // 同時加入當週已開的場次
         if (!session.roster.some((a) => a.id.equals(id))) {
           session.register(id, input.now);
         }
