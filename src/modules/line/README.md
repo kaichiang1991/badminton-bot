@@ -11,10 +11,11 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 - `/season 2026/12/2 12`（`open-season`）：**已接到 `attendance`**，經 `SeasonManager` port 開季並回結果（見下方「`/season` 的流程」）
 - `/add @A @B`（`add-season-members`）：**已接到 `attendance`**，逐人查名字後經 `SeasonManager` port 加入季租並回結果（見下方「`/add` 的流程」）
 - `/pause` / `/pause 2026/12/30`（`pause`）：**已接到 `attendance`**，經 `SeasonManager` port 暫停那一週並回結果（見下方「`/pause` 的流程」）
+- `/resume` / `/resume 2026/12/30`（`resume`）：**已接到 `attendance`**，經 `SeasonManager` port 取消那一週的暫停並回結果（見下方「`/resume` 的流程」）
 
 另有進群招呼（程式裡標了 `TODO`）。
 
-`+1`、`-1`、`/season`、`/add`、`/pause` 目前只有單元測試與 e2e 驗證過，**還沒接測試用官方帳號實測**（`+1` 第一次、`/add` 遇到還沒有 Player 的人會真的打群組成員 profile API；mention 的 webhook 形狀也只照 LINE 文件寫，沒看過真的資料）。
+`+1`、`-1`、`/season`、`/add`、`/pause`、`/resume` 目前只有單元測試與 e2e 驗證過，**還沒接測試用官方帳號實測**（`+1` 第一次、`/add` 遇到還沒有 Player 的人會真的打群組成員 profile API；mention 的 webhook 形狀也只照 LINE 文件寫，沒看過真的資料）。
 
 ## 職責
 
@@ -48,8 +49,8 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 | application | `ports/member-profile-fetcher.ts` | port：`fetchDisplayName(groupId, userId)`，取群組成員在 LINE 的名字 |
 | infrastructure | `attendance-registrar.adapter.ts` | `AttendanceRegistrar` 實作：呼叫 attendance 的 `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`（參數與結果形狀一樣，直接把 `p` 傳進 input factory、結果直接回傳） |
 | infrastructure | `member-profile-fetcher.adapter.ts` | `MemberProfileFetcher` 實作：`GET /v2/bot/group/{groupId}/member/{userId}`（不算訊息額度）；非 2xx 丟 `LineApiError`，沒有 `displayName` 丟錯 |
-| application | `ports/season-manager.ts` | port：`openSeason({ groupId, startDate, count, now })`，回傳 line 自己的 `SeasonOpeningOutcome`（`opened` 帶 `firstDate`、`count`；或 `season-exists`）；`addMembers({ groupId, members, now })`，`members` 是 `{ lineUserId, displayName }[]`，回傳 `SeasonMembersAddingOutcome`（`added` 帶 `added`、`alreadyMembers` 兩份名字清單；或 `no-season`）；`pauseSession({ groupId, date, now })`（`date` 是 `null` 代表目前場次那週），回傳 `SeasonPausingOutcome`（`paused` 帶 `playDate`、`lastDate`；或 `no-season` / `not-a-play-day` / `already-paused` / `outside-season` / `already-played`）。之後 `/resume`、`/detail` 也放這裡 |
-| infrastructure | `season-manager.adapter.ts` | `SeasonManager` 實作：呼叫 attendance 的 `OpenSeasonUseCase`、`AddSeasonMembersUseCase`、`PauseSessionUseCase`（參數與結果形狀一樣，直接轉傳；`pauseSession` 依 `date` 是不是 `null` 選 `PauseSessionInput.current` / `.onDate`） |
+| application | `ports/season-manager.ts` | port：`openSeason({ groupId, startDate, count, now })`，回傳 line 自己的 `SeasonOpeningOutcome`（`opened` 帶 `firstDate`、`count`；或 `season-exists`）；`addMembers({ groupId, members, now })`，`members` 是 `{ lineUserId, displayName }[]`，回傳 `SeasonMembersAddingOutcome`（`added` 帶 `added`、`alreadyMembers` 兩份名字清單；或 `no-season`）；`pauseSession({ groupId, date, now })`（`date` 是 `null` 代表目前場次那週），回傳 `SeasonPausingOutcome`（`paused` 帶 `playDate`、`lastDate`；或 `no-season` / `not-a-play-day` / `already-paused` / `outside-season` / `already-played`）；`resumeSession({ groupId, date, now })`，回傳 `SeasonResumingOutcome`（`resumed` 帶 `playDate`、`lastDate`；或 `no-season` / `not-a-play-day` / `not-paused` / `already-played`）。之後 `/detail` 也放這裡 |
+| infrastructure | `season-manager.adapter.ts` | `SeasonManager` 實作：呼叫 attendance 的 `OpenSeasonUseCase`、`AddSeasonMembersUseCase`、`PauseSessionUseCase`、`ResumeSessionUseCase`（參數與結果形狀一樣，直接轉傳；`pauseSession` / `resumeSession` 依 `date` 是不是 `null` 選 input 的 `.current` / `.onDate`） |
 
 port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，abstract class 可以直接當 Nest 的 DI token。
 
@@ -200,7 +201,23 @@ mapper：mention → mentionedUserIds（濾掉 bot 自己、@All、沒有 userId
   - 暫停的週不算季的次數，所以順便回順延後的最後一場。
   - 不能暫停的幾種情況都不是錯誤，不用 try/catch（`attendance` 已經把 `CannotPauseError` 轉成結果）。
 - 暫停之後，那一週的 `+1` / `-1` 會回 `2026/12/30 這週暫停`（見上方 `+1`、`-1` 的流程）；場次已開的話名單保留但不再使用，`/pause` 的回覆不提醒已報名的人。
-- 還沒有 `/resume`，**暫停後目前無法從 LINE 取消**。
+- 暫停錯了用 `/resume` 取消（見下一節）。
+
+## `/resume` 的流程
+
+`HandleIncomingMessageUseCase.resumeSession`，跟 `/pause` 對稱：參數一樣（沒有，或一個日期）、一樣不需要 `userId`、不打 LINE profile API，格式不對回 `USAGE_REPLIES.resume`。
+
+回覆由 `resumeSessionReply` 依 `SeasonResumingOutcome.status` 組出來：
+
+| `status` | 回覆 |
+|---|---|
+| `resumed` | `已恢復 2026/12/30`<br>`最後一場提前到 2027/02/24` |
+| `no-season` | `目前沒有季租，請先用 /season 開季`（`NO_SEASON_REPLY`） |
+| `not-a-play-day` | `2026/12/31 不是打球日`（`notPlayDayReply`，跟 `/pause` 共用） |
+| `not-paused` | `2026/12/30 沒有暫停` |
+| `already-played` | `2026/12/30 已經過了，不能恢復` |
+
+- 恢復之後那一週的 `+1` / `-1` 照常運作；暫停前已經報名的人還在名單上（`attendance` 沒有動場次）。
 
 ## 設計決定
 
@@ -216,6 +233,6 @@ mapper：mention → mentionedUserIds（濾掉 bot 自己、@All、沒有 userId
 |---|---|---|
 | `bot-joined` | 回招呼語 | `group` 的 use case |
 | `bot-left` | 不做事（沒有 replyToken） | `group` 的 use case |
-| `text-message` | 經 `MessageInterpreter` 解析：`ping` 回 `pong`；`+1` / `-1` 交給 `attendance` 報名 / 取消並回結果；`/season`、`/add`、`/pause` 交給 `attendance` 開季 / 加成員 / 暫停並回結果；不是指令就忽略 | `名單` 也交給 `attendance` 並組回覆 |
+| `text-message` | 經 `MessageInterpreter` 解析：`ping` 回 `pong`；`+1` / `-1` 交給 `attendance` 報名 / 取消並回結果；`/season`、`/add`、`/pause`、`/resume` 交給 `attendance` 開季 / 加成員 / 暫停 / 取消暫停並回結果；不是指令就忽略 | `名單` 也交給 `attendance` 並組回覆 |
 
 完整流程見 `docs/domain.md` §6。

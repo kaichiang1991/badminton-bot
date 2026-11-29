@@ -2,12 +2,12 @@
 
 解析群組訊息：判斷一則文字訊息是**日常指令**、**斜線指令**，還是**一般聊天（忽略）**。
 
-**狀態：實作中**（`+1` / `-1`、`ping`、`/season`、`/add`、`/pause` 已完成並接到 `line`；其餘見下方「進度」）
+**狀態：實作中**（`+1` / `-1`、`ping`、`/season`、`/add`、`/pause`、`/resume` 已完成並接到 `line`；其餘見下方「進度」）
 
 ## 職責
 
 - 解析日常指令（`+1`、`-1`、`名單`、`ping`），回傳 `Command`；不是指令就回 `null`
-- 解析斜線指令（`/` 開頭的管理指令，目前有 `/season`、`/add`、`/pause`）：全部走 `SlashCommandParser` 這一條路徑；認得名字但參數不對回 `invalid-usage`
+- 解析斜線指令（`/` 開頭的管理指令，目前有 `/season`、`/add`、`/pause`、`/resume`）：全部走 `SlashCommandParser` 這一條路徑；認得名字但參數不對回 `invalid-usage`
 - 沒有狀態、沒有 repository，全部放在 domain 層
 
 不負責：執行指令與查資料（屬於 `attendance`），組回覆文字與送出回覆（屬於 `line`）。
@@ -45,6 +45,8 @@
 | `/pause` | `pause{}`（沒有 `date`：目前場次那週） |
 | `/pause 2026/12/30` | `pause{date: '2026-12-30'}` |
 | `/pause abc`、`/pause 2026/2/30`、`/pause 2026/12/30 extra` | `invalid-usage{command: 'pause'}` |
+| `/resume` / `/resume 2026/12/30` | `resume{}` / `resume{date: '2026-12-30'}` |
+| `/resume abc`、`/resume 2026/12/30 extra` | `invalid-usage{command: 'resume'}` |
 | `/unknown`、`/seasonal ...`、`/` | `null`（忽略，可能是別的 bot 的指令） |
 
 - 全形的 `／`、數字、空白先用 NFKC 轉成半形；名字不分大小寫（`/Season`）
@@ -52,17 +54,17 @@
 - 日期只驗格式與是否存在，**不檢查是不是過去、是不是打球日**：那是 `attendance` 的事（已決定過去的起始日不擋）
 - `/add` 只看 `mentionedUserIds`，**不看文字參數**：mention 在文字裡是 `@顯示名稱`，名稱可以有空白，從文字切不出是誰。userId 由呼叫端（`line`）從 webhook 的 mentionees 取出後帶進來，bot 自己與 `@All` 也由 `line` 先濾掉；`conversation` 不知道 LINE 的 mention 格式
 - `/add` 的 `mentionedUserIds` 至少一個、去掉重複（同一個人 mention 兩次只算一次，順序照第一次出現）；一個都沒有就是 `invalid-usage`
-- `/pause` 的參數：沒有，或剛好一個日期（格式跟 `/season` 的起始日一樣，共用 `parseDate`）。日期只驗格式與是否存在，**不檢查是不是打球日、在不在季裡**：那是 `attendance` 的事
-- 其他季租指令（`/resume`、`/detail`）還沒做，目前會被當成不認得的名字
+- `/pause`、`/resume` 的參數（共用 `optionalDateParser(type)`）：沒有，或剛好一個日期（格式跟 `/season` 的起始日一樣，共用 `parseDate`）。日期只驗格式與是否存在，**不檢查是不是打球日、在不在季裡**：那是 `attendance` 的事
+- `/detail` 還沒做，目前會被當成不認得的名字
 
 ## domain model
 
 | 類型 | 名稱 | 說明 | 狀態 |
 |---|---|---|---|
 | Value Object | `Matcher` | `keyword`（包含）/ `exact`（完全相等）/ `regex`；`match` 回傳 named groups | 已完成 |
-| Type | `Command` | `PlainCommand`（`register{name?}` / `cancel{name?}` / `show-roster` / `ping`）與 `SlashCommand`（`open-season{startDate, count}` / `add-season-members{mentionedUserIds}` / `pause{date?}` / `invalid-usage{command}`）的聯集 | 實作中（缺 `show-roster` 與其他季租指令） |
+| Type | `Command` | `PlainCommand`（`register{name?}` / `cancel{name?}` / `show-roster` / `ping`）與 `SlashCommand`（`open-season{startDate, count}` / `add-season-members{mentionedUserIds}` / `pause{date?}` / `resume{date?}` / `invalid-usage{command}`）的聯集 | 實作中（缺 `show-roster` 與其他季租指令） |
 | Domain Service | `CommandParser` | `parse(text, mentionedUserIds = []): Command \| null`；`/` 開頭交給 `SlashCommandParser`（連同 `mentionedUserIds`） | 實作中（已有 `+1` / `-1`、`ping`） |
-| Domain Service | `SlashCommandParser` | 斜線指令的統一路徑：`isSlashCommand(text)`、`parse(text, mentionedUserIds = []): SlashCommand \| null` | 實作中（已有 `/season`、`/add`、`/pause`） |
+| Domain Service | `SlashCommandParser` | 斜線指令的統一路徑：`isSlashCommand(text)`、`parse(text, mentionedUserIds = []): SlashCommand \| null` | 實作中（已有 `/season`、`/add`、`/pause`、`/resume`） |
 
 ### `Matcher`（`domain/matcher.ts`）
 
@@ -105,7 +107,7 @@
 3. `CommandParser`（已有 `+1` / `-1`，含全形與 `null` 案例；`ping` 不分大小寫、要完全相等；缺 `名單`）
 4. ~~application：`ParseCommandUseCase` + `CommandDto`，由 `ConversationModule` export~~
 5. ~~`line` 的 `HandleIncomingMessageUseCase` 改用它~~（`+1` / `-1`、`ping` 都已接上，`line` 不再寫死 `ping`）
-6. 斜線指令：~~`SlashCommandParser` 與 `/season`~~、~~`/add`（`ParseCommandInput.of(text, mentionedUserIds)`）~~、~~`/pause`~~（`line` 都已接上）；缺 `/resume`、`/detail`
+6. 斜線指令：~~`SlashCommandParser` 與 `/season`~~、~~`/add`（`ParseCommandInput.of(text, mentionedUserIds)`）~~、~~`/pause`~~、~~`/resume`~~（`line` 都已接上）；缺 `/detail`
 
 （曾做過固定文字回覆的 `ReplyRule`，因為回覆全部是動態的而移除，見 git history。）
 

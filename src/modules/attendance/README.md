@@ -2,7 +2,7 @@
 
 記錄每週打球的人：球員（`Player`）、每週場次（`Session`）、季租（`Season`）、報名與取消。
 
-**狀態：實作中**（domain、in-memory repository、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 完成，`line` 的 `+1` / `-1` 已接上；季租的 domain 與開場（`Season`、`CurrentSessionResolver`、暫停週）也完成，見下方「季租（Season）實作計畫」；`OpenSeasonUseCase`（`/season`）已完成並接到 `line`；`AddSeasonMembersUseCase`（`/add`）、`PauseSessionUseCase`（`/pause`）也已完成並接到 `line`；接下來是其餘季租管理指令（`/resume`、`/detail`）與 `GetWeeklyRosterUseCase`）
+**狀態：實作中**（domain、in-memory repository、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 完成，`line` 的 `+1` / `-1` 已接上；季租的 domain 與開場（`Season`、`CurrentSessionResolver`、暫停週）也完成，見下方「季租（Season）實作計畫」；`OpenSeasonUseCase`（`/season`）已完成並接到 `line`；`AddSeasonMembersUseCase`（`/add`）、`PauseSessionUseCase`（`/pause`）、`ResumeSessionUseCase`（`/resume`）也已完成並接到 `line`；接下來是 `GetSeasonDetailUseCase`（`/detail`）與 `GetWeeklyRosterUseCase`）
 
 ## 已完成
 
@@ -177,10 +177,19 @@ attendance
     - `{ status: 'no-season' }`：季外不能暫停；先於日期的檢查
     - `{ status: 'not-a-play-day', date }`：指定的日期不是打球日（不是週三）
     - `{ status: 'already-paused' | 'outside-season' | 'already-played', playDate }`：`CannotPauseError` 在 use case 內接住，用 `reason` 對到 `status`（`not-a-play-week` 對外叫 `outside-season`：季還沒開始，或在最後一場之後）
-  - **指定的日期一定要是打球日**：不像 `/season` 的起始日會往後找打球日。暫停錯一週的代價比較高，寧可請使用者重下
+  - **指定的日期一定要是打球日**：用 `PLAY_SCHEDULE.playWeekOn(date)`（不是打球日回 `null`），不像 `/season` 的起始日會往後找打球日。暫停錯一週的代價比較高，寧可請使用者重下
   - 沒給日期時暫停的是「目前場次那週」（`PLAY_SCHEDULE.sessionWeekFor(now)`）：打球日過了之後就是下一週
   - **只改 `Season`，不動 `Session`**：場次已開的話報名資料保留但不再使用；之後那週的 `+1` / `-1` 由 `CurrentSessionResolver` 回 `paused`。所以這個 use case 只需要 `SeasonRepository`
   - 可以暫停「因為先前的暫停而延出來的那一週」：`Season.playWeeks` 每次都重新推算
+- `application/resume-session/resume-session.use-case.ts`：`ResumeSessionUseCase`（`/resume`），形狀跟 `PauseSessionUseCase` 對稱
+  - `ResumeSessionInput.current({ groupId, now })` / `.onDate({ groupId, date, now })`
+  - 順序：`findCurrent` → 沒有目前這一季就回 `no-season` → 算出要恢復的週（規則同 `/pause`）→ `season.resume(week, currentWeek, now)` → 存季
+  - 回傳 `ResumeSessionResult`：
+    - `{ status: 'resumed', playDate, lastDate }`：`lastDate` 是恢復後季的最後一場（往前移一週）
+    - `{ status: 'no-season' }`、`{ status: 'not-a-play-day', date }`：同 `/pause`
+    - `{ status: 'not-paused' | 'already-played', playDate }`：`CannotResumeError` 的 `reason` 和 `status` 同名，直接帶出去。季外的日期也是 `not-paused`（`Season.resume` 只看有沒有暫停）
+  - 一樣**只改 `Season`，不動 `Session`**：暫停前場次已開的話，原本的名單直接沿用；還沒開的話，之後 `+1` / `-1` 照常開場並自動報名季租成員
+- `domain/play-schedule.ts` 的 `playWeekOn(date)`：台北日期是打球日就回它所在的週，不是回 `null`；`/pause`、`/resume` 共用
 - `domain/taipei-time.ts` 的 `startOfTaipeiDay(date)`：台北日期（`YYYY-MM-DD`）當天 00:00 的時間點，字串不合法丟 `Invalid date`。寫明 `+08:00`，不靠 `new Date('YYYY-MM-DD')` 被當成 UTC 的巧合
 - `SessionRepository`（`domain/ports/`）：`findById`、`save`（已完成）
 
@@ -193,7 +202,8 @@ attendance
 - `GetWeeklyRosterUseCase`（`名單`）
 - ~~`AddSeasonMembersUseCase`（`/add`）~~（已完成，由 `AttendanceModule` export，`line` 已接上）
 - ~~`PauseSessionUseCase`（`/pause`）~~（已完成，由 `AttendanceModule` export，`line` 已接上）
-- `ResumeSessionUseCase`（`/resume`）、`GetSeasonDetailUseCase`（`/detail`）
+- ~~`ResumeSessionUseCase`（`/resume`）~~（已完成，由 `AttendanceModule` export，`line` 已接上）
+- `GetSeasonDetailUseCase`（`/detail`）
 
 詳細流程見 `docs/domain.md` §6。
 
