@@ -2,6 +2,9 @@
 FROM node:24-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
+# postinstall 會跑 prisma generate，所以 schema 和設定要先進來
+COPY prisma.config.ts ./
+COPY prisma ./prisma
 RUN npm ci
 COPY tsconfig*.json nest-cli.json ./
 COPY src ./src

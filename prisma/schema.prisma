@@ -1,0 +1,12 @@
+// Prisma schema：資料表定義。改完跑 `npm run db:migrate` 產生 migration，
+// client 由 `npm run db:generate`（npm install 後會自動跑）產生到 src/generated/prisma。
+// 連線字串不寫在這裡，見 prisma.config.ts（CLI 用）與 PrismaService（應用程式用）。
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

@@ -40,6 +40,8 @@ src/
 ├── health/                 GET / 和 /healthz
 ├── shared/domain/          Entity、ValueObject、AggregateRoot、DomainEvent 基底類別
 ├── shared/application/     UseCase<Input, Output> interface（use case 用 implements 統一形狀）
+├── shared/infrastructure/  跨 context 共用的技術元件：prisma/（PrismaService、PrismaModule）
+├── generated/prisma/       Prisma 產生的 client（不進 git，不要手改）
 └── modules/<context>/      一個 bounded context 一個資料夾
     ├── domain/             聚合、值物件、領域事件；ports/ 放 repository 介面（不依賴 Nest 和任何框架）
     ├── application/        use case：協調 domain 物件與 repository，一個 use case 一個 class、一個資料夾
@@ -49,6 +51,8 @@ src/
 ```
 
 Dependency rule: presentation → application → domain ← infrastructure. `domain/` must not import from `@nestjs/*`, `application/`, `infrastructure/` or `presentation/`.
+
+Database: 這個專案用 **Prisma 7**（使用者的決定），不要改用上面列的 `@nestjs/typeorm` / `@nestjs/drizzle`。Prisma 只能出現在 `infrastructure/`：repository 實作注入 `PrismaService`，把資料列轉成聚合；`domain/` 和 `application/` 不 import Prisma 或 `generated/prisma`。schema 在 `prisma/schema.prisma`，CLI 設定在 `prisma.config.ts`。Prisma 7 的寫法和舊版不同，見 `docs/project-context.md` §5.1。
 
 Ports 放哪裡:
 - Repository 介面（存取自己 context 的聚合）放 `domain/ports/`，例如 `domain/ports/player.repository.ts`。

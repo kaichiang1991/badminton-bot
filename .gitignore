@@ -5,6 +5,9 @@ node_modules/
 dist/
 *.tsbuildinfo
 
+# Prisma client（npm run db:generate 產生）
+src/generated/
+
 # env
 .env
 .env.*
