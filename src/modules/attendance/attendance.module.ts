@@ -14,6 +14,7 @@ import { InMemorySeasonRepository } from './infrastructure/in-memory-season.repo
 import { UuidSeasonIdGenerator } from './infrastructure/uuid-season-id-generator.js';
 import { CurrentSessionResolver } from './application/current-session-resolver.js';
 import { OpenSeasonUseCase } from './application/open-season/open-season.use-case.js';
+import { AddSeasonMembersUseCase } from './application/add-season-members/add-season-members.use-case.js';
 
 /**
  * 在這裡把 domain/ports 的 repository 綁到 infrastructure 的實作。
@@ -30,6 +31,7 @@ import { OpenSeasonUseCase } from './application/open-season/open-season.use-cas
     RegisterAttendanceUseCase,
     CancelAttendanceUseCase,
     OpenSeasonUseCase,
+    AddSeasonMembersUseCase,
     { provide: PlayerRepository, useValue: InMemoryPlayerRepository.empty() },
     { provide: SessionRepository, useValue: InMemorySessionRepository.empty() },
     { provide: SeasonRepository, useValue: InMemorySeasonRepository.empty() },
@@ -41,6 +43,7 @@ import { OpenSeasonUseCase } from './application/open-season/open-season.use-cas
     RegisterAttendanceUseCase,
     CancelAttendanceUseCase,
     OpenSeasonUseCase,
+    AddSeasonMembersUseCase,
   ],
 })
 export class AttendanceModule {}
