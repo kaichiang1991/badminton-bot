@@ -198,7 +198,7 @@ attendance (bounded context)
 - `SessionRepository`：`findById`、`save`
 - `SeasonRepository`：`findCurrent(groupId, currentWeek)`（最後一場 ≥ `currentWeek` 的那一季，沒有回 `null`）、`save`。最後一場是推算的，Postgres 實作撈該群組所有季再在程式裡過濾
 - 回傳聚合（`Player`、`Session`），不回傳 DTO；轉成 DTO 是 use case 的事
-- 先綁 in-memory 實作，換 Postgres 時只改 `attendance.module.ts`
+- `attendance.module.ts` 綁的是 Postgres（Prisma）實作；in-memory 實作留給 use case 的單元測試
 
 ### Use case（application/）
 - `FindPlayerByLineUserUseCase`：`FindPlayerByLineUserInput.of({ groupId, lineUserId })` → `PlayerDto | null`，給 `line` 判斷要不要查 LINE profile

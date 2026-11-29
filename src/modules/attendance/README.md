@@ -105,7 +105,7 @@
     - Player 不存在
     - Player 存在但不在這週名單：`session.cancel` 丟的 `NotRegisteredError` 在 use case 內轉成結果（「沒報名不能取消」只由 domain 判斷，跟 register catch `AlreadyRegisteredError` 一致）
   - `playerName`：找得到 Player 用 repository 的名字；找不到時 guest 用指令裡的名字，self 是 `null`（`line` 回覆時自行處理）
-- `attendance.module.ts`：repository 綁 in-memory（`useValue`，全 app 共用一份），`PlayerIdGenerator` / `SeasonIdGenerator` 綁 UUID 實作，註冊 `CurrentSessionResolver`（只在 context 內部用，不 export）；export `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`、`OpenSeasonUseCase`
+- `attendance.module.ts`：repository 綁 Postgres（Prisma）實作（`useClass`，import `PrismaModule`），`PlayerIdGenerator` / `SeasonIdGenerator` 綁 UUID 實作，註冊 `CurrentSessionResolver`（只在 context 內部用，不 export）；export `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`、`OpenSeasonUseCase`
   - `attendance.module.spec.ts` 確認 DI 綁定完整，以及 use case、resolver 之間共用同一份 repository（register 後 cancel 找得到；resolver 開的場從 `SessionRepository` 找得到）
 
 ## 職責
@@ -402,8 +402,8 @@ Season 要判斷「這週在不在季內」「打過了沒」，都是週的大�
 
 ## infrastructure/
 
-- `attendance.module.ts` 目前綁的仍是 in-memory repository；Cloud Run 縮到 0 或重新部署時，in-memory 的資料會消失
-- Postgres 實作（Prisma）進行中，**三個都完成後才一起換綁定**（只換一個的話，e2e 與本機啟動都會需要 DB，而且 Player 在 DB、Session 在記憶體，重啟後對不起來）：
+- `attendance.module.ts` 綁的是 Postgres（Prisma）實作，三個 repository 都已換完；in-memory 的實作還在，只給 use case 的單元測試用
+- 三個 Prisma repository：
   - `PrismaPlayerRepository`（`prisma-player.repository.ts`）：**已完成**，整合測試 `prisma-player.repository.int-spec.ts`
     - `save` 用 upsert（聚合不知道自己是不是新的）；`groupId` 不會變，update 只寫 `displayName`、`lineUserId`
     - 資料列 → 聚合用 `Player.restore`，不記錄領域事件
@@ -414,7 +414,12 @@ Season 要判斷「這週在不在季內」「打過了沒」，都是週的大�
     - 讀回時 `ORDER BY registered_at, position`，和 `Session.roster` 的順序一致
     - `attendances.player_id` 有 FK：報名的 Player 要先存檔（use case 本來就是先存 Player 再存 Session）
     - 沒有 optimistic locking：兩個人同一瞬間 `+1`，後存的整份名單會蓋掉先存的
-  - `PrismaSeasonRepository`：還沒做
+  - `PrismaSeasonRepository`（`prisma-season.repository.ts`）：**已完成**，整合測試 `prisma-season.repository.int-spec.ts`
+    - 聚合跨 `seasons`、`season_members` 兩張表；`pausedWeeks` 是 `seasons.paused_weeks` 陣列欄位
+    - `findCurrent`：撈該群組所有的季、還原成聚合，再用 `!season.lastWeek.isBefore(currentWeek)` 挑（`lastWeek` 是推算的，SQL 篩不了）。不能用 `isPlayWeek`：季開始前的週、暫停週都不是打球週，但季要找得到
+    - 成員讀回時 `ORDER BY position`，維持加入順序
+    - `save` 和 Session 同樣做法：upsert `seasons` → 刪掉這一季的 `season_members` → 照 `memberIds` 寫回，同一個 transaction
+- `attendance.module.int-spec.ts` 確認 DI 綁定完整，也是整合測試（單獨載入 module 時要自己補 `ConfigModule`）
 - 整合測試（`*.int-spec.ts`）對本機的 Postgres 跑：`npm run db:up` 後 `npm run test:int`，細節見 `docs/project-context.md` §5.1
 
 ## 被誰呼叫

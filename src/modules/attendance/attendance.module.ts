@@ -24,9 +24,9 @@ import { PrismaSeasonRepository } from './infrastructure/prisma-season.repositor
  * 在這裡把 domain/ports 的 repository 綁到 infrastructure 的實作。
  * 對外只 export application 的 use case，domain 不對外。
  *
- * repository 先綁 in-memory，用 useValue 建一個實例讓整個 app 共用同一份資料；
- * 換成 Postgres 時只改這幾行。
- * Cloud Run 縮到 0 或重新部署時，in-memory 的資料會消失。
+ * repository 綁的是 Postgres（Prisma）的實作，用 useClass 讓 Nest 注入 PrismaService，
+ * 所以要 import PrismaModule，app 啟動也需要 DATABASE_URL。
+ * in-memory 的實作還留在 infrastructure/，只給 use case 的單元測試用。
  */
 @Module({
   imports: [PrismaModule],

@@ -24,8 +24,8 @@ import { SessionRepository } from './domain/ports/session.repository.js';
 import { SessionId } from './domain/session-id.js';
 import { WeekOf } from './domain/week-of.js';
 import { SeasonIdGenerator } from './application/ports/season-id-generator.js';
-import { InMemorySeasonRepository } from './infrastructure/in-memory-season.repository.js';
 import { PrismaPlayerRepository } from './infrastructure/prisma-player.repository.js';
+import { PrismaSeasonRepository } from './infrastructure/prisma-season.repository.js';
 import { PrismaSessionRepository } from './infrastructure/prisma-session.repository.js';
 import { UuidSeasonIdGenerator } from './infrastructure/uuid-season-id-generator.js';
 
@@ -69,9 +69,8 @@ describe('AttendanceModule', () => {
   });
 
   it('binds the season ports to their implementations', () => {
-    // 還沒有 use case 用到它們（Step 7 / 3-3 才用），先確認綁定存在
     expect(moduleRef.get(SeasonRepository)).toBeInstanceOf(
-      InMemorySeasonRepository,
+      PrismaSeasonRepository,
     );
     expect(moduleRef.get(SeasonIdGenerator)).toBeInstanceOf(
       UuidSeasonIdGenerator,
@@ -157,7 +156,6 @@ describe('AttendanceModule', () => {
   });
 
   it('resolves PauseSessionUseCase sharing the same season repository', async () => {
-    // season repository 是 useValue，跨測試共用，所以用獨立的 groupId
     const groupId = 'G-PAUSE';
     const now = new Date('2026-11-25T04:00:00Z');
 
@@ -185,7 +183,6 @@ describe('AttendanceModule', () => {
   });
 
   it('resolves ResumeSessionUseCase sharing the same season repository', async () => {
-    // season repository 是 useValue，跨測試共用，所以用獨立的 groupId
     const groupId = 'G-RESUME';
     const now = new Date('2026-11-25T04:00:00Z');
 

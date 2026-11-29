@@ -18,7 +18,7 @@
 | 架構 | DDD 分層（見 AGENTS.md） | 練手目的之一 |
 | 執行環境 | Google Cloud Run | 流量小且間歇，閒置縮到 0，可在免費額度內；不選 Cloudflare Workers 是因為 Nest 的 decorator metadata / 冷啟動不適合 |
 | 套件管理 | npm **11 以上** | npm 10 安裝這個專案會出現 `Cannot read properties of null (reading 'edgesOut')` |
-| 資料庫 | Postgres 17：本機用 `compose.yaml`，正式預定 **Neon** 免費方案（尚未開） | serverless、閒置自動暫停不計費，符合小流量；不選 Cloud SQL（無免費方案且持續計費）、Firestore（domain 是關聯式形狀）、Supabase（附帶功能用不到）。repository 目前還是 in-memory |
+| 資料庫 | Postgres 17：本機用 `compose.yaml`，正式預定 **Neon** 免費方案（尚未開） | serverless、閒置自動暫停不計費，符合小流量；不選 Cloud SQL（無免費方案且持續計費）、Firestore（domain 是關聯式形狀）、Supabase（附帶功能用不到）。`attendance` 的 repository 已改用 Postgres |
 | ORM / migration | **Prisma 7**（`prisma`、`@prisma/client`、`@prisma/adapter-pg`） | 使用者慣用（使用者決定），所以不用 Nest 官方整合的 `@nestjs/typeorm` / `@nestjs/drizzle`。Prisma 沒有 Nest 整合套件，自己包一個 `PrismaService`。細節見 §5.1 |
 
 ## 3. 已經建好的基礎設施
@@ -107,7 +107,7 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 
 - `shared/domain/`：Entity、ValueObject、AggregateRoot（含領域事件記錄）、DomainEvent。
 - `shared/application/`：`UseCase<Input, Output>` interface，各 use case `implements` 它。
-- `shared/infrastructure/prisma/`：`PrismaService`、`PrismaModule`，由 `AttendanceModule` import。`prisma/schema.prisma` 有 `players`、`sessions`、`attendances`、`seasons`、`season_members` 五張表與第一個 migration（`init`）。`attendance.module.ts` 的 `PlayerRepository`、`SessionRepository` **已綁 Prisma 實作**，所以 app 啟動需要 `DATABASE_URL`；`PrismaSeasonRepository` 已完成（含整合測試）但 `SeasonRepository` **還綁 in-memory**，重啟後季租設定會消失。本機 DB 用 `compose.yaml`（`npm run db:up`）。
+- `shared/infrastructure/prisma/`：`PrismaService`、`PrismaModule`，由 `AttendanceModule` import。`prisma/schema.prisma` 有 `players`、`sessions`、`attendances`、`seasons`、`season_members` 五張表與第一個 migration（`init`）。`attendance.module.ts` 的 `PlayerRepository`、`SessionRepository`、`SeasonRepository` **都已綁 Prisma 實作**（各有整合測試），資料存在 Postgres，重啟不會消失；app 啟動需要 `DATABASE_URL`。in-memory 的 repository 只剩 use case 的單元測試在用。本機 DB 用 `compose.yaml`（`npm run db:up`）。
 - `modules/line/`：**已實作**。`POST /webhook` 驗簽 → 轉成內部事件 → 去重（記憶體）→ use case → reply。文字訊息經 `MessageInterpreter` port 交給 conversation 解析：`ping` → `pong`；`+1` / `+1 小明` 經 `AttendanceRegistrar`、`MemberProfileFetcher` port 交給 attendance 報名並回結果；`-1` / `-1 小明` 經 `AttendanceRegistrar` 交給 attendance 取消並回結果（不打 profile API）；季租暫停的週 `+1` / `-1` 都回「YYYY/MM/DD 這週暫停」；`/season 2026/12/2 12` 經 `SeasonManager` port 交給 attendance 開季並回結果，參數不對回用法提示；`/add @A @B` 由 mapper 把 mention 轉成 `mentionedUserIds`（濾掉 bot 自己、`@All`），逐人查名字（查不到 LINE profile 的只略過那個人）後經同一個 `SeasonManager` port 加入季租，回覆分別列出加入的、已是成員的、查不到的人數；`/pause` / `/pause 2026/12/30` 經 `SeasonManager` port 暫停目前場次那週 / 指定的打球日，回被暫停的日期與順延後的最後一場；`/resume` 參數相同，取消暫停；另有進群招呼。細節與已知問題見 `src/modules/line/README.md`。
 - `modules/conversation/`：**實作中**，domain 的 `Matcher`、`CommandParser`（`+1` / `-1`、`ping`）、`SlashCommandParser`（`/` 開頭的斜線指令走同一條路徑，目前有 `/season`、`/add`（只看傳進來的 `mentionedUserIds`，不看文字）、`/pause` / `/resume`（日期可省略）；參數不對回 `invalid-usage`）已完成，application 的 `ParseCommandUseCase` 由 `ConversationModule` export（`ReplyRule` 已移除，回覆全部走 `Command`）。進度見 `src/modules/conversation/README.md`。
 - `modules/attendance/`：**實作中**，domain（`Player`、`Session`、`Season`、`WeekOf`、`PlaySchedule` 等）、in-memory repository、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`（都支援本人 / 代報）已完成，由 `AttendanceModule` export。季租的開場也完成：`+1` / `-1` 都經 `CurrentSessionResolver` 找目前場次，沒有就開場並自動報名季租成員，暫停週回 `paused`。`OpenSeasonUseCase`（`/season`）已完成並接到 `line`；`AddSeasonMembersUseCase`（`/add`）也已完成並接到 `line`，所以季租成員的自動報名已經可以從 LINE 操作；`PauseSessionUseCase`（`/pause`）、`ResumeSessionUseCase`（`/resume`）也已完成並接到 `line`，暫停週可以從 LINE 操作。`line` 的 `+1` 已接上（`AttendanceRegistrar`、`MemberProfileFetcher` 綁進 `LineModule`，`HandleIncomingMessageUseCase` 先 `FindPlayerByLineUserUseCase`、找不到才打 LINE 群組成員 profile API）；`-1` 也已接上 `CancelAttendanceUseCase`（同一個 `AttendanceRegistrar` port）。進度見 `src/modules/attendance/README.md`。
@@ -128,7 +128,7 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
    2. ~~`attendance` 新增 `Season` 聚合與 `SeasonRepository`（in-memory）；開場改成 `+1` / `-1` / `名單` 任一個都會開場，並自動報名季租成員，暫停週不開場~~（已完成；`Season.reschedule` 暫緩，`名單` 等第 2 步的 `GetWeeklyRosterUseCase`）
    3. 季租管理指令 `/season`、`/add`（@mention）、`/pause`、`/resume`、`/detail`：`conversation` 解析，`line` 傳入 mentionees 並接上 use case（**進行中**：`/season`、`/add`、`/pause`、`/resume` 已完成、待實測，都是 `conversation` 的 `SlashCommandParser` → `line` 的 `SeasonManager` port → `attendance` 的 `OpenSeasonUseCase` / `AddSeasonMembersUseCase` / `PauseSessionUseCase` / `ResumeSessionUseCase`；剩 `/detail`）
 4. **`group` context**：接 `join` / `leave` 事件
-5. **Postgres repository**（進行中：本機 DB、Prisma、`PrismaService`、schema 與第一個 migration 已建立）：用 Prisma 實作各 context 的 repository，在各自的 module 換綁定（`line` 的去重 store 維持記憶體，不換）；之後開 Neon
+5. ~~**Postgres repository**：用 Prisma 實作 `attendance` 的三個 repository 並換綁定~~（已完成，只在本機 Postgres 驗過；`line` 的去重 store 維持記憶體，不換）。**還沒做**：開 Neon、在 Cloud Run 設 `DATABASE_URL`、對 Neon 跑 migration
 6. **部署**：確認 Cloud Run 環境變數已設定、`gcloud run deploy`，把 Cloud Run 網址 + `/webhook` 填到 LINE Developers Console
 7. **cron endpoint + Cloud Scheduler**（有定時通知需求時）
 8. 之後要做費用時，新增 `billing` context

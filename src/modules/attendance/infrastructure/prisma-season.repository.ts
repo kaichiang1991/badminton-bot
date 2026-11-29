@@ -28,7 +28,6 @@ export class PrismaSeasonRepository extends SeasonRepository {
         },
       },
     });
-    if (!rows.length) return null;
 
     const seasons = rows.map((row) =>
       Season.restore({
@@ -37,7 +36,7 @@ export class PrismaSeasonRepository extends SeasonRepository {
         firstWeek: WeekOf.parse(row.firstWeek),
         groupId,
         memberIds: row.members.map((member) => PlayerId.of(member.playerId)),
-        pausedWeeks: row.pausedWeeks.map(WeekOf.parse),
+        pausedWeeks: row.pausedWeeks.map((week) => WeekOf.parse(week)),
       }),
     );
 

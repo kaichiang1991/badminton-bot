@@ -148,9 +148,9 @@ describe('POST /webhook (e2e)', () => {
   });
 
   /**
-   * 走真的 conversation + attendance（in-memory），確認 LineModule 的綁定接得起來。
+   * 走真的 conversation + attendance（Postgres 的測試資料庫），確認 LineModule 的綁定接得起來。
    * 只用代報：本人 +1 會打 LINE profile API，fetch mock 回的 {} 沒有 displayName。
-   * attendance 的 in-memory repository 是 useValue，同一個 process 內跨 app 實例共用，
+   * 測試資料庫只在整輪 e2e 開始前清一次，資料跨測試、跨 app 實例都還在，
    * 所以用獨立的 groupId 避免被其他測試的資料影響。打球日依執行當天而定，只比對名單。
    */
   it('registers and cancels a guest through +1 / -1', async () => {
@@ -180,9 +180,9 @@ describe('POST /webhook (e2e)', () => {
   });
 
   /**
-   * 走真的 conversation + attendance（in-memory）：/season 從解析、開季到回覆。
+   * 走真的 conversation + attendance（Postgres 的測試資料庫）：/season 從解析、開季到回覆。
    * 起始日用固定的未來日期（2030/1/2 是週三），結果不受執行當天影響；
-   * season repository 也是跨 app 實例共用，所以用獨立的 groupId。
+   * 季的資料同樣跨測試留在資料庫，所以用獨立的 groupId。
    */
   it('opens a season through /season and rejects a second one', async () => {
     const groupId = 'C-E2E-SEASON';
@@ -222,10 +222,10 @@ describe('POST /webhook (e2e)', () => {
   });
 
   /**
-   * 走真的 conversation + attendance（in-memory）：/add 從 webhook 的 mention、查 LINE profile、
+   * 走真的 conversation + attendance（Postgres 的測試資料庫）：/add 從 webhook 的 mention、查 LINE profile、
    * 加入季租到回覆。fetch 依網址分開回應：profile API 回 displayName（U-GONE 回 404），其餘是 reply。
    * 季用固定的未來日期：還沒開始的季也算「目前這一季」，結果不受執行當天影響；
-   * 這週的場次沒有開，所以 /add 不會動到名單。repository 跨 app 實例共用，用獨立的 groupId。
+   * 這週的場次沒有開，所以 /add 不會動到名單。資料跨測試留在資料庫，用獨立的 groupId。
    */
   describe('/add', () => {
     const groupId = 'C-E2E-ADD';
@@ -333,8 +333,8 @@ describe('POST /webhook (e2e)', () => {
   });
 
   /**
-   * 走真的 conversation + attendance（in-memory）：/pause 從解析、暫停到回覆。
-   * repository 跨 app 實例共用，每個情境用獨立的 groupId。
+   * 走真的 conversation + attendance（Postgres 的測試資料庫）：/pause 從解析、暫停到回覆。
+   * 資料跨測試留在資料庫，每個情境用獨立的 groupId。
    */
   describe('/pause', () => {
     const replyTexts = () =>
@@ -424,8 +424,8 @@ describe('POST /webhook (e2e)', () => {
   });
 
   /**
-   * 走真的 conversation + attendance（in-memory）：/resume 從解析、取消暫停到回覆。
-   * repository 跨 app 實例共用，每個情境用獨立的 groupId。
+   * 走真的 conversation + attendance（Postgres 的測試資料庫）：/resume 從解析、取消暫停到回覆。
+   * 資料跨測試留在資料庫，每個情境用獨立的 groupId。
    */
   describe('/resume', () => {
     const replyTexts = () =>
