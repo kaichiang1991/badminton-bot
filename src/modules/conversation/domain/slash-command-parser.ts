@@ -1,7 +1,13 @@
 import { SlashCommand, SlashCommandName } from './command.js';
 
-/** 解析某個斜線指令的參數；參數不對回 `null`（由 `SlashCommandParser` 轉成 `invalid-usage`） */
-type ArgsParser = (args: string[]) => SlashCommand | null;
+/**
+ * 解析某個斜線指令的參數；參數不對回 `null`（由 `SlashCommandParser` 轉成 `invalid-usage`）。
+ * `mentionedUserIds` 是訊息裡 mention 到的人，只有 `/add` 這類指令會用到。
+ */
+type ArgsParser = (
+  args: string[],
+  mentionedUserIds: string[],
+) => SlashCommand | null;
 
 /** `YYYY/M/D` → `YYYY-MM-DD`；格式不對或日期不存在（`2026/2/30`）回 `null` */
 const parseDate = (value: string): string | null => {
@@ -42,9 +48,22 @@ const parseOpenSeason: ArgsParser = (args) => {
   return { type: 'open-season', startDate, count };
 };
 
+/**
+ * `/add @A @B`：只看 mention，不看文字參數。
+ * mention 在文字裡是 `@顯示名稱`，名稱可以有空白，從文字切不出是誰；userId 由呼叫端另外帶進來。
+ * 同一個人被 mention 兩次只算一次，順序照第一次出現。
+ */
+const parseAddSeasonMembers: ArgsParser = (_args, mentionedUserIds) => {
+  const unique = [...new Set(mentionedUserIds)];
+  if (unique.length === 0) return null;
+
+  return { type: 'add-season-members', mentionedUserIds: unique };
+};
+
 /** 新增斜線指令 = `SlashCommandName` 加一個名字，這裡加一行 */
 const ARGS_PARSERS = {
   season: parseOpenSeason,
+  add: parseAddSeasonMembers,
 } satisfies Record<SlashCommandName, ArgsParser>;
 
 const isSlashCommandName = (name: string): name is SlashCommandName =>
@@ -66,7 +85,10 @@ export class SlashCommandParser {
     return SlashCommandParser.normalize(text).startsWith('/');
   }
 
-  static parse(text: string): SlashCommand | null {
+  static parse(
+    text: string,
+    mentionedUserIds: string[] = [],
+  ): SlashCommand | null {
     const [head, ...args] = SlashCommandParser.normalize(text).split(/\s+/);
     if (!head.startsWith('/')) return null;
 
@@ -74,6 +96,11 @@ export class SlashCommandParser {
     const name = head.slice(1).toLowerCase();
     if (!isSlashCommandName(name)) return null;
 
-    return ARGS_PARSERS[name](args) ?? { type: 'invalid-usage', command: name };
+    return (
+      ARGS_PARSERS[name](args, mentionedUserIds) ?? {
+        type: 'invalid-usage',
+        command: name,
+      }
+    );
   }
 }

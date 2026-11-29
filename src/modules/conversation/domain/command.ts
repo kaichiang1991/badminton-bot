@@ -8,7 +8,7 @@ export type PlainCommand =
   | { type: 'ping' };
 
 /** 斜線指令的名字（`/season` 的 `season`） */
-export type SlashCommandName = 'season';
+export type SlashCommandName = 'season' | 'add';
 
 /**
  * 斜線指令：`/` 開頭的管理指令。
@@ -17,6 +17,8 @@ export type SlashCommandName = 'season';
 export type SlashCommand =
   /** `startDate` 是 `YYYY-MM-DD`，`count` 是 ≥ 1 的整數 */
   | { type: 'open-season'; startDate: string; count: number }
+  /** `/add @A @B`：被 mention 的人的 LINE userId，至少一個、不重複 */
+  | { type: 'add-season-members'; mentionedUserIds: string[] }
   | { type: 'invalid-usage'; command: SlashCommandName };
 
 export type Command = PlainCommand | SlashCommand;

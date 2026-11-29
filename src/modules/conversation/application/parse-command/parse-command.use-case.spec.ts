@@ -32,6 +32,22 @@ describe('ParseCommandUseCase', () => {
     });
   });
 
+  it('maps `/add` with mentioned users to dto', () => {
+    expect(
+      useCase.execute(ParseCommandInput.of('/add @Kai @Amy', ['U1', 'U2'])),
+    ).toStrictEqual({
+      type: 'add-season-members',
+      mentionedUserIds: ['U1', 'U2'],
+    });
+  });
+
+  it('maps `/add` without mentioned users to invalid usage', () => {
+    expect(useCase.execute(input('/add'))).toStrictEqual({
+      type: 'invalid-usage',
+      command: 'add',
+    });
+  });
+
   it('returns null when text is not a command', () => {
     expect(useCase.execute(input('hello'))).toBeNull();
   });

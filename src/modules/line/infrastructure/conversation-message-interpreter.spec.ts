@@ -32,6 +32,12 @@ describe('ConversationMessageInterpreter', () => {
     });
   });
 
+  // `/add` 在 line 還沒接上，接上後這個測試要改
+  it('ignores `/add` for now', () => {
+    expect(interpreter.interpret('/add')).toBeNull();
+    expect(interpreter.interpret('/add @Kai')).toBeNull();
+  });
+
   it('returns null when text is not a command', () => {
     expect(interpreter.interpret('hello')).toBeNull();
   });

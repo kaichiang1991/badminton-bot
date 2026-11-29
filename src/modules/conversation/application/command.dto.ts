@@ -3,4 +3,5 @@ export type CommandDto =
   | { type: 'cancel'; name?: string }
   | { type: 'ping' }
   | { type: 'open-season'; startDate: string; count: number }
-  | { type: 'invalid-usage'; command: 'season' };
+  | { type: 'add-season-members'; mentionedUserIds: string[] }
+  | { type: 'invalid-usage'; command: 'season' | 'add' };

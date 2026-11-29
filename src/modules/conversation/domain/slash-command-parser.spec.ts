@@ -1,6 +1,7 @@
 import { SlashCommandParser } from './slash-command-parser.js';
 
 const INVALID_SEASON = { type: 'invalid-usage', command: 'season' };
+const INVALID_ADD = { type: 'invalid-usage', command: 'add' };
 
 describe('SlashCommandParser', () => {
   describe('isSlashCommand', () => {
@@ -142,6 +143,69 @@ describe('SlashCommandParser', () => {
         ],
       ])('when the count %s', (_, text) => {
         expect(SlashCommandParser.parse(text)).toEqual(INVALID_SEASON);
+      });
+    });
+  });
+
+  describe('/add', () => {
+    it('parses the mentioned users', () => {
+      expect(SlashCommandParser.parse('/add @Kai @Amy', ['U1', 'U2'])).toEqual({
+        type: 'add-season-members',
+        mentionedUserIds: ['U1', 'U2'],
+      });
+    });
+
+    it('accepts a single mention', () => {
+      expect(SlashCommandParser.parse('/add @Kai', ['U1'])).toEqual({
+        type: 'add-season-members',
+        mentionedUserIds: ['U1'],
+      });
+    });
+
+    it('removes duplicated mentions and keeps the first order', () => {
+      expect(
+        SlashCommandParser.parse('/add @Kai @Amy @Kai', ['U1', 'U2', 'U1']),
+      ).toEqual({
+        type: 'add-season-members',
+        mentionedUserIds: ['U1', 'U2'],
+      });
+    });
+
+    it('ignores the text arguments', () => {
+      // 顯示名稱可以有空白，文字切出來的參數數量和 mention 人數不一定一樣
+      expect(SlashCommandParser.parse('/add @Kai Chiang', ['U1'])).toEqual({
+        type: 'add-season-members',
+        mentionedUserIds: ['U1'],
+      });
+      expect(SlashCommandParser.parse('/add', ['U1'])).toEqual({
+        type: 'add-season-members',
+        mentionedUserIds: ['U1'],
+      });
+    });
+
+    it('ignores the case of the name and accepts a full-width slash', () => {
+      expect(SlashCommandParser.parse('／ADD @Kai', ['U1'])).toEqual({
+        type: 'add-season-members',
+        mentionedUserIds: ['U1'],
+      });
+    });
+
+    describe('invalid usage', () => {
+      it.each([
+        ['there is no argument', '/add'],
+        ['the name is plain text, not a mention', '/add Kai'],
+        ['the text looks like a mention', '/add @Kai'],
+      ])('when nobody is mentioned and %s', (_, text) => {
+        expect(SlashCommandParser.parse(text)).toEqual(INVALID_ADD);
+        expect(SlashCommandParser.parse(text, [])).toEqual(INVALID_ADD);
+      });
+    });
+
+    it('does not pass mentions to other commands', () => {
+      expect(SlashCommandParser.parse('/season 2026/12/2 12', ['U1'])).toEqual({
+        type: 'open-season',
+        startDate: '2026-12-02',
+        count: 12,
       });
     });
   });

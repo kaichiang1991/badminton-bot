@@ -25,10 +25,11 @@ const ParsingMapping = {
 } satisfies Record<PlainCommand['type'], Matcher[]>;
 
 export class CommandParser {
-  static parse(text: string): Command | null {
+  /** `mentionedUserIds`：訊息裡 mention 到的人，只有斜線指令（`/add`）會用到 */
+  static parse(text: string, mentionedUserIds: string[] = []): Command | null {
     // `/` 開頭一律走斜線指令的路徑，不再比對日常指令（`/abc +1` 不是幫「/abc」報名）
     if (SlashCommandParser.isSlashCommand(text)) {
-      return SlashCommandParser.parse(text);
+      return SlashCommandParser.parse(text, mentionedUserIds);
     }
 
     const entries = Object.entries(ParsingMapping) as [

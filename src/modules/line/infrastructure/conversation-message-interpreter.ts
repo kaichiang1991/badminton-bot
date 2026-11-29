@@ -11,6 +11,16 @@ export class ConversationMessageInterpreter extends MessageInterpreter {
   }
 
   interpret(text: string): LineCommand | null {
-    return this.parseCommand.execute(ParseCommandInput.of(text));
+    const command = this.parseCommand.execute(ParseCommandInput.of(text));
+    if (command === null) return null;
+
+    // TODO: `/add` 在 line 還沒接上（mention、SeasonManager、回覆），先跟以前一樣當成不認得的指令
+    if (command.type === 'add-season-members') return null;
+    if (command.type === 'invalid-usage') {
+      if (command.command === 'add') return null;
+      return { type: 'invalid-usage', command: command.command };
+    }
+
+    return command;
   }
 }

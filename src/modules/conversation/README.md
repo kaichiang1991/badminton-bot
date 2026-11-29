@@ -2,12 +2,12 @@
 
 解析群組訊息：判斷一則文字訊息是**日常指令**、**斜線指令**，還是**一般聊天（忽略）**。
 
-**狀態：實作中**（`+1` / `-1`、`ping`、`/season` 已完成並接到 `line`，其餘見下方「進度」）
+**狀態：實作中**（`+1` / `-1`、`ping`、`/season` 已完成並接到 `line`；`/add` 的解析已完成、`line` 還沒接；其餘見下方「進度」）
 
 ## 職責
 
 - 解析日常指令（`+1`、`-1`、`名單`、`ping`），回傳 `Command`；不是指令就回 `null`
-- 解析斜線指令（`/` 開頭的管理指令，目前有 `/season`）：全部走 `SlashCommandParser` 這一條路徑；認得名字但參數不對回 `invalid-usage`
+- 解析斜線指令（`/` 開頭的管理指令，目前有 `/season`、`/add`）：全部走 `SlashCommandParser` 這一條路徑；認得名字但參數不對回 `invalid-usage`
 - 沒有狀態、沒有 repository，全部放在 domain 層
 
 不負責：執行指令與查資料（屬於 `attendance`），組回覆文字與送出回覆（屬於 `line`）。
@@ -40,21 +40,25 @@
 |---|---|
 | `/season 2026/12/2 12` | `open-season{startDate: '2026-12-02', count: 12}` |
 | `/season`、`/season abc 12`、`/season 2026/2/30 12`、`/season 2026/12/2 0`、`/season 2026/12/2 31` | `invalid-usage{command: 'season'}`（`line` 回用法提示） |
+| `/add @A @B`（有 mention 到人） | `add-season-members{mentionedUserIds: ['U1', 'U2']}` |
+| `/add`、`/add 小明`（沒有 mention 到人） | `invalid-usage{command: 'add'}` |
 | `/unknown`、`/seasonal ...`、`/` | `null`（忽略，可能是別的 bot 的指令） |
 
 - 全形的 `／`、數字、空白先用 NFKC 轉成半形；名字不分大小寫（`/Season`）
 - `/season` 的參數：剛好兩個；日期是 `YYYY/M/D`（要是存在的日期，不接受 `-`），輸出 `YYYY-MM-DD`；次數是 1～30 的整數（`MAX_SEASON_COUNT`；不接受 `0`、負數、小數、開頭的 `0`、超過 30）
 - 日期只驗格式與是否存在，**不檢查是不是過去、是不是打球日**：那是 `attendance` 的事（已決定過去的起始日不擋）
-- 其他季租指令（`/add`、`/pause`、`/resume`、`/detail`）還沒做，目前會被當成不認得的名字
+- `/add` 只看 `mentionedUserIds`，**不看文字參數**：mention 在文字裡是 `@顯示名稱`，名稱可以有空白，從文字切不出是誰。userId 由呼叫端（`line`）從 webhook 的 mentionees 取出後帶進來，bot 自己與 `@All` 也由 `line` 先濾掉；`conversation` 不知道 LINE 的 mention 格式
+- `/add` 的 `mentionedUserIds` 至少一個、去掉重複（同一個人 mention 兩次只算一次，順序照第一次出現）；一個都沒有就是 `invalid-usage`
+- 其他季租指令（`/pause`、`/resume`、`/detail`）還沒做，目前會被當成不認得的名字
 
 ## domain model
 
 | 類型 | 名稱 | 說明 | 狀態 |
 |---|---|---|---|
 | Value Object | `Matcher` | `keyword`（包含）/ `exact`（完全相等）/ `regex`；`match` 回傳 named groups | 已完成 |
-| Type | `Command` | `PlainCommand`（`register{name?}` / `cancel{name?}` / `show-roster` / `ping`）與 `SlashCommand`（`open-season{startDate, count}` / `invalid-usage{command}`）的聯集 | 實作中（缺 `show-roster` 與其他季租指令） |
-| Domain Service | `CommandParser` | `parse(text): Command \| null`；`/` 開頭交給 `SlashCommandParser` | 實作中（已有 `+1` / `-1`、`ping`） |
-| Domain Service | `SlashCommandParser` | 斜線指令的統一路徑：`isSlashCommand(text)`、`parse(text): SlashCommand \| null` | 實作中（已有 `/season`） |
+| Type | `Command` | `PlainCommand`（`register{name?}` / `cancel{name?}` / `show-roster` / `ping`）與 `SlashCommand`（`open-season{startDate, count}` / `add-season-members{mentionedUserIds}` / `invalid-usage{command}`）的聯集 | 實作中（缺 `show-roster` 與其他季租指令） |
+| Domain Service | `CommandParser` | `parse(text, mentionedUserIds = []): Command \| null`；`/` 開頭交給 `SlashCommandParser`（連同 `mentionedUserIds`） | 實作中（已有 `+1` / `-1`、`ping`） |
+| Domain Service | `SlashCommandParser` | 斜線指令的統一路徑：`isSlashCommand(text)`、`parse(text, mentionedUserIds = []): SlashCommand \| null` | 實作中（已有 `/season`、`/add`） |
 
 ### `Matcher`（`domain/matcher.ts`）
 
@@ -76,7 +80,7 @@
 ### `SlashCommandParser`（`domain/slash-command-parser.ts`）
 
 - 流程：NFKC 正規化 → 用空白切出名字與參數 → 用名字查 `ARGS_PARSERS` → 交給該指令的 `ArgsParser`
-- `ArgsParser` 是 `(args: string[]) => SlashCommand | null`，回 `null` 代表參數不對，由 `SlashCommandParser` 統一轉成 `invalid-usage`
+- `ArgsParser` 是 `(args: string[], mentionedUserIds: string[]) => SlashCommand | null`（用不到 mention 的指令忽略第二個參數），回 `null` 代表參數不對，由 `SlashCommandParser` 統一轉成 `invalid-usage`
 - 新增斜線指令 = `SlashCommandName` 加一個名字、`ARGS_PARSERS` 加一行（表用 `satisfies Record<SlashCommandName, ArgsParser>`，漏了會編譯失敗）
 - 查表用 `Object.hasOwn`，`/toString`、`/constructor` 不會誤中物件原型上的 key
 - 不用 `Matcher`：斜線指令是「名字 + 參數列」，切開後各自驗證比一條 regex 好讀，也才分得出「不認得」和「參數不對」
@@ -85,9 +89,9 @@
 
 | 檔案 | 說明 |
 |---|---|
-| `application/parse-command/parse-command.input.ts` | `ParseCommandInput.of(text)`：use case 的輸入，只帶資料不放邏輯 |
+| `application/parse-command/parse-command.input.ts` | `ParseCommandInput.of(text, mentionedUserIds = [])`：use case 的輸入，只帶資料不放邏輯 |
 | `application/command.dto.ts` | `CommandDto`：對外的指令形狀，和 domain 的 `Command` 分開宣告 |
-| `application/parse-command/parse-command.use-case.ts` | `ParseCommandUseCase`（`implements UseCase`）：`execute(input) → CommandDto \| null`，直接回傳 `CommandParser.parse` 的結果 |
+| `application/parse-command/parse-command.use-case.ts` | `ParseCommandUseCase`（`implements UseCase`）：`execute(input) → CommandDto \| null`，直接回傳 `CommandParser.parse(text, mentionedUserIds)` 的結果 |
 | `conversation.module.ts` | providers / exports 只有 `ParseCommandUseCase`，domain 不對外 |
 
 ## 進度
@@ -97,7 +101,7 @@
 3. `CommandParser`（已有 `+1` / `-1`，含全形與 `null` 案例；`ping` 不分大小寫、要完全相等；缺 `名單`）
 4. ~~application：`ParseCommandUseCase` + `CommandDto`，由 `ConversationModule` export~~
 5. ~~`line` 的 `HandleIncomingMessageUseCase` 改用它~~（`+1` / `-1`、`ping` 都已接上，`line` 不再寫死 `ping`）
-6. 斜線指令：~~`SlashCommandParser` 與 `/season`~~；缺 `/add`（要 `ParseCommandInput.of(text, mentionedUserIds)`）、`/pause`、`/resume`、`/detail`
+6. 斜線指令：~~`SlashCommandParser` 與 `/season`~~、~~`/add`（`ParseCommandInput.of(text, mentionedUserIds)`）~~；缺 `/pause`、`/resume`、`/detail`。`/add` 在 `line` 還沒接：`ConversationMessageInterpreter` 暫時把它轉成 `null`
 
 （曾做過固定文字回覆的 `ReplyRule`，因為回覆全部是動態的而移除，見 git history。）
 

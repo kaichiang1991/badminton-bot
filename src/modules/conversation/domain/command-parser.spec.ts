@@ -229,6 +229,25 @@ describe('CommandParser', () => {
       });
     });
 
+    it('passes the mentioned users to the slash command', () => {
+      expect(CommandParser.parse('/add @Kai', ['U1'])).toEqual({
+        type: 'add-season-members',
+        mentionedUserIds: ['U1'],
+      });
+    });
+
+    it('returns invalid-usage for `/add` when nobody is mentioned', () => {
+      expect(CommandParser.parse('/add @Kai')).toEqual({
+        type: 'invalid-usage',
+        command: 'add',
+      });
+    });
+
+    it('ignores the mentioned users for plain commands', () => {
+      expect(CommandParser.parse('+1', ['U1'])).toEqual({ type: 'register' });
+      expect(CommandParser.parse('hello @Kai', ['U1'])).toBeNull();
+    });
+
     it('returns null for an unknown slash command', () => {
       expect(CommandParser.parse('/unknown')).toBeNull();
     });

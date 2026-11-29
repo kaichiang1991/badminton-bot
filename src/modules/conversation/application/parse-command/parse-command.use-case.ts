@@ -10,6 +10,6 @@ export class ParseCommandUseCase implements UseCase<
   CommandDto | null
 > {
   execute(input: ParseCommandInput): CommandDto | null {
-    return CommandParser.parse(input.text);
+    return CommandParser.parse(input.text, input.mentionedUserIds);
   }
 }
