@@ -1,6 +1,7 @@
 import type {
   LineJoinEvent,
   LineLeaveEvent,
+  LineMentionee,
   LineMessageEvent,
   LineWebhookEvent,
 } from './line-webhook.dto.js';
@@ -26,6 +27,33 @@ function textMessage(overrides: Partial<LineMessageEvent> = {}): LineMessageEven
   };
 }
 
+/** `/add` 加上 mention 的文字訊息；`index` / `length` mapper 用不到，給固定值 */
+function mentioning(...mentionees: LineMentionee[]): LineMessageEvent {
+  return textMessage({
+    message: {
+      type: 'text',
+      id: 'M1',
+      text: '/add @someone',
+      mention: { mentionees },
+    },
+  });
+}
+
+const user = (userId?: string, isSelf?: boolean): LineMentionee => ({
+  type: 'user',
+  index: 5,
+  length: 8,
+  ...(userId === undefined ? {} : { userId }),
+  ...(isSelf === undefined ? {} : { isSelf }),
+});
+
+const all: LineMentionee = { type: 'all', index: 5, length: 4 };
+
+function mentionedUserIds(event: LineMessageEvent) {
+  const [mapped] = map(event);
+  return mapped.kind === 'text-message' ? mapped.mentionedUserIds : undefined;
+}
+
 function map(...events: LineWebhookEvent[]) {
   return toInboundEvents({ destination: 'Ubot', events });
 }
@@ -42,8 +70,53 @@ describe('toInboundEvents', () => {
         replyToken: 'RT1',
         userId: 'U456',
         text: '+1',
+        mentionedUserIds: [],
       },
     ]);
+  });
+
+  describe('mentions', () => {
+    it('is empty when the message has no mention', () => {
+      expect(mentionedUserIds(textMessage())).toEqual([]);
+    });
+
+    it('is empty when the mentionees are empty', () => {
+      expect(mentionedUserIds(mentioning())).toEqual([]);
+    });
+
+    it('maps mentioned users in order', () => {
+      expect(mentionedUserIds(mentioning(user('U1'), user('U2')))).toEqual([
+        'U1',
+        'U2',
+      ]);
+    });
+
+    it('keeps users with isSelf false', () => {
+      expect(mentionedUserIds(mentioning(user('U1', false)))).toEqual(['U1']);
+    });
+
+    it('drops the bot itself', () => {
+      expect(
+        mentionedUserIds(mentioning(user('Ubot', true), user('U1'))),
+      ).toEqual(['U1']);
+    });
+
+    it('drops @All', () => {
+      expect(mentionedUserIds(mentioning(all, user('U1')))).toEqual(['U1']);
+      expect(mentionedUserIds(mentioning(all))).toEqual([]);
+    });
+
+    it('drops users without a userId', () => {
+      expect(mentionedUserIds(mentioning(user(), user('U1')))).toEqual(['U1']);
+    });
+
+    it('keeps a user mentioned twice', () => {
+      // 去重是 conversation 的事，mapper 只轉形狀
+      expect(mentionedUserIds(mentioning(user('U1'), user('U1')))).toEqual([
+        'U1',
+        'U1',
+      ]);
+    });
   });
 
   it('uses null when the group message has no userId', () => {

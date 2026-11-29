@@ -13,7 +13,8 @@ export interface LineWebhookBody {
   events: LineWebhookEvent[];
 }
 
-export type LineWebhookEvent = LineMessageEvent | LineJoinEvent | LineLeaveEvent;
+export type LineWebhookEvent =
+  LineMessageEvent | LineJoinEvent | LineLeaveEvent;
 
 export type LineSource =
   | { type: 'user'; userId: string }
@@ -38,10 +39,36 @@ export interface LineMessageEvent extends LineEventBase {
   message: LineTextMessage | LineNonTextMessage;
 }
 
+/**
+ * 訊息裡被 mention 的對象。`index` / `length` 是 `@顯示名稱` 在 `text` 裡的位置（UTF-16 code unit）。
+ * 參考：https://developers.line.biz/en/reference/messaging-api/#wh-text
+ */
+export type LineMentionee = LineUserMentionee | LineAllMentionee;
+
+/** mention 到某個人（`@小明`） */
+export interface LineUserMentionee {
+  type: 'user';
+  index: number;
+  length: number;
+  /** 被 mention 的人沒同意提供個人資料時不存在 */
+  userId?: string;
+  /** 被 mention 的是 bot 自己時為 true */
+  isSelf?: boolean;
+}
+
+/** mention 整個群組（`@All`），沒有 userId */
+export interface LineAllMentionee {
+  type: 'all';
+  index: number;
+  length: number;
+}
+
 export interface LineTextMessage {
   type: 'text';
   id: string;
   text: string;
+  /** 訊息裡沒有 mention 時整個欄位不存在 */
+  mention?: { mentionees: LineMentionee[] };
 }
 
 export interface LineNonTextMessage {

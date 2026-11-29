@@ -216,6 +216,7 @@ function text(
     replyToken: 'RT1',
     userId: 'U456',
     text: value,
+    mentionedUserIds: [],
     ...overrides,
   };
 }

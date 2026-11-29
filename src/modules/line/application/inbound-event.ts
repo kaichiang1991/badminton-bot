@@ -19,6 +19,11 @@ export interface TextMessageReceived extends InboundEventBase {
   /** 使用者沒同意提供時為 null */
   userId: string | null;
   text: string;
+  /**
+   * 訊息裡 mention 到的人的 LINE userId，照 mention 的順序；沒有 mention 是空陣列。
+   * 已濾掉 bot 自己、`@All`、拿不到 userId 的人；同一個人被 mention 兩次會出現兩次。
+   */
+  mentionedUserIds: string[];
 }
 
 export interface BotJoinedGroup extends InboundEventBase {
