@@ -72,14 +72,15 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 ## 5.1 Prisma 的用法（實作 repository 時遵守）
 
 - **只出現在 infrastructure**：`PrismaService`（`src/shared/infrastructure/prisma/`）由各 context 的 repository 實作注入；repository 負責把資料列轉成聚合。`domain/`、`application/` 不 import Prisma，也不 import 產生的型別。
-- **需要 DB 的 context module 自己 `imports: [PrismaModule]`**（不是 `@Global`）。目前還沒有任何 module import 它，所以 app 啟動不需要 `DATABASE_URL`；第一個 Postgres repository 接上後就需要（本機 `.env`、e2e 的 `vitest.config.e2e.ts`、Cloud Run 都要設）。
+- **需要 DB 的 context module 自己 `imports: [PrismaModule]`**（不是 `@Global`）。`AttendanceModule` 已經 import 它，所以 app 啟動需要 `DATABASE_URL`（本機 `.env`、Cloud Run 都要設；測試由 vitest 設定檔給測試資料庫）。
 - **Prisma 7 的寫法**（和舊版不同，不要照舊教學寫）：
   - generator 是 `prisma-client`（不是 `prisma-client-js`），產生 ESM 的 TypeScript 到 `src/generated/prisma/`，從 `generated/prisma/client.js` import。這個資料夾不進 git，`npm install` 的 `postinstall` 會自動產生，改 schema 後跑 `npm run db:generate`。
   - 沒有 Rust engine，連線一定要給 driver adapter：`new PrismaClient({ adapter: new PrismaPg({ connectionString }) })`。
   - `schema.prisma` 的 `datasource` 不寫 `url`。CLI 的連線在 `prisma.config.ts`，而且 CLI 不會自己讀 `.env`（`prisma.config.ts` 裡用 `process.loadEnvFile()` 讀）。
 - **兩個連線字串**：應用程式（`PrismaService`）只讀 `DATABASE_URL`；CLI（`prisma.config.ts`）讀 `DATABASE_URL_DIRECT`，沒設才用 `DATABASE_URL`。Neon 上前者填 pooled、後者填 direct；本機只設 `DATABASE_URL`。
 - **不在啟動時連線**：`PrismaService` 沒有 `onModuleInit` 的 `$connect()`，第一次查詢才連，冷啟動不用等 DB。`main.ts` 開了 `enableShutdownHooks()`，收到 SIGTERM 時 `onModuleDestroy` 會 `$disconnect()`。
-- **整合測試**（`*.int-spec.ts`，放在 repository 實作旁邊）：對真的 Postgres 跑，驗 SQL、unique index、排序。`npm run db:up` 後跑 `npm run test:int`（`vitest.config.int.ts`）；`npm test` 不包含它，不需要 DB。
+- **整合測試**（`*.int-spec.ts`，放在 repository 實作旁邊）：對真的 Postgres 跑，驗 SQL、unique index、排序。`npm run db:up` 後跑 `npm run test:int`（`vitest.config.int.ts`）；`npm test` 不包含它，不需要 DB。`attendance.module.int-spec.ts` 也是整合測試：module 綁的是 Prisma repository，單獨載入時要自己補 `ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true })`。
+  - **e2e 也需要 DB**（`npm run test:e2e` 前要 `npm run db:up`）：`vitest.config.e2e.ts` 把 `DATABASE_URL` 指到同一個測試資料庫，`test/e2e-global-setup.ts` 在整輪開始前套 migration 並清空資料表（只清一次，情境之間靠獨立的 groupId 隔離）。`test:int` 和 `test:e2e` 共用測試資料庫，不要同時跑。
   - 用獨立的資料庫 `badminton_bot_test`（`test/int/test-database-url.ts`，可用 `TEST_DATABASE_URL` 覆蓋），`test/int/global-setup.ts` 每次先跑 `prisma migrate deploy`（資料庫不存在會建立）。
   - 每個測試前 `truncateAll` 清空所有表；所有檔案共用一個資料庫，所以不平行跑。新增資料表時要把它加進 `test/int/test-database.ts` 的 `truncateAll`。
   - `createTestPrisma` 會拒絕名稱不是 `_test` 結尾的資料庫，避免清到開發或正式資料。
@@ -106,14 +107,14 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 
 - `shared/domain/`：Entity、ValueObject、AggregateRoot（含領域事件記錄）、DomainEvent。
 - `shared/application/`：`UseCase<Input, Output>` interface，各 use case `implements` 它。
-- `shared/infrastructure/prisma/`：`PrismaService`、`PrismaModule`（**已建立，還沒有 module 使用**）。`prisma/schema.prisma` 已有 `players`、`sessions`、`attendances`、`seasons`、`season_members` 五張表與第一個 migration（`init`），repository 實作中：`PrismaPlayerRepository`、`PrismaSessionRepository` 已完成（含整合測試），`Season` 還沒做；**`attendance.module.ts` 仍綁 in-memory**，三個都完成才一起換。本機 DB 用 `compose.yaml`（`npm run db:up`）。
+- `shared/infrastructure/prisma/`：`PrismaService`、`PrismaModule`，由 `AttendanceModule` import。`prisma/schema.prisma` 有 `players`、`sessions`、`attendances`、`seasons`、`season_members` 五張表與第一個 migration（`init`）。`attendance.module.ts` 的 `PlayerRepository`、`SessionRepository` **已綁 Prisma 實作**，所以 app 啟動需要 `DATABASE_URL`；`PrismaSeasonRepository` 已完成（含整合測試）但 `SeasonRepository` **還綁 in-memory**，重啟後季租設定會消失。本機 DB 用 `compose.yaml`（`npm run db:up`）。
 - `modules/line/`：**已實作**。`POST /webhook` 驗簽 → 轉成內部事件 → 去重（記憶體）→ use case → reply。文字訊息經 `MessageInterpreter` port 交給 conversation 解析：`ping` → `pong`；`+1` / `+1 小明` 經 `AttendanceRegistrar`、`MemberProfileFetcher` port 交給 attendance 報名並回結果；`-1` / `-1 小明` 經 `AttendanceRegistrar` 交給 attendance 取消並回結果（不打 profile API）；季租暫停的週 `+1` / `-1` 都回「YYYY/MM/DD 這週暫停」；`/season 2026/12/2 12` 經 `SeasonManager` port 交給 attendance 開季並回結果，參數不對回用法提示；`/add @A @B` 由 mapper 把 mention 轉成 `mentionedUserIds`（濾掉 bot 自己、`@All`），逐人查名字（查不到 LINE profile 的只略過那個人）後經同一個 `SeasonManager` port 加入季租，回覆分別列出加入的、已是成員的、查不到的人數；`/pause` / `/pause 2026/12/30` 經 `SeasonManager` port 暫停目前場次那週 / 指定的打球日，回被暫停的日期與順延後的最後一場；`/resume` 參數相同，取消暫停；另有進群招呼。細節與已知問題見 `src/modules/line/README.md`。
 - `modules/conversation/`：**實作中**，domain 的 `Matcher`、`CommandParser`（`+1` / `-1`、`ping`）、`SlashCommandParser`（`/` 開頭的斜線指令走同一條路徑，目前有 `/season`、`/add`（只看傳進來的 `mentionedUserIds`，不看文字）、`/pause` / `/resume`（日期可省略）；參數不對回 `invalid-usage`）已完成，application 的 `ParseCommandUseCase` 由 `ConversationModule` export（`ReplyRule` 已移除，回覆全部走 `Command`）。進度見 `src/modules/conversation/README.md`。
 - `modules/attendance/`：**實作中**，domain（`Player`、`Session`、`Season`、`WeekOf`、`PlaySchedule` 等）、in-memory repository、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`（都支援本人 / 代報）已完成，由 `AttendanceModule` export。季租的開場也完成：`+1` / `-1` 都經 `CurrentSessionResolver` 找目前場次，沒有就開場並自動報名季租成員，暫停週回 `paused`。`OpenSeasonUseCase`（`/season`）已完成並接到 `line`；`AddSeasonMembersUseCase`（`/add`）也已完成並接到 `line`，所以季租成員的自動報名已經可以從 LINE 操作；`PauseSessionUseCase`（`/pause`）、`ResumeSessionUseCase`（`/resume`）也已完成並接到 `line`，暫停週可以從 LINE 操作。`line` 的 `+1` 已接上（`AttendanceRegistrar`、`MemberProfileFetcher` 綁進 `LineModule`，`HandleIncomingMessageUseCase` 先 `FindPlayerByLineUserUseCase`、找不到才打 LINE 群組成員 profile API）；`-1` 也已接上 `CancelAttendanceUseCase`（同一個 `AttendanceRegistrar` port）。進度見 `src/modules/attendance/README.md`。
 - `modules/group/`：只有空的分層資料夾，**尚未實作**。`README.md` 記錄它要做的事。
 - `health/`：`GET /`、`GET /healthz`。
 - 設定：`@nestjs/config`，`AppModule` 用 `ConfigModule.forRoot({ isGlobal: true })` 讀 `.env`。
-- 測試：各檔案旁的單元測試；e2e 有 `/healthz` 和 `/webhook`（`vitest.config.e2e.ts` 給假的 LINE 環境變數，`fetch` 被 mock，不會打到 LINE；`/add` 的 e2e 依網址分開回應 profile API 與 reply）。
+- 測試：各檔案旁的單元測試（`npm test`，不需要 DB）；repository 與 `AttendanceModule` 的整合測試（`npm run test:int`，需要 DB）；e2e 有 `/healthz` 和 `/webhook`（需要 DB；`vitest.config.e2e.ts` 給假的 LINE 環境變數與測試資料庫，`fetch` 被 mock，不會打到 LINE；`/add` 的 e2e 依網址分開回應 profile API 與 reply）。
 - 已用 cloudflared 接測試用官方帳號實測過：進群招呼、`ping` → `pong` 都正常。`+1` 報名、`-1` 取消、`/season` 開季、`/add` 加成員、`/pause` 暫停、`/resume` 取消暫停**還沒實測**（只有單元測試與 e2e；`/add` 的 mention 形狀只照 LINE 文件寫）。
 - 已移除 `nest new` 預設的 `@nestjs/observe`；production 的 log / 錯誤看 Cloud Run 的 Cloud Logging / Error Reporting。
 
@@ -135,6 +136,6 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 ## 9. 工作方式
 
 - 每個改動都要有對應的單元測試；domain 層的測試不依賴 Nest。
-- 提交前跑 `npm run lint`、`npm test`、`npx tsc --noEmit`；改到 repository 的 Postgres 實作或 schema 時再加 `npm run test:int`（要先 `npm run db:up`）。
+- 提交前跑 `npm run lint`、`npm test`、`npx tsc --noEmit`，以及 `npm run test:int`、`npm run test:e2e`（這兩個要先 `npm run db:up`）。
 - 有不可逆或會花錢的操作（GCP 設定、推播到正式群組、刪資源）先問使用者。
 - 使用者的工作語言是繁體中文（台灣）。

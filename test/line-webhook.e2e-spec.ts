@@ -27,8 +27,7 @@ function groupText(text: string, webhookEventId = 'EVT1', groupId = 'C123') {
 
 /** LINE webhook 裡 mention 的對象；`index` / `length` 程式用不到，給固定值 */
 type Mentionee =
-  | { type: 'user'; userId?: string; isSelf?: boolean }
-  | { type: 'all' };
+  { type: 'user'; userId?: string; isSelf?: boolean } | { type: 'all' };
 
 /** 帶 mention 的群組文字訊息（`/add @Kai`） */
 function groupTextMentioning(
@@ -109,7 +108,9 @@ describe('POST /webhook (e2e)', () => {
   });
 
   it('rejects a wrong signature with 401 and does nothing', async () => {
-    await post(webhookBody(groupText('ping')), sign('something else')).expect(401);
+    await post(webhookBody(groupText('ping')), sign('something else')).expect(
+      401,
+    );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -139,7 +140,9 @@ describe('POST /webhook (e2e)', () => {
       .mockResolvedValueOnce(new Response('bad token', { status: 400 }))
       .mockResolvedValueOnce(new Response('{}', { status: 200 }));
 
-    await post(webhookBody(groupText('ping', 'A'), groupText('ping', 'B'))).expect(200);
+    await post(
+      webhookBody(groupText('ping', 'A'), groupText('ping', 'B')),
+    ).expect(200);
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -153,9 +156,11 @@ describe('POST /webhook (e2e)', () => {
   it('registers and cancels a guest through +1 / -1', async () => {
     const groupId = 'C-E2E-CANCEL';
     const replyText = (call: number) =>
-      (JSON.parse(fetchMock.mock.calls[call][1]?.body as string) as {
-        messages: { text: string }[];
-      }).messages[0].text;
+      (
+        JSON.parse(fetchMock.mock.calls[call][1]?.body as string) as {
+          messages: { text: string }[];
+        }
+      ).messages[0].text;
 
     await post(
       webhookBody(
@@ -169,7 +174,9 @@ describe('POST /webhook (e2e)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(replyText(1)).toMatch(/\n1\. 小明\n2\. 阿華$/);
     expect(replyText(2)).toMatch(/^\d{4}\/\d{2}\/\d{2}\n1\. 阿華$/);
-    expect(replyText(3)).toMatch(/^小明 不在名單上！\n\d{4}\/\d{2}\/\d{2}\n1\. 阿華$/);
+    expect(replyText(3)).toMatch(
+      /^小明 不在名單上！\n\d{4}\/\d{2}\/\d{2}\n1\. 阿華$/,
+    );
   });
 
   /**
@@ -180,9 +187,11 @@ describe('POST /webhook (e2e)', () => {
   it('opens a season through /season and rejects a second one', async () => {
     const groupId = 'C-E2E-SEASON';
     const replyText = (call: number) =>
-      (JSON.parse(fetchMock.mock.calls[call][1]?.body as string) as {
-        messages: { text: string }[];
-      }).messages[0].text;
+      (
+        JSON.parse(fetchMock.mock.calls[call][1]?.body as string) as {
+          messages: { text: string }[];
+        }
+      ).messages[0].text;
 
     await post(
       webhookBody(
@@ -300,7 +309,9 @@ describe('POST /webhook (e2e)', () => {
     });
 
     it('replies with the usage when nobody is mentioned', async () => {
-      await post(webhookBody(groupText('/add 小明', 'A5', groupId))).expect(200);
+      await post(webhookBody(groupText('/add 小明', 'A5', groupId))).expect(
+        200,
+      );
 
       expect(replyTexts()).toEqual([
         '用法：/add @成員（可以一次多人）\n例如：/add @小明 @小華',
@@ -371,9 +382,7 @@ describe('POST /webhook (e2e)', () => {
       expect(replies[3]).toBe('2030/01/09 已經暫停了');
       expect(replies[4]).toBe('2030/01/10 不是打球日');
       expect(replies[5]).toBe('2031/01/01 不在這一季的期間內');
-      expect(replies[6]).toMatch(
-        /^\d{4}\/\d{2}\/\d{2} 不在這一季的期間內$/,
-      );
+      expect(replies[6]).toMatch(/^\d{4}\/\d{2}\/\d{2} 不在這一季的期間內$/);
       expect(replies[7]).toBe(
         '用法：/pause 或 /pause 日期\n例如：/pause 2026/12/30',
       );
@@ -492,8 +501,12 @@ describe('POST /webhook (e2e)', () => {
       const replies = replyTexts();
       expect(replies).toHaveLength(6);
       expect(replies[3]).toMatch(/^\d{4}\/\d{2}\/\d{2} 這週暫停$/);
-      expect(replies[4]).toMatch(/^已恢復 \d{4}\/\d{2}\/\d{2}\n最後一場提前到 /);
-      expect(replies[5]).toMatch(/^\d{4}\/\d{2}\/\d{2}\n1\. 小明（臨打）\n2\. 阿華（臨打）$/);
+      expect(replies[4]).toMatch(
+        /^已恢復 \d{4}\/\d{2}\/\d{2}\n最後一場提前到 /,
+      );
+      expect(replies[5]).toMatch(
+        /^\d{4}\/\d{2}\/\d{2}\n1\. 小明（臨打）\n2\. 阿華（臨打）$/,
+      );
     });
   });
 });
