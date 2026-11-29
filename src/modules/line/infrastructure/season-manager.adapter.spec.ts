@@ -1,7 +1,12 @@
+import { AddSeasonMembersUseCase } from '../../attendance/application/add-season-members/add-season-members.use-case.js';
 import { OpenSeasonUseCase } from '../../attendance/application/open-season/open-season.use-case.js';
+import { PlayerIdGenerator } from '../../attendance/application/ports/player-id-generator.js';
 import { SeasonIdGenerator } from '../../attendance/application/ports/season-id-generator.js';
+import { PlayerId } from '../../attendance/domain/player-id.js';
 import { SeasonId } from '../../attendance/domain/season-id.js';
+import { InMemoryPlayerRepository } from '../../attendance/infrastructure/in-memory-player.repository.js';
 import { InMemorySeasonRepository } from '../../attendance/infrastructure/in-memory-season.repository.js';
+import { InMemorySessionRepository } from '../../attendance/infrastructure/in-memory-session.repository.js';
 import { SeasonManagerAdapter } from './season-manager.adapter.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z'); // 台北週三 12:00
@@ -13,6 +18,13 @@ class FixedSeasonIdGenerator extends SeasonIdGenerator {
   }
 }
 
+class FixedPlayerIdGenerator extends PlayerIdGenerator {
+  private seq = 0;
+  next() {
+    return PlayerId.of(`P${++this.seq}`);
+  }
+}
+
 /**
  * 用真的 attendance use case + in-memory repository，
  * 驗證 adapter 把 line 的參數正確轉成 attendance 的 input，結果也正確帶回來。
@@ -21,10 +33,15 @@ describe('SeasonManagerAdapter', () => {
   let adapter: SeasonManagerAdapter;
 
   beforeEach(() => {
+    // 兩個 use case 共用同一個 season repository，`/add` 才看得到 `/season` 開的季
+    const seasons = InMemorySeasonRepository.empty();
     adapter = new SeasonManagerAdapter(
-      new OpenSeasonUseCase(
-        InMemorySeasonRepository.empty(),
-        new FixedSeasonIdGenerator(),
+      new OpenSeasonUseCase(seasons, new FixedSeasonIdGenerator()),
+      new AddSeasonMembersUseCase(
+        seasons,
+        InMemoryPlayerRepository.empty(),
+        InMemorySessionRepository.empty(),
+        new FixedPlayerIdGenerator(),
       ),
     );
   });
@@ -70,6 +87,71 @@ describe('SeasonManagerAdapter', () => {
       await expect(open({ groupId: 'C999' })).resolves.toMatchObject({
         status: 'opened',
       });
+    });
+  });
+
+  describe('addMembers', () => {
+    // 季從 2026-12-02 開始；用季開始之後的時間，`/add` 才找得到目前這一季
+    const IN_SEASON = new Date('2026-12-02T04:00:00Z');
+    const KAI = { lineUserId: 'U1', displayName: 'Kai' };
+    const AMY = { lineUserId: 'U2', displayName: 'Amy' };
+
+    const add = (
+      members: { lineUserId: string; displayName: string }[],
+      overrides: Partial<
+        Parameters<SeasonManagerAdapter['addMembers']>[0]
+      > = {},
+    ) =>
+      adapter.addMembers({
+        groupId: 'C123',
+        members,
+        now: IN_SEASON,
+        ...overrides,
+      });
+
+    it('reports no-season when the group has no season', async () => {
+      await expect(add([KAI])).resolves.toEqual({ status: 'no-season' });
+    });
+
+    it('adds the members and returns their display names', async () => {
+      await open();
+
+      const outcome = await add([KAI, AMY]);
+
+      expect(outcome).toMatchObject({ status: 'added', alreadyMembers: [] });
+      // 同一次 /add 的人彼此不保證順序
+      expect(outcome.status === 'added' && [...outcome.added].sort()).toEqual([
+        'Amy',
+        'Kai',
+      ]);
+    });
+
+    it('reports members who were already in the season', async () => {
+      await open();
+      await add([KAI]);
+
+      await expect(add([KAI, AMY])).resolves.toEqual({
+        status: 'added',
+        added: ['Amy'],
+        alreadyMembers: ['Kai'],
+      });
+    });
+
+    it('passes the group through', async () => {
+      await open();
+
+      await expect(add([KAI], { groupId: 'C999' })).resolves.toEqual({
+        status: 'no-season',
+      });
+    });
+
+    it('passes the time through', async () => {
+      await open({ count: 1 });
+
+      // 只有一場的季在 2026-12-02 打完，隔週已經沒有季
+      await expect(
+        add([KAI], { now: new Date('2026-12-09T04:00:00Z') }),
+      ).resolves.toEqual({ status: 'no-season' });
     });
   });
 });

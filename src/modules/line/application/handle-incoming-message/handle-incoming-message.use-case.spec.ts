@@ -15,6 +15,7 @@ import { MessageSender } from '../ports/message-sender.js';
 import { ProcessedEventStore } from '../ports/processed-event-store.js';
 import {
   SeasonManager,
+  type SeasonMembersAddingOutcome,
   type SeasonOpeningOutcome,
 } from '../ports/season-manager.js';
 
@@ -194,6 +195,29 @@ class FakeSeasonManager extends SeasonManager {
         status: 'opened',
         firstDate: p.startDate,
         count: p.count,
+      },
+    );
+  }
+
+  /** `/add` 的結果；沒設定就是全部加入成功 */
+  addingOutcome: SeasonMembersAddingOutcome | null = null;
+  readonly addCalls: {
+    groupId: string;
+    members: { lineUserId: string; displayName: string }[];
+    now: Date;
+  }[] = [];
+
+  addMembers(p: {
+    groupId: string;
+    members: { lineUserId: string; displayName: string }[];
+    now: Date;
+  }): Promise<SeasonMembersAddingOutcome> {
+    this.addCalls.push(p);
+    return Promise.resolve(
+      this.addingOutcome ?? {
+        status: 'added',
+        added: p.members.map((member) => member.displayName),
+        alreadyMembers: [],
       },
     );
   }
