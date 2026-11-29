@@ -8,6 +8,7 @@ import { AddSeasonMembersInput } from './add-season-members.input.js';
 import { AddSeasonMembersResult } from './add-season-members.result.js';
 import { PLAY_SCHEDULE } from '../../domain/play-schedule.js';
 import { Player } from '../../domain/player.js';
+import { AlreadySeasonMemberError } from '../../domain/season-errors.js';
 
 @Injectable()
 export class AddSeasonMembersUseCase implements UseCase<
@@ -36,9 +37,8 @@ export class AddSeasonMembersUseCase implements UseCase<
           input.groupId,
           member.lineUserId,
         );
-        if (player) {
-          //   todo
-        } else {
+
+        if (!player) {
           player = Player.createWithLineUser({
             id: this.playerIdGenerator.next(),
             displayName: member.displayName,
@@ -48,8 +48,17 @@ export class AddSeasonMembersUseCase implements UseCase<
           });
           await this.playerRepository.save(player);
         }
-        season.addMember(player.id, input.now);
-        added.push(player.displayName);
+
+        try {
+          season.addMember(player.id, input.now);
+          added.push(player.displayName);
+        } catch (e) {
+          if (e instanceof AlreadySeasonMemberError) {
+            alreadyMembers.push(player.displayName);
+          } else {
+            throw e;
+          }
+        }
       }),
     );
 
