@@ -4,6 +4,10 @@ node_modules/
 # build
 dist/
 *.tsbuildinfo
+# test/ 底下只有 TypeScript 原始碼；出現 .js / .map / .d.ts 一定是誤產生的編譯結果
+test/**/*.js
+test/**/*.js.map
+test/**/*.d.ts
 
 # Prisma client（npm run db:generate 產生）
 src/generated/
