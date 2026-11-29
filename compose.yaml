@@ -1,0 +1,28 @@
+# 本機開發用的 Postgres。正式環境用 Neon，不經過這份設定：程式只認 DATABASE_URL，
+# 換環境就是換那一個變數（見 .env.example）。版本跟 Neon 的 Postgres 17 對齊。
+# 啟動：npm run db:up　停止：npm run db:down　清空資料：npm run db:reset
+name: badminton-bot
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      # 只給本機用的帳密，不是機密
+      POSTGRES_USER: badminton
+      POSTGRES_PASSWORD: badminton
+      POSTGRES_DB: badminton_bot
+      TZ: Asia/Taipei
+    ports:
+      # 只綁 127.0.0.1，不對區網開放；5432 被占用時在 .env 設 DB_PORT
+      - '127.0.0.1:${DB_PORT:-5432}:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U badminton -d badminton_bot']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:
