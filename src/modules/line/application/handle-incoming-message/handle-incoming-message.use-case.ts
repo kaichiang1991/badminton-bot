@@ -116,25 +116,62 @@ export class HandleIncomingMessageUseCase implements UseCase<
       }
     }
   }
-  async addSeasonMembers(
+  /**
+   * `/add`：逐人查名字後加入季租。
+   * 跟本人 `+1` 不同，查不到 LINE profile（已退群等）只略過那個人，其他人照加。
+   */
+  private async addSeasonMembers(
     mentionedUserIds: string[],
     event: TextMessageReceived,
-  ) {
-    const members = await Promise.all(
-      mentionedUserIds.map(async (userId) => {
-        const displayName =
-          (await this.attendance.findPlayerName(event.groupId, userId)) ??
-          (await this.profiles.fetchDisplayName(event.groupId, userId));
-        return { lineUserId: userId, displayName };
-      }),
+  ): Promise<string> {
+    const lookups = await Promise.all(
+      mentionedUserIds.map(async (userId) => ({
+        lineUserId: userId,
+        displayName: await this.findDisplayName(userId, event),
+      })),
     );
+
+    // filter 收窄不了物件裡的欄位，用 flatMap 讓 displayName 變成 string
+    const members = lookups.flatMap(({ lineUserId, displayName }) =>
+      displayName === null ? [] : [{ lineUserId, displayName }],
+    );
+    const notFoundCount = lookups.length - members.length;
+
+    // 一個人都查不到就不用問 attendance
+    if (members.length === 0) {
+      return this.resolveNotFound(notFoundCount) ?? USAGE_REPLIES.add;
+    }
+
     const result = await this.seasonManager.addMembers({
       groupId: event.groupId,
       members,
       now: event.occurredAt,
     });
 
-    return this.addSeasonMembersReply(result);
+    return this.addSeasonMembersReply(result, notFoundCount);
+  }
+
+  /**
+   * 已有 Player 用存起來的名字，沒有才打 LINE profile API；API 失敗回 null。
+   * 只接 profile API 的失敗：查 Player 失敗是我們自己的問題，照樣往外丟。
+   */
+  private async findDisplayName(
+    userId: string,
+    event: TextMessageReceived,
+  ): Promise<string | null> {
+    const storedName = await this.attendance.findPlayerName(
+      event.groupId,
+      userId,
+    );
+    if (storedName !== null) {
+      return storedName;
+    }
+
+    try {
+      return await this.profiles.fetchDisplayName(event.groupId, userId);
+    } catch {
+      return null;
+    }
   }
 
   private async register(
@@ -287,7 +324,11 @@ export class HandleIncomingMessageUseCase implements UseCase<
     }
   }
 
-  private addSeasonMembersReply(result: SeasonMembersAddingOutcome): string {
+  /** 三種人各一行（加入的、已是成員的、查不到的），沒有的那一行不顯示 */
+  private addSeasonMembersReply(
+    result: SeasonMembersAddingOutcome,
+    notFoundCount: number,
+  ): string {
     if (result.status === 'no-season') {
       return '目前沒有季租，請先用 /season 開季';
     }
@@ -295,7 +336,9 @@ export class HandleIncomingMessageUseCase implements UseCase<
     const addedMembers = this.resolveAddedMembers(result);
     const alreadyMembers = this.resolveAlreadyMembers(result);
 
-    return [addedMembers, alreadyMembers].filter(Boolean).join('\n');
+    const notFound = this.resolveNotFound(notFoundCount);
+
+    return [addedMembers, alreadyMembers, notFound].filter(Boolean).join('\n');
   }
 
   // TODO: 呼叫 group context 的 use case 記錄群組
@@ -323,5 +366,14 @@ export class HandleIncomingMessageUseCase implements UseCase<
     }
 
     return `已經是成員：${result.alreadyMembers.join('、')}`;
+  }
+
+  /** 查不到 profile 的人手上只有 userId，沒有名字可以列，只回人數 */
+  private resolveNotFound(count: number): string | null {
+    if (count === 0) {
+      return null;
+    }
+
+    return `查不到資料：${count} 人`;
   }
 }
