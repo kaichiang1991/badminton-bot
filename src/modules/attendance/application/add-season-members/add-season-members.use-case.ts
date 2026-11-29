@@ -73,7 +73,11 @@ export class AddSeasonMembersUseCase implements UseCase<
 
     // 同時加入當週已開的場次
     if (session) {
-      added.map(({ id }) => session.register(id, input.now));
+      added.map(({ id }) => {
+        if (!session.roster.some((a) => a.id.equals(id))) {
+          session.register(id, input.now);
+        }
+      });
       await this.sessionRepository.save(session);
     }
 
