@@ -4,8 +4,6 @@ import { PlayerIdGenerator } from './application/ports/player-id-generator.js';
 import { RegisterAttendanceUseCase } from './application/register-attendance/register-attendance.use-case.js';
 import { PlayerRepository } from './domain/ports/player.repository.js';
 import { SessionRepository } from './domain/ports/session.repository.js';
-import { InMemoryPlayerRepository } from './infrastructure/in-memory-player.repository.js';
-import { InMemorySessionRepository } from './infrastructure/in-memory-session.repository.js';
 import { UuidPlayerIdGenerator } from './infrastructure/uuid-player-id-generator.js';
 import { CancelAttendanceUseCase } from './application/cancel-attendance/cancel-attendance.use-case.js';
 import { SeasonIdGenerator } from './application/ports/season-id-generator.js';
@@ -18,6 +16,9 @@ import { AddSeasonMembersUseCase } from './application/add-season-members/add-se
 import { PauseSessionUseCase } from './application/pause-session/pause-session.use-case.js';
 import { ResumeSessionUseCase } from './application/resume-session/resume-session.use-case.js';
 import { RosterAssembler } from './application/roster-assembler.js';
+import { PrismaModule } from '../../shared/infrastructure/prisma/prisma.module.js';
+import { PrismaPlayerRepository } from './infrastructure/prisma-player.repository.js';
+import { PrismaSessionRepository } from './infrastructure/prisma-session.repository.js';
 
 /**
  * 在這裡把 domain/ports 的 repository 綁到 infrastructure 的實作。
@@ -28,6 +29,7 @@ import { RosterAssembler } from './application/roster-assembler.js';
  * Cloud Run 縮到 0 或重新部署時，in-memory 的資料會消失。
  */
 @Module({
+  imports: [PrismaModule],
   providers: [
     FindPlayerByLineUserUseCase,
     CurrentSessionResolver,
@@ -38,8 +40,8 @@ import { RosterAssembler } from './application/roster-assembler.js';
     AddSeasonMembersUseCase,
     PauseSessionUseCase,
     ResumeSessionUseCase,
-    { provide: PlayerRepository, useValue: InMemoryPlayerRepository.empty() },
-    { provide: SessionRepository, useValue: InMemorySessionRepository.empty() },
+    { provide: PlayerRepository, useClass: PrismaPlayerRepository },
+    { provide: SessionRepository, useClass: PrismaSessionRepository },
     { provide: SeasonRepository, useValue: InMemorySeasonRepository.empty() },
     { provide: PlayerIdGenerator, useClass: UuidPlayerIdGenerator },
     { provide: SeasonIdGenerator, useClass: UuidSeasonIdGenerator },
