@@ -35,6 +35,7 @@ export const USAGE_REPLIES: Record<
   string
 > = {
   season: '用法：/season 起始日 次數（1～30）\n例如：/season 2026/12/2 12',
+  add: '用法：/add @成員（可以一次多人）\n' + '例如：/add @小明 @小華',
 };
 
 /**
