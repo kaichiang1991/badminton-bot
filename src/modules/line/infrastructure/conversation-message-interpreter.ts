@@ -10,16 +10,14 @@ export class ConversationMessageInterpreter extends MessageInterpreter {
     super();
   }
 
-  interpret(text: string): LineCommand | null {
-    const command = this.parseCommand.execute(ParseCommandInput.of(text));
+  interpret(text: string, mentionedUserIds: string[] = []): LineCommand | null {
+    const command = this.parseCommand.execute(
+      ParseCommandInput.of(text, mentionedUserIds),
+    );
     if (command === null) return null;
 
-    // TODO: `/add` 在 line 還沒接上（mention、SeasonManager、回覆），先跟以前一樣當成不認得的指令
-    if (command.type === 'add-season-members') return null;
-    if (command.type === 'invalid-usage') {
-      if (command.command === 'add') return null;
-      return { type: 'invalid-usage', command: command.command };
-    }
+    if (command.type === 'add-season-members' && mentionedUserIds.length === 0)
+      return { type: 'invalid-usage', command: 'add-season-members' };
 
     return command;
   }

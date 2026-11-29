@@ -32,10 +32,20 @@ describe('ConversationMessageInterpreter', () => {
     });
   });
 
-  // `/add` 在 line 還沒接上，接上後這個測試要改
-  it('ignores `/add` for now', () => {
-    expect(interpreter.interpret('/add')).toBeNull();
-    expect(interpreter.interpret('/add @Kai')).toBeNull();
+  it('maps add-season-members', () => {
+    expect(interpreter.interpret('/add @Kai @Amy', ['U1', 'U2'])).toStrictEqual(
+      {
+        type: 'add-season-members',
+        mentionedUserIds: ['U1', 'U2'],
+      },
+    );
+  });
+
+  it('maps invalid usage of `/add` when nobody is mentioned', () => {
+    expect(interpreter.interpret('/add @Kai', [])).toStrictEqual({
+      type: 'invalid-usage',
+      command: 'add',
+    });
   });
 
   it('returns null when text is not a command', () => {

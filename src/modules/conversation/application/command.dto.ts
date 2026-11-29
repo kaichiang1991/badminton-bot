@@ -4,4 +4,4 @@ export type CommandDto =
   | { type: 'ping' }
   | { type: 'open-season'; startDate: string; count: number }
   | { type: 'add-season-members'; mentionedUserIds: string[] }
-  | { type: 'invalid-usage'; command: 'season' | 'add' };
+  | { type: 'invalid-usage'; command: 'season' | 'add-season-members' };
