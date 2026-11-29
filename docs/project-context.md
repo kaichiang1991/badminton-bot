@@ -18,7 +18,7 @@
 | 架構 | DDD 分層（見 AGENTS.md） | 練手目的之一 |
 | 執行環境 | Google Cloud Run | 流量小且間歇，閒置縮到 0，可在免費額度內；不選 Cloudflare Workers 是因為 Nest 的 decorator metadata / 冷啟動不適合 |
 | 套件管理 | npm **11 以上** | npm 10 安裝這個專案會出現 `Cannot read properties of null (reading 'edgesOut')` |
-| 資料庫 | Postgres 17：本機用 `compose.yaml`，正式預定 **Neon** 免費方案（尚未開） | serverless、閒置自動暫停不計費，符合小流量；不選 Cloud SQL（無免費方案且持續計費）、Firestore（domain 是關聯式形狀）、Supabase（附帶功能用不到）。`attendance` 的 repository 已改用 Postgres |
+| 資料庫 | Postgres 17：本機用 `compose.yaml`，Cloud Run 用 **Neon** 免費方案（已開：AWS Singapore，資料庫 `badminton_bot`） | serverless、閒置自動暫停不計費，符合小流量；不選 Cloud SQL（無免費方案且持續計費）、Firestore（domain 是關聯式形狀）、Supabase（附帶功能用不到）。`attendance` 的 repository 已改用 Postgres |
 | ORM / migration | **Prisma 7**（`prisma`、`@prisma/client`、`@prisma/adapter-pg`） | 使用者慣用（使用者決定），所以不用 Nest 官方整合的 `@nestjs/typeorm` / `@nestjs/drizzle`。Prisma 沒有 Nest 整合套件，自己包一個 `PrismaService`。細節見 §5.1 |
 
 ## 3. 已經建好的基礎設施
@@ -32,7 +32,9 @@
 - **不使用 Secret Manager**（使用者決定）：LINE 密鑰以明文環境變數設定在 Cloud Run 服務上。
 - Cloud Run 服務：`line-bot`，region `asia-east1`
   - 網址：`https://line-bot-626201802379.asia-east1.run.app`
-  - 目前跑的是 Google 的 hello 範例容器，部署本專案後會換成新的 revision，網址不變
+  - 另一個網址 `https://line-bot-wdsb6z2olq-de.a.run.app` 指向同一個服務
+  - **已部署本專案**（2026-11-29 第一次部署），環境變數 `DATABASE_URL`（Neon pooled）、`LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN` 都已設定
+  - **`/healthz` 在 Cloud Run 上打不到**：Cloud Run 的前端保留了這個路徑，會回 Google 的 404，請求到不了容器。部署後檢查用 `GET /`（回 `{"status":"ok"}`）；`/healthz` 只在本機與容器內有用
   - 設定：允許公開存取、以要求為依據計費、最少 0 / 最多 1 instance、Ingress 全部、512 MiB / 1 vCPU、啟動時增加 CPU、port 8080
 - 預算：Cloud Run 支出上限每月 $1（超過會暫停 Cloud Run），帳單帳戶另有 $1 預算警告。
 
@@ -40,7 +42,7 @@
 - 官方帳號：`羽球bot`（basic ID `@307ihamw`），輕用量（免費）方案。
 - Provider：`凱強`（綁定不可變更）。Messaging API Channel ID：`2012777444`。
 - 已設定：聊天 關閉、加入好友的歡迎訊息 關閉、自動回應訊息 關閉、**接受邀請加入群組**。
-- Webhook：**已開啟**，但 URL 目前填的是本機 cloudflared 的臨時網址（每次重開都會變）。部署後改成 `https://line-bot-626201802379.asia-east1.run.app/webhook`。
+- Webhook：**已開啟**，Cloud Run 已部署，URL 要填 `https://line-bot-626201802379.asia-east1.run.app/webhook`（原本填的是本機 cloudflared 的臨時網址；本機開發時再暫時改回臨時網址）。
 - Channel secret / access token 只放在本機 `.env` 與 Cloud Run 環境變數，不要寫進 repo。
 - 正式用官方帳號尚未建立。
 
@@ -93,7 +95,8 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
   - 「同群組同名、沒綁 LINE 的球員視為同一人」由 partial unique index `players_unlinked_name_key`（`WHERE line_user_id IS NULL`）保證，用 Prisma 的 preview feature `partialIndexes` 寫在 schema 裡。
   - **沒有 optimistic locking**（使用者決定先不做）：兩個人同一瞬間對同一場 `+1`，後存的會蓋掉先存的。之後要做就在 `sessions` / `seasons` 加 `version` 欄位。
   - **webhook 去重不進 DB**（使用者決定）：留在記憶體的 `InMemoryProcessedEventStore`，原因見 `src/modules/line/README.md`。
-- **還沒決定**：正式環境的 migration 什麼時候跑（部署前手動 `db:deploy`，或放進部署流程）。對 Neon 跑 migration 會改到正式資料，先問使用者。
+- **Neon 的 migration 目前是部署前手動跑**：`DATABASE_URL_DIRECT='<Neon direct 連線>' npm run db:deploy`（`init` 已套用）。要不要放進部署流程還沒決定。對 Neon 跑 migration 會改到正式資料，先問使用者。
+- **generator 要寫 `importFileExtension = "js"`**：Dockerfile 在 `npm ci`（`postinstall` 的 `prisma generate`）時還沒有 `tsconfig.json`，Prisma 偵測不到就會產生 `.ts` 的 import，容器啟動時 `ERR_MODULE_NOT_FOUND`。`.dockerignore` 也排除了 `src/generated`，本機 `docker build` 才和 Cloud Build 一致（`gcloud run deploy --source` 依 `.gitignore` 不會上傳它）。
 
 ## 6. 環境規劃
 
@@ -112,7 +115,7 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 - `modules/conversation/`：**實作中**，domain 的 `Matcher`、`CommandParser`（`+1` / `-1`、`ping`）、`SlashCommandParser`（`/` 開頭的斜線指令走同一條路徑，目前有 `/season`、`/add`（只看傳進來的 `mentionedUserIds`，不看文字）、`/pause` / `/resume`（日期可省略）；參數不對回 `invalid-usage`）已完成，application 的 `ParseCommandUseCase` 由 `ConversationModule` export（`ReplyRule` 已移除，回覆全部走 `Command`）。進度見 `src/modules/conversation/README.md`。
 - `modules/attendance/`：**實作中**，domain（`Player`、`Session`、`Season`、`WeekOf`、`PlaySchedule` 等）、in-memory repository、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`（都支援本人 / 代報）已完成，由 `AttendanceModule` export。季租的開場也完成：`+1` / `-1` 都經 `CurrentSessionResolver` 找目前場次，沒有就開場並自動報名季租成員，暫停週回 `paused`。`OpenSeasonUseCase`（`/season`）已完成並接到 `line`；`AddSeasonMembersUseCase`（`/add`）也已完成並接到 `line`，所以季租成員的自動報名已經可以從 LINE 操作；`PauseSessionUseCase`（`/pause`）、`ResumeSessionUseCase`（`/resume`）也已完成並接到 `line`，暫停週可以從 LINE 操作。`line` 的 `+1` 已接上（`AttendanceRegistrar`、`MemberProfileFetcher` 綁進 `LineModule`，`HandleIncomingMessageUseCase` 先 `FindPlayerByLineUserUseCase`、找不到才打 LINE 群組成員 profile API）；`-1` 也已接上 `CancelAttendanceUseCase`（同一個 `AttendanceRegistrar` port）。進度見 `src/modules/attendance/README.md`。
 - `modules/group/`：只有空的分層資料夾，**尚未實作**。`README.md` 記錄它要做的事。
-- `health/`：`GET /`、`GET /healthz`。
+- `health/`：`GET /`、`GET /healthz`（Cloud Run 上只有 `/` 打得到，見 §3）。
 - 設定：`@nestjs/config`，`AppModule` 用 `ConfigModule.forRoot({ isGlobal: true })` 讀 `.env`。
 - 測試：各檔案旁的單元測試（`npm test`，不需要 DB）；repository 與 `AttendanceModule` 的整合測試（`npm run test:int`，需要 DB）；e2e 有 `/healthz` 和 `/webhook`（需要 DB；`vitest.config.e2e.ts` 給假的 LINE 環境變數與測試資料庫，`fetch` 被 mock，不會打到 LINE；`/add` 的 e2e 依網址分開回應 profile API 與 reply）。
 - 已用 cloudflared 接測試用官方帳號實測過：進群招呼、`ping` → `pong` 都正常。`+1` 報名、`-1` 取消、`/season` 開季、`/add` 加成員、`/pause` 暫停、`/resume` 取消暫停**還沒實測**（只有單元測試與 e2e；`/add` 的 mention 形狀只照 LINE 文件寫）。
@@ -128,8 +131,8 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
    2. ~~`attendance` 新增 `Season` 聚合與 `SeasonRepository`（in-memory）；開場改成 `+1` / `-1` / `名單` 任一個都會開場，並自動報名季租成員，暫停週不開場~~（已完成；`Season.reschedule` 暫緩，`名單` 等第 2 步的 `GetWeeklyRosterUseCase`）
    3. 季租管理指令 `/season`、`/add`（@mention）、`/pause`、`/resume`、`/detail`：`conversation` 解析，`line` 傳入 mentionees 並接上 use case（**進行中**：`/season`、`/add`、`/pause`、`/resume` 已完成、待實測，都是 `conversation` 的 `SlashCommandParser` → `line` 的 `SeasonManager` port → `attendance` 的 `OpenSeasonUseCase` / `AddSeasonMembersUseCase` / `PauseSessionUseCase` / `ResumeSessionUseCase`；剩 `/detail`）
 4. **`group` context**：接 `join` / `leave` 事件
-5. ~~**Postgres repository**：用 Prisma 實作 `attendance` 的三個 repository 並換綁定~~（已完成，只在本機 Postgres 驗過；`line` 的去重 store 維持記憶體，不換）。**還沒做**：開 Neon、在 Cloud Run 設 `DATABASE_URL`、對 Neon 跑 migration
-6. **部署**：確認 Cloud Run 環境變數已設定、`gcloud run deploy`，把 Cloud Run 網址 + `/webhook` 填到 LINE Developers Console
+5. ~~**Postgres repository**：用 Prisma 實作 `attendance` 的三個 repository 並換綁定~~（已完成；`line` 的去重 store 維持記憶體，不換）。Neon 已開、migration 已套用、Cloud Run 已設 `DATABASE_URL`；真的 LINE 事件寫進 Neon 還沒實測
+6. **部署**（進行中）：~~Cloud Run 環境變數、`gcloud run deploy`~~（已完成，`GET /` 回 200、未簽章的 `/webhook` 回 401）。剩下：把 Cloud Run 網址 + `/webhook` 填到 LINE Developers Console，並在群組實測各指令
 7. **cron endpoint + Cloud Scheduler**（有定時通知需求時）
 8. 之後要做費用時，新增 `billing` context
 

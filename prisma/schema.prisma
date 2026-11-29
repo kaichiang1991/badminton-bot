@@ -10,9 +10,12 @@
 // - 週（WeekOf）存文字 "2026-W48"：週數補零，字串排序就是時間順序
 
 generator client {
-  provider        = "prisma-client"
-  output          = "../src/generated/prisma"
-  previewFeatures = ["partialIndexes"]
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  // 明確指定，不靠 Prisma 從 tsconfig 偵測：Dockerfile 在 npm ci（postinstall 的 generate）時
+  // 還沒有 tsconfig.json，偵測不到會產生 `.ts` 的 import，編譯後 dist 裡找不到檔案
+  importFileExtension = "js"
+  previewFeatures     = ["partialIndexes"]
 }
 
 datasource db {

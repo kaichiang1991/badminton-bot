@@ -1,5 +1,8 @@
 node_modules
 dist
+# Prisma client 在 image 裡由 npm ci 的 postinstall 產生，不要用本機那份蓋掉
+# （gcloud run deploy --source 依 .gitignore 也不會上傳它，這樣本機 build 才和 Cloud Build 一致）
+src/generated
 coverage
 .git
 .env
