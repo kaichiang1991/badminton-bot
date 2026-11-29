@@ -289,7 +289,7 @@ export class HandleIncomingMessageUseCase implements UseCase<
 
   private addSeasonMembersReply(result: SeasonMembersAddingOutcome): string {
     if (result.status === 'no-season') {
-      return '當前沒有季租';
+      return '目前沒有季租，請先用 /season 開季';
     }
 
     const addedMembers = this.resolveAddedMembers(result);
@@ -322,6 +322,6 @@ export class HandleIncomingMessageUseCase implements UseCase<
       return null;
     }
 
-    return `已經是成員：${result.alreadyMembers.join('、')}\``;
+    return `已經是成員：${result.alreadyMembers.join('、')}`;
   }
 }
