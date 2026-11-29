@@ -16,7 +16,10 @@ import {
 } from '../ports/attendance-registrar.js';
 import { MemberProfileFetcher } from '../ports/member-profile-fetcher.js';
 import type { LineCommand } from '../line-command.js';
-import { SeasonManager } from '../ports/season-manager.js';
+import {
+  SeasonManager,
+  SeasonMembersAddingOutcome,
+} from '../ports/season-manager.js';
 
 export const JOIN_GREETING =
   '大家好，我是羽球 bot 🏸' +
@@ -125,11 +128,13 @@ export class HandleIncomingMessageUseCase implements UseCase<
         return { lineUserId: userId, displayName };
       }),
     );
-    await this.seasonManager.addMembers({
+    const result = await this.seasonManager.addMembers({
       groupId: event.groupId,
       members,
       now: event.occurredAt,
     });
+
+    return this.addSeasonMembersReply(result);
   }
 
   private async register(
@@ -282,11 +287,18 @@ export class HandleIncomingMessageUseCase implements UseCase<
     }
   }
 
+  private addSeasonMembersReply(result: SeasonMembersAddingOutcome): string {
+    if (result.status === 'no-season') {
+      return '當前沒有季租';
+    }
+
+    return `已加入季租：${result.added.join('、')}`;
+  }
+
   // TODO: 呼叫 group context 的 use case 記錄群組
   private async onBotJoined(event: BotJoinedGroup): Promise<void> {
     await this.sender.reply(event.replyToken, JOIN_GREETING);
   }
-
   // TODO: 呼叫 group context 的 use case；leave 沒有 replyToken，不能回覆
   private async onBotLeft(_event: BotLeftGroup): Promise<void> {}
 }

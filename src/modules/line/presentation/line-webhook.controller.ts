@@ -16,7 +16,9 @@ import { toInboundEvents } from './line-webhook.mapper.js';
 export class LineWebhookController {
   private readonly logger = new Logger(LineWebhookController.name);
 
-  constructor(private readonly handleIncomingMessage: HandleIncomingMessageUseCase) {}
+  constructor(
+    private readonly handleIncomingMessage: HandleIncomingMessageUseCase,
+  ) {}
 
   /**
    * 處理完才回應：Cloud Run 以要求計費，回應後 CPU 會被限速，不能丟到背景做。
