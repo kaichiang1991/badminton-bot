@@ -16,6 +16,7 @@ import { CurrentSessionResolver } from './application/current-session-resolver.j
 import { OpenSeasonUseCase } from './application/open-season/open-season.use-case.js';
 import { AddSeasonMembersUseCase } from './application/add-season-members/add-season-members.use-case.js';
 import { PauseSessionUseCase } from './application/pause-session/pause-session.use-case.js';
+import { ResumeSessionUseCase } from './application/resume-session/resume-session.use-case.js';
 
 /**
  * 在這裡把 domain/ports 的 repository 綁到 infrastructure 的實作。
@@ -34,6 +35,7 @@ import { PauseSessionUseCase } from './application/pause-session/pause-session.u
     OpenSeasonUseCase,
     AddSeasonMembersUseCase,
     PauseSessionUseCase,
+    ResumeSessionUseCase,
     { provide: PlayerRepository, useValue: InMemoryPlayerRepository.empty() },
     { provide: SessionRepository, useValue: InMemorySessionRepository.empty() },
     { provide: SeasonRepository, useValue: InMemorySeasonRepository.empty() },
@@ -47,6 +49,7 @@ import { PauseSessionUseCase } from './application/pause-session/pause-session.u
     OpenSeasonUseCase,
     AddSeasonMembersUseCase,
     PauseSessionUseCase,
+    ResumeSessionUseCase,
   ],
 })
 export class AttendanceModule {}

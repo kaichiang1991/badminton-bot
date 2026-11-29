@@ -83,4 +83,35 @@ describe('PlaySchedule', () => {
   it('PLAY_SCHEDULE set to 3 by now', () => {
     expect(PLAY_SCHEDULE.playWeekDay).toBe(3);
   });
+
+  describe('playWeekOn', () => {
+    const schedule = PlaySchedule.weekly(3);
+
+    it('returns the week of a play day', () => {
+      expect(schedule.playWeekOn('2026-11-25')?.toString()).toBe('2026-W48');
+      expect(schedule.playWeekOn('2026-12-30')?.toString()).toBe('2026-W53');
+    });
+
+    it('returns null when the date is not a play day', () => {
+      expect(schedule.playWeekOn('2026-11-24')).toBeNull();
+      expect(schedule.playWeekOn('2026-11-26')).toBeNull();
+      expect(schedule.playWeekOn('2026-11-29')).toBeNull();
+    });
+
+    it('is the inverse of playDateOf', () => {
+      const week = schedule.playWeekOn('2027-01-06')!;
+
+      expect(schedule.playDateOf(week)).toBe('2027-01-06');
+    });
+
+    it('follows the weekday of the schedule', () => {
+      expect(PlaySchedule.weekly(7).playWeekOn('2026-11-29')?.toString()).toBe(
+        '2026-W48',
+      );
+    });
+
+    it('throws for an invalid date', () => {
+      expect(() => schedule.playWeekOn('not-a-date')).toThrow('Invalid date');
+    });
+  });
 });

@@ -20,6 +20,7 @@ import {
   SeasonManager,
   SeasonMembersAddingOutcome,
   SeasonPausingOutcome,
+  SeasonResumingOutcome,
 } from '../ports/season-manager.js';
 
 export const JOIN_GREETING =
@@ -33,7 +34,7 @@ export const JOIN_GREETING =
 
 export const MISSING_USER_ID_REPLY = '讀不到你的 LINE 帳號，請先加我為好友';
 
-/** 季外不能 `/add`、`/pause` */
+/** 季外不能 `/add`、`/pause`、`/resume` */
 export const NO_SEASON_REPLY = '目前沒有季租，請先用 /season 開季';
 
 /** 斜線指令參數不對時回的用法；新增斜線指令時這裡沒補會編譯失敗 */
@@ -44,6 +45,7 @@ export const USAGE_REPLIES: Record<
   season: '用法：/season 起始日 次數（1～30）\n例如：/season 2026/12/2 12',
   add: '用法：/add @成員（可以一次多人）\n' + '例如：/add @小明 @小華',
   pause: '用法：/pause 或 /pause 日期\n例如：/pause 2026/12/30',
+  resume: '用法：/resume 或 /resume 日期\n例如：/resume 2026/12/30',
 };
 
 /**
@@ -115,6 +117,8 @@ export class HandleIncomingMessageUseCase implements UseCase<
         return this.addSeasonMembers(command.mentionedUserIds, event);
       case 'pause':
         return this.pauseSession(command.date, event);
+      case 'resume':
+        return this.resumeSession(command.date, event);
       case 'invalid-usage':
         return USAGE_REPLIES[command.command];
       default: {
@@ -356,13 +360,51 @@ export class HandleIncomingMessageUseCase implements UseCase<
       case 'no-season':
         return NO_SEASON_REPLY;
       case 'not-a-play-day':
-        return `${this.formatPlayDate(outcome.date)} 不是打球日`;
+        return this.notPlayDayReply(outcome.date);
       case 'already-paused':
         return `${this.formatPlayDate(outcome.playDate)} 已經暫停了`;
       case 'outside-season':
         return `${this.formatPlayDate(outcome.playDate)} 不在這一季的期間內`;
       case 'already-played':
         return `${this.formatPlayDate(outcome.playDate)} 已經打過了，不能暫停`;
+    }
+  }
+
+  /** `/pause`、`/resume` 指定的日期不是打球日 */
+  private notPlayDayReply(date: string): string {
+    return `${this.formatPlayDate(date)} 不是打球日`;
+  }
+
+  /** `/resume`：參數跟 `/pause` 一樣，沒有 `date` 是恢復目前場次那週 */
+  private async resumeSession(
+    date: string | undefined,
+    event: TextMessageReceived,
+  ): Promise<string> {
+    const outcome = await this.seasonManager.resumeSession({
+      groupId: event.groupId,
+      date: date ?? null,
+      now: event.occurredAt,
+    });
+
+    return this.resumeSessionReply(outcome);
+  }
+
+  private resumeSessionReply(outcome: SeasonResumingOutcome): string {
+    switch (outcome.status) {
+      case 'resumed':
+        // 那週重新算次數，最後一場往前移回來
+        return (
+          `已恢復 ${this.formatPlayDate(outcome.playDate)}` +
+          `\n最後一場提前到 ${this.formatPlayDate(outcome.lastDate)}`
+        );
+      case 'no-season':
+        return NO_SEASON_REPLY;
+      case 'not-a-play-day':
+        return this.notPlayDayReply(outcome.date);
+      case 'not-paused':
+        return `${this.formatPlayDate(outcome.playDate)} 沒有暫停`;
+      case 'already-played':
+        return `${this.formatPlayDate(outcome.playDate)} 已經過了，不能恢復`;
     }
   }
 

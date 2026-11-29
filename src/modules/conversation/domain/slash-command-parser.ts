@@ -61,22 +61,25 @@ const parseAddSeasonMembers: ArgsParser = (_args, mentionedUserIds) => {
 };
 
 /**
- * `/pause`（目前場次那週）或 `/pause 2026/12/30`（指定的日期）。
+ * `/pause`、`/resume` 共用：沒有參數（目前場次那週）或一個日期（`/pause 2026/12/30`）。
  * 日期只驗格式與是否存在；是不是打球日、在不在季裡是 `attendance` 的事。
  */
-const parsePause: ArgsParser = (args) => {
-  if (args.length === 0) return { type: 'pause' };
-  if (args.length > 1) return null;
+const optionalDateParser =
+  (type: 'pause' | 'resume'): ArgsParser =>
+  (args) => {
+    if (args.length === 0) return { type };
+    if (args.length > 1) return null;
 
-  const date = parseDate(args[0]);
-  return date === null ? null : { type: 'pause', date };
-};
+    const date = parseDate(args[0]);
+    return date === null ? null : { type, date };
+  };
 
 /** 新增斜線指令 = `SlashCommandName` 加一個名字，這裡加一行 */
 const ARGS_PARSERS = {
   season: parseOpenSeason,
   add: parseAddSeasonMembers,
-  pause: parsePause,
+  pause: optionalDateParser('pause'),
+  resume: optionalDateParser('resume'),
 } satisfies Record<SlashCommandName, ArgsParser>;
 
 const isSlashCommandName = (name: string): name is SlashCommandName =>

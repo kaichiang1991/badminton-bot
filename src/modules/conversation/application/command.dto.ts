@@ -5,4 +5,8 @@ export type CommandDto =
   | { type: 'open-season'; startDate: string; count: number }
   | { type: 'add-season-members'; mentionedUserIds: string[] }
   | { type: 'pause'; date?: string }
-  | { type: 'invalid-usage'; command: 'season' | 'add' | 'pause' };
+  | { type: 'resume'; date?: string }
+  | {
+      type: 'invalid-usage';
+      command: 'season' | 'add' | 'pause' | 'resume';
+    };

@@ -5,11 +5,14 @@ import { OpenSeasonInput } from '../../attendance/application/open-season/open-s
 import { OpenSeasonUseCase } from '../../attendance/application/open-season/open-season.use-case.js';
 import { PauseSessionInput } from '../../attendance/application/pause-session/pause-session.input.js';
 import { PauseSessionUseCase } from '../../attendance/application/pause-session/pause-session.use-case.js';
+import { ResumeSessionInput } from '../../attendance/application/resume-session/resume-session.input.js';
+import { ResumeSessionUseCase } from '../../attendance/application/resume-session/resume-session.use-case.js';
 import {
   SeasonManager,
   SeasonMembersAddingOutcome,
   SeasonOpeningOutcome,
   SeasonPausingOutcome,
+  SeasonResumingOutcome,
 } from '../application/ports/season-manager.js';
 
 /** 參數與結果的形狀和 attendance 一樣，直接傳進 input factory、結果直接回傳 */
@@ -19,6 +22,7 @@ export class SeasonManagerAdapter extends SeasonManager {
     private readonly openSeasonUseCase: OpenSeasonUseCase,
     private readonly addSeasonMembersUseCase: AddSeasonMembersUseCase,
     private readonly pauseSessionUseCase: PauseSessionUseCase,
+    private readonly resumeSessionUseCase: ResumeSessionUseCase,
   ) {
     super();
   }
@@ -53,6 +57,19 @@ export class SeasonManagerAdapter extends SeasonManager {
       date === null
         ? PauseSessionInput.current({ groupId, now })
         : PauseSessionInput.onDate({ groupId, date, now }),
+    );
+  }
+
+  resumeSession(p: {
+    groupId: string;
+    date: string | null;
+    now: Date;
+  }): Promise<SeasonResumingOutcome> {
+    const { groupId, date, now } = p;
+    return this.resumeSessionUseCase.execute(
+      date === null
+        ? ResumeSessionInput.current({ groupId, now })
+        : ResumeSessionInput.onDate({ groupId, date, now }),
     );
   }
 }

@@ -412,4 +412,87 @@ describe('POST /webhook (e2e)', () => {
       expect(replies[4]).toBe(`${paused?.[1]} 這週暫停`);
     });
   });
+
+  /**
+   * 走真的 conversation + attendance（in-memory）：/resume 從解析、取消暫停到回覆。
+   * repository 跨 app 實例共用，每個情境用獨立的 groupId。
+   */
+  describe('/resume', () => {
+    const replyTexts = () =>
+      fetchMock.mock.calls.map(
+        ([, init]) =>
+          (
+            JSON.parse(init?.body as string) as {
+              messages: { text: string }[];
+            }
+          ).messages[0].text,
+      );
+
+    // 每次 fetch 給新的 Response（同一個 Response 的 body 只能讀一次）
+    beforeEach(() => {
+      fetchMock.mockImplementation(() =>
+        Promise.resolve(new Response('{}', { status: 200 })),
+      );
+    });
+
+    /** 季用固定的未來日期（2030/1/2 是週三，12 週到 2030/3/20），結果不受執行當天影響 */
+    it('resumes a paused play day of the season by its date', async () => {
+      const groupId = 'C-E2E-RESUME';
+
+      await post(
+        webhookBody(
+          groupText('/resume 2030/1/9', 'U1', groupId),
+          groupText('/season 2030/1/2 12', 'U2', groupId),
+          groupText('/resume 2030/1/9', 'U3', groupId),
+          groupText('/pause 2030/1/9', 'U4', groupId),
+          groupText('/resume 2030/1/9', 'U5', groupId),
+          groupText('/resume 2030/1/9', 'U6', groupId),
+          // 週四
+          groupText('/resume 2030/1/10', 'U7', groupId),
+          groupText('/resume abc', 'U8', groupId),
+        ),
+      ).expect(200);
+
+      const replies = replyTexts();
+      expect(replies).toHaveLength(8);
+      expect(replies[0]).toBe('目前沒有季租，請先用 /season 開季');
+      expect(replies[2]).toBe('2030/01/09 沒有暫停');
+      expect(replies[3]).toBe('已暫停 2030/01/09\n最後一場順延到 2030/03/27');
+      expect(replies[4]).toBe('已恢復 2030/01/09\n最後一場提前到 2030/03/20');
+      expect(replies[5]).toBe('2030/01/09 沒有暫停');
+      expect(replies[6]).toBe('2030/01/10 不是打球日');
+      expect(replies[7]).toBe(
+        '用法：/resume 或 /resume 日期\n例如：/resume 2026/12/30',
+      );
+    });
+
+    /**
+     * 季從今天（台北日期）開始：/pause 之後 +1 回「這週暫停」，/resume 之後 +1 照常報名，
+     * 而且暫停前已報名的人還在名單上。打球日依執行當天而定，只比對名單。
+     */
+    it('lets +1 register again after /resume and keeps the earlier roster', async () => {
+      const groupId = 'C-E2E-RESUME-NOW';
+      const today = new Date(Date.now() + 8 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10)
+        .replaceAll('-', '/');
+
+      await post(
+        webhookBody(
+          groupText(`/season ${today} 5`, 'U10', groupId),
+          groupText('+1 小明', 'U11', groupId),
+          groupText('/pause', 'U12', groupId),
+          groupText('+1 阿華', 'U13', groupId),
+          groupText('/resume', 'U14', groupId),
+          groupText('+1 阿華', 'U15', groupId),
+        ),
+      ).expect(200);
+
+      const replies = replyTexts();
+      expect(replies).toHaveLength(6);
+      expect(replies[3]).toMatch(/^\d{4}\/\d{2}\/\d{2} 這週暫停$/);
+      expect(replies[4]).toMatch(/^已恢復 \d{4}\/\d{2}\/\d{2}\n最後一場提前到 /);
+      expect(replies[5]).toMatch(/^\d{4}\/\d{2}\/\d{2}\n1\. 小明\n2\. 阿華$/);
+    });
+  });
 });

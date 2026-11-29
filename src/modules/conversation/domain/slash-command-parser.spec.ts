@@ -3,6 +3,7 @@ import { SlashCommandParser } from './slash-command-parser.js';
 const INVALID_SEASON = { type: 'invalid-usage', command: 'season' };
 const INVALID_ADD = { type: 'invalid-usage', command: 'add' };
 const INVALID_PAUSE = { type: 'invalid-usage', command: 'pause' };
+const INVALID_RESUME = { type: 'invalid-usage', command: 'resume' };
 
 describe('SlashCommandParser', () => {
   describe('isSlashCommand', () => {
@@ -272,6 +273,42 @@ describe('SlashCommandParser', () => {
 
     it('returns null when the name only starts with pause', () => {
       expect(SlashCommandParser.parse('/paused')).toBeNull();
+    });
+  });
+
+  // 參數規則跟 /pause 共用同一個 parser，這裡只確認有接上、type 沒有接錯
+  describe('/resume', () => {
+    it('parses without a date', () => {
+      expect(SlashCommandParser.parse('/resume')).toStrictEqual({
+        type: 'resume',
+      });
+    });
+
+    it('parses the date', () => {
+      expect(SlashCommandParser.parse('/resume 2026/12/30')).toStrictEqual({
+        type: 'resume',
+        date: '2026-12-30',
+      });
+    });
+
+    it('ignores the case of the name and accepts full-width characters', () => {
+      expect(
+        SlashCommandParser.parse('／Resume　２０２６／１２／３０'),
+      ).toStrictEqual({ type: 'resume', date: '2026-12-30' });
+    });
+
+    describe('invalid usage', () => {
+      it.each([
+        ['there are too many arguments', '/resume 2026/12/30 extra'],
+        ['the date is not a date', '/resume abc'],
+        ['the date does not exist', '/resume 2026/2/30'],
+      ])('when %s', (_, text) => {
+        expect(SlashCommandParser.parse(text)).toEqual(INVALID_RESUME);
+      });
+    });
+
+    it('returns null when the name only starts with resume', () => {
+      expect(SlashCommandParser.parse('/resumed')).toBeNull();
     });
   });
 });

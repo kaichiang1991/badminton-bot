@@ -256,6 +256,14 @@ describe('CommandParser', () => {
       });
     });
 
+    it('parses `/resume` with and without a date', () => {
+      expect(CommandParser.parse('/resume')).toEqual({ type: 'resume' });
+      expect(CommandParser.parse('/resume 2026/12/30')).toEqual({
+        type: 'resume',
+        date: '2026-12-30',
+      });
+    });
+
     it('returns null for an unknown slash command', () => {
       expect(CommandParser.parse('/unknown')).toBeNull();
     });

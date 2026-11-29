@@ -18,6 +18,7 @@ import {
   type SeasonMembersAddingOutcome,
   type SeasonOpeningOutcome,
   type SeasonPausingOutcome,
+  type SeasonResumingOutcome,
 } from '../ports/season-manager.js';
 
 class FakeProcessedEventStore extends ProcessedEventStore {
@@ -256,6 +257,26 @@ class FakeSeasonManager extends SeasonManager {
       },
     );
   }
+
+  /** `/resume` 的結果；沒設定就是恢復成功（沒給日期時用 2026-11-25） */
+  resumingOutcome: SeasonResumingOutcome | null = null;
+  readonly resumeCalls: { groupId: string; date: string | null; now: Date }[] =
+    [];
+
+  resumeSession(p: {
+    groupId: string;
+    date: string | null;
+    now: Date;
+  }): Promise<SeasonResumingOutcome> {
+    this.resumeCalls.push(p);
+    return Promise.resolve(
+      this.resumingOutcome ?? {
+        status: 'resumed',
+        playDate: p.date ?? '2026-11-25',
+        lastDate: '2027-02-17',
+      },
+    );
+  }
 }
 
 const base = {
@@ -305,6 +326,9 @@ describe('HandleIncomingMessageUseCase', () => {
       '/add': { type: 'invalid-usage', command: 'add' },
       '/pause abc': { type: 'invalid-usage', command: 'pause' },
       '/pause': { type: 'pause' },
+      '/resume abc': { type: 'invalid-usage', command: 'resume' },
+      '/resume': { type: 'resume' },
+      '/resume 2026/12/30': { type: 'resume', date: '2026-12-30' },
       '/pause 2026/12/30': { type: 'pause', date: '2026-12-30' },
       '/add @Kai @Amy': {
         type: 'add-season-members',
@@ -464,6 +488,97 @@ describe('HandleIncomingMessageUseCase', () => {
         },
       ]);
       expect(seasons.pauseCalls).toEqual([]);
+    });
+  });
+
+  describe('resume', () => {
+    it('replies with the usage of `/resume` without resuming', async () => {
+      await useCase.execute(text('/resume abc'));
+
+      expect(sender.replies).toEqual([
+        {
+          replyToken: 'RT1',
+          text: '用法：/resume 或 /resume 日期\n例如：/resume 2026/12/30',
+        },
+      ]);
+      expect(seasons.resumeCalls).toEqual([]);
+    });
+
+    it('resumes the current session when there is no date', async () => {
+      await useCase.execute(text('/resume'));
+
+      expect(seasons.resumeCalls).toEqual([
+        { groupId: 'C123', date: null, now: base.occurredAt },
+      ]);
+    });
+
+    it('resumes the given date', async () => {
+      await useCase.execute(text('/resume 2026/12/30'));
+
+      expect(seasons.resumeCalls).toEqual([
+        { groupId: 'C123', date: '2026-12-30', now: base.occurredAt },
+      ]);
+    });
+
+    it('replies with the resumed play date and the new last play date', async () => {
+      seasons.resumingOutcome = {
+        status: 'resumed',
+        playDate: '2026-12-30',
+        lastDate: '2027-02-17',
+      };
+
+      await useCase.execute(text('/resume'));
+
+      expect(sender.replies).toEqual([
+        {
+          replyToken: 'RT1',
+          text: '已恢復 2026/12/30\n最後一場提前到 2027/02/17',
+        },
+      ]);
+    });
+
+    it.each<[SeasonResumingOutcome, string]>([
+      [{ status: 'no-season' }, '目前沒有季租，請先用 /season 開季'],
+      [
+        { status: 'not-a-play-day', date: '2026-12-31' },
+        '2026/12/31 不是打球日',
+      ],
+      [{ status: 'not-paused', playDate: '2026-12-30' }, '2026/12/30 沒有暫停'],
+      [
+        { status: 'already-played', playDate: '2026-12-30' },
+        '2026/12/30 已經過了，不能恢復',
+      ],
+    ])('replies when the outcome is %o', async (outcome, expected) => {
+      seasons.resumingOutcome = outcome;
+
+      await useCase.execute(text('/resume 2026/12/30'));
+
+      expect(sender.replies).toEqual([{ replyToken: 'RT1', text: expected }]);
+    });
+
+    it('still works when the sender has no userId', async () => {
+      await useCase.execute(text('/resume', { userId: null }));
+
+      expect(seasons.resumeCalls).toHaveLength(1);
+      expect(sender.replies).toHaveLength(1);
+    });
+
+    it('does not pause, look up the LINE profile or touch attendance', async () => {
+      await useCase.execute(text('/resume'));
+
+      expect(seasons.pauseCalls).toEqual([]);
+      expect(seasons.openCalls).toEqual([]);
+      expect(seasons.addCalls).toEqual([]);
+      expect(profiles.calls).toEqual([]);
+      expect(attendance.selfCalls).toEqual([]);
+      expect(attendance.cancelSelfCalls).toEqual([]);
+    });
+
+    it('resumes only once when the event is redelivered', async () => {
+      await useCase.execute(text('/resume'));
+      await useCase.execute(text('/resume'));
+
+      expect(seasons.resumeCalls).toHaveLength(1);
     });
   });
 

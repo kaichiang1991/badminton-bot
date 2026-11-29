@@ -66,6 +66,21 @@ describe('ParseCommandUseCase', () => {
     });
   });
 
+  it('maps `/resume` with and without a date to dto', () => {
+    expect(useCase.execute(input('/resume'))).toStrictEqual({ type: 'resume' });
+    expect(useCase.execute(input('/resume 2026/12/30'))).toStrictEqual({
+      type: 'resume',
+      date: '2026-12-30',
+    });
+  });
+
+  it('maps invalid usage of `/resume` to dto', () => {
+    expect(useCase.execute(input('/resume abc'))).toStrictEqual({
+      type: 'invalid-usage',
+      command: 'resume',
+    });
+  });
+
   it('returns null when text is not a command', () => {
     expect(useCase.execute(input('hello'))).toBeNull();
   });

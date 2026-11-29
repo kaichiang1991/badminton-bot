@@ -11,6 +11,8 @@ import { OpenSeasonUseCase } from './application/open-season/open-season.use-cas
 import { OpenSeasonInput } from './application/open-season/open-season.input.js';
 import { PauseSessionUseCase } from './application/pause-session/pause-session.use-case.js';
 import { PauseSessionInput } from './application/pause-session/pause-session.input.js';
+import { ResumeSessionUseCase } from './application/resume-session/resume-session.use-case.js';
+import { ResumeSessionInput } from './application/resume-session/resume-session.input.js';
 import { SeasonRepository } from './domain/ports/season.repository.js';
 import { SessionRepository } from './domain/ports/session.repository.js';
 import { SessionId } from './domain/session-id.js';
@@ -143,5 +145,37 @@ describe('AttendanceModule', () => {
         RegisterAttendanceInput.proxy({ groupId, name: '小明', now }),
       ),
     ).resolves.toMatchObject({ status: 'paused', playDate: '2026-11-25' });
+  });
+
+  it('resolves ResumeSessionUseCase sharing the same season repository', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AttendanceModule],
+    }).compile();
+    // repository 是 useValue，跨測試共用，所以用獨立的 groupId
+    const groupId = 'G-RESUME';
+    const now = new Date('2026-11-25T04:00:00Z');
+
+    await moduleRef
+      .get(OpenSeasonUseCase)
+      .execute(OpenSeasonInput.of({ groupId, startDate: '2026-11-25', count: 3, now }));
+    await moduleRef
+      .get(PauseSessionUseCase)
+      .execute(PauseSessionInput.current({ groupId, now }));
+    const result = await moduleRef
+      .get(ResumeSessionUseCase)
+      .execute(ResumeSessionInput.current({ groupId, now }));
+
+    // resume 和 pause 拿到不同的 repository 實例時，這裡會是 no-season
+    expect(result).toEqual({
+      status: 'resumed',
+      playDate: '2026-11-25',
+      lastDate: '2026-12-09',
+    });
+    // 恢復後，那週的 +1 照常報名
+    await expect(
+      moduleRef.get(RegisterAttendanceUseCase).execute(
+        RegisterAttendanceInput.proxy({ groupId, name: '小明', now }),
+      ),
+    ).resolves.toMatchObject({ status: 'registered', playDate: '2026-11-25' });
   });
 });

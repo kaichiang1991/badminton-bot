@@ -29,7 +29,19 @@ export type SeasonPausingOutcome =
       playDate: string;
     };
 
-/** 季租管理（`/season`、`/add`、`/pause`，之後還有 `/resume`、`/detail`） */
+/**
+ * `/resume` 的結果。日期都是 `YYYY-MM-DD`。
+ * - `resumed`：`playDate` 是恢復的那一場，`lastDate` 是往前移之後季的最後一場
+ * - `no-season`、`not-a-play-day`：同 `/pause`
+ * - `not-paused`：那一場沒有被暫停；`already-played`：那一週已經過了
+ */
+export type SeasonResumingOutcome =
+  | { status: 'resumed'; playDate: string; lastDate: string }
+  | { status: 'no-season' }
+  | { status: 'not-a-play-day'; date: string }
+  | { status: 'not-paused' | 'already-played'; playDate: string };
+
+/** 季租管理（`/season`、`/add`、`/pause`、`/resume`，之後還有 `/detail`） */
 export abstract class SeasonManager {
   abstract openSeason(p: {
     groupId: string;
@@ -55,4 +67,11 @@ export abstract class SeasonManager {
     date: string | null;
     now: Date;
   }): Promise<SeasonPausingOutcome>;
+
+  /** 取消某一週的暫停。`date` 的意思同 `pauseSession` */
+  abstract resumeSession(p: {
+    groupId: string;
+    date: string | null;
+    now: Date;
+  }): Promise<SeasonResumingOutcome>;
 }

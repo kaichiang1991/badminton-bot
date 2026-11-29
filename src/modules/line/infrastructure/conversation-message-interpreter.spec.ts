@@ -65,6 +65,23 @@ describe('ConversationMessageInterpreter', () => {
     });
   });
 
+  it('maps resume with and without a date', () => {
+    expect(interpreter.interpret('/resume', [])).toStrictEqual({
+      type: 'resume',
+    });
+    expect(interpreter.interpret('/resume 2026/12/30', [])).toStrictEqual({
+      type: 'resume',
+      date: '2026-12-30',
+    });
+  });
+
+  it('maps invalid usage of `/resume`', () => {
+    expect(interpreter.interpret('/resume abc', [])).toStrictEqual({
+      type: 'invalid-usage',
+      command: 'resume',
+    });
+  });
+
   it('returns null when text is not a command', () => {
     expect(interpreter.interpret('hello', [])).toBeNull();
   });

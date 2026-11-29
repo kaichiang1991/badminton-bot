@@ -1,5 +1,6 @@
 import { AddSeasonMembersUseCase } from '../../attendance/application/add-season-members/add-season-members.use-case.js';
 import { PauseSessionUseCase } from '../../attendance/application/pause-session/pause-session.use-case.js';
+import { ResumeSessionUseCase } from '../../attendance/application/resume-session/resume-session.use-case.js';
 import { OpenSeasonUseCase } from '../../attendance/application/open-season/open-season.use-case.js';
 import { PlayerIdGenerator } from '../../attendance/application/ports/player-id-generator.js';
 import { SeasonIdGenerator } from '../../attendance/application/ports/season-id-generator.js';
@@ -34,7 +35,7 @@ describe('SeasonManagerAdapter', () => {
   let adapter: SeasonManagerAdapter;
 
   beforeEach(() => {
-    // 所有 use case 共用同一個 season repository，`/add`、`/pause` 才看得到 `/season` 開的季
+    // 所有 use case 共用同一個 season repository，`/add`、`/pause`、`/resume` 才看得到 `/season` 開的季
     const seasons = InMemorySeasonRepository.empty();
     adapter = new SeasonManagerAdapter(
       new OpenSeasonUseCase(seasons, new FixedSeasonIdGenerator()),
@@ -45,6 +46,7 @@ describe('SeasonManagerAdapter', () => {
         new FixedPlayerIdGenerator(),
       ),
       new PauseSessionUseCase(seasons),
+      new ResumeSessionUseCase(seasons),
     );
   });
 
@@ -228,6 +230,84 @@ describe('SeasonManagerAdapter', () => {
       // 一週後，第一場已經打過
       await expect(
         pause('2026-12-02', { now: new Date('2026-12-09T04:00:00Z') }),
+      ).resolves.toEqual({ status: 'already-played', playDate: '2026-12-02' });
+    });
+  });
+
+  describe('resumeSession', () => {
+    // 季從 2026-12-02 開始、共 12 週（最後一場 2027-02-17）；now 是第一場當天
+    const IN_SEASON = new Date('2026-12-02T04:00:00Z');
+
+    const params = (
+      date: string | null,
+      overrides: Partial<
+        Parameters<SeasonManagerAdapter['resumeSession']>[0]
+      > = {},
+    ) => ({ groupId: 'C123', date, now: IN_SEASON, ...overrides });
+
+    const pause = (date: string | null) => adapter.pauseSession(params(date));
+    const resume = (
+      date: string | null,
+      overrides: Parameters<typeof params>[1] = {},
+    ) => adapter.resumeSession(params(date, overrides));
+
+    it('resumes the current session when the date is null', async () => {
+      await open();
+      await pause(null);
+
+      await expect(resume(null)).resolves.toEqual({
+        status: 'resumed',
+        playDate: '2026-12-02',
+        lastDate: '2027-02-17',
+      });
+    });
+
+    it('resumes the given date', async () => {
+      await open();
+      await pause('2026-12-30');
+
+      await expect(resume('2026-12-30')).resolves.toEqual({
+        status: 'resumed',
+        playDate: '2026-12-30',
+        lastDate: '2027-02-17',
+      });
+    });
+
+    it('passes the date through', async () => {
+      await open();
+
+      // 2026-12-31 是週四
+      await expect(resume('2026-12-31')).resolves.toEqual({
+        status: 'not-a-play-day',
+        date: '2026-12-31',
+      });
+    });
+
+    it('reports not-paused when the week is not paused', async () => {
+      await open();
+
+      await expect(resume('2026-12-30')).resolves.toEqual({
+        status: 'not-paused',
+        playDate: '2026-12-30',
+      });
+    });
+
+    it('passes the group through', async () => {
+      await open();
+      await pause(null);
+
+      await expect(resume(null, { groupId: 'C999' })).resolves.toEqual({
+        status: 'no-season',
+      });
+    });
+
+    it('passes the time through', async () => {
+      await open();
+      await pause('2026-12-02');
+
+      // 一週後，暫停的那週已經過了
+      await expect(
+        resume('2026-12-02', { now: new Date('2026-12-09T04:00:00Z') }),
       ).resolves.toEqual({ status: 'already-played', playDate: '2026-12-02' });
     });
   });

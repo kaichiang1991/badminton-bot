@@ -6,11 +6,6 @@ import {
   CannotPauseError,
   CannotPauseReason,
 } from '../../domain/season-errors.js';
-import {
-  startOfTaipeiDay,
-  taipeiIsoWeekday,
-} from '../../domain/taipei-time.js';
-import { WeekOf } from '../../domain/week-of.js';
 import { PauseSessionInput } from './pause-session.input.js';
 import { PauseSessionResult } from './pause-session.result.js';
 
@@ -44,9 +39,10 @@ export class PauseSessionUseCase implements UseCase<
       return { status: 'no-season' };
     }
 
-    // 沒給日期就是目前場次那週
+    // 沒給日期就是目前場次那週；有給的話一定要是打球日，不像 `/season` 的起始日會往後找：
+    // 暫停錯一週的代價比較高，寧可請使用者重下
     const week =
-      input.date === null ? currentWeek : this.playWeekOf(input.date);
+      input.date === null ? currentWeek : PLAY_SCHEDULE.playWeekOn(input.date);
     if (week === null) {
       // 上面 date 是 null 時 week 一定有值，會走到這裡的 date 一定是字串
       return { status: 'not-a-play-day', date: input.date! };
@@ -69,16 +65,5 @@ export class PauseSessionUseCase implements UseCase<
       playDate,
       lastDate: PLAY_SCHEDULE.playDateOf(season.lastWeek),
     };
-  }
-
-  /**
-   * 日期所在的週；不是打球日回 `null`。
-   * 不像 `/season` 的起始日會往後找打球日：暫停錯一週的代價比較高，寧可請使用者重下。
-   */
-  private playWeekOf(date: string): WeekOf | null {
-    const day = startOfTaipeiDay(date);
-    return taipeiIsoWeekday(day) === PLAY_SCHEDULE.playWeekDay
-      ? WeekOf.containing(day)
-      : null;
   }
 }

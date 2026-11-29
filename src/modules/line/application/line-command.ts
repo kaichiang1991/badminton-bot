@@ -12,5 +12,7 @@ export type LineCommand =
   | { type: 'add-season-members'; mentionedUserIds: string[] }
   /** `/pause`：沒有 `date` 是目前場次那週；有的話是 `YYYY-MM-DD` */
   | { type: 'pause'; date?: string }
+  /** `/resume`：參數跟 `/pause` 一樣 */
+  | { type: 'resume'; date?: string }
   /** 斜線指令的參數不對，`command` 是哪一個指令（回覆它的用法） */
-  | { type: 'invalid-usage'; command: 'season' | 'add' | 'pause' };
+  | { type: 'invalid-usage'; command: 'season' | 'add' | 'pause' | 'resume' };
