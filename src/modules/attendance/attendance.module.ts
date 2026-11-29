@@ -8,7 +8,6 @@ import { UuidPlayerIdGenerator } from './infrastructure/uuid-player-id-generator
 import { CancelAttendanceUseCase } from './application/cancel-attendance/cancel-attendance.use-case.js';
 import { SeasonIdGenerator } from './application/ports/season-id-generator.js';
 import { SeasonRepository } from './domain/ports/season.repository.js';
-import { InMemorySeasonRepository } from './infrastructure/in-memory-season.repository.js';
 import { UuidSeasonIdGenerator } from './infrastructure/uuid-season-id-generator.js';
 import { CurrentSessionResolver } from './application/current-session-resolver.js';
 import { OpenSeasonUseCase } from './application/open-season/open-season.use-case.js';
@@ -19,6 +18,7 @@ import { RosterAssembler } from './application/roster-assembler.js';
 import { PrismaModule } from '../../shared/infrastructure/prisma/prisma.module.js';
 import { PrismaPlayerRepository } from './infrastructure/prisma-player.repository.js';
 import { PrismaSessionRepository } from './infrastructure/prisma-session.repository.js';
+import { PrismaSeasonRepository } from './infrastructure/prisma-season.repository.js';
 
 /**
  * 在這裡把 domain/ports 的 repository 綁到 infrastructure 的實作。
@@ -42,7 +42,7 @@ import { PrismaSessionRepository } from './infrastructure/prisma-session.reposit
     ResumeSessionUseCase,
     { provide: PlayerRepository, useClass: PrismaPlayerRepository },
     { provide: SessionRepository, useClass: PrismaSessionRepository },
-    { provide: SeasonRepository, useValue: InMemorySeasonRepository.empty() },
+    { provide: SeasonRepository, useClass: PrismaSeasonRepository },
     { provide: PlayerIdGenerator, useClass: UuidPlayerIdGenerator },
     { provide: SeasonIdGenerator, useClass: UuidSeasonIdGenerator },
   ],
