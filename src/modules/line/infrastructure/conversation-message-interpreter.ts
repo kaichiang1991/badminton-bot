@@ -10,14 +10,14 @@ export class ConversationMessageInterpreter extends MessageInterpreter {
     super();
   }
 
-  interpret(text: string, mentionedUserIds: string[] = []): LineCommand | null {
+  interpret(text: string, mentionedUserIds: string[]): LineCommand | null {
     const command = this.parseCommand.execute(
       ParseCommandInput.of(text, mentionedUserIds),
     );
     if (command === null) return null;
 
     if (command.type === 'add-season-members' && mentionedUserIds.length === 0)
-      return { type: 'invalid-usage', command: 'add-season-members' };
+      return { type: 'invalid-usage', command: 'add' };
 
     return command;
   }

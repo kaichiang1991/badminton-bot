@@ -6,5 +6,8 @@ import type { LineCommand } from '../line-command.js';
  * 用 abstract class 而非 interface：interface 編譯後消失，abstract class 可以直接當 Nest 的 DI token。
  */
 export abstract class MessageInterpreter {
-  abstract interpret(text: string): LineCommand | null;
+  abstract interpret(
+    text: string,
+    mentionedUserIds: string[],
+  ): LineCommand | null;
 }

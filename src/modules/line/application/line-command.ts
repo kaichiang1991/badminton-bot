@@ -11,4 +11,4 @@ export type LineCommand =
   | { type: 'open-season'; startDate: string; count: number }
   | { type: 'add-season-members'; mentionedUserIds: string[] }
   /** 斜線指令的參數不對，`command` 是哪一個指令（回覆它的用法） */
-  | { type: 'invalid-usage'; command: 'season' | 'add-season-members' };
+  | { type: 'invalid-usage'; command: 'season' | 'add' };

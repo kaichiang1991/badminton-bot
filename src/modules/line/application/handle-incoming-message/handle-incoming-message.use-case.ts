@@ -76,7 +76,10 @@ export class HandleIncomingMessageUseCase implements UseCase<
   }
 
   private async onTextMessage(event: TextMessageReceived): Promise<void> {
-    const command = this.messageInterpreter.interpret(event.text);
+    const command = this.messageInterpreter.interpret(
+      event.text,
+      event.mentionedUserIds,
+    );
     if (command) {
       await this.sender.reply(
         event.replyToken,
