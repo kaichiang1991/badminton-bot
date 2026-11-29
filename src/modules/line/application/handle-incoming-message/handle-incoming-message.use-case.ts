@@ -292,7 +292,10 @@ export class HandleIncomingMessageUseCase implements UseCase<
       return '當前沒有季租';
     }
 
-    return `已加入季租：${result.added.join('、')}`;
+    const addedMembers = this.resolveAddedMembers(result);
+    const alreadyMembers = this.resolveAlreadyMembers(result);
+
+    return [addedMembers, alreadyMembers].filter(Boolean).join('\n');
   }
 
   // TODO: 呼叫 group context 的 use case 記錄群組
@@ -301,4 +304,24 @@ export class HandleIncomingMessageUseCase implements UseCase<
   }
   // TODO: 呼叫 group context 的 use case；leave 沒有 replyToken，不能回覆
   private async onBotLeft(_event: BotLeftGroup): Promise<void> {}
+
+  private resolveAddedMembers(
+    result: Extract<SeasonMembersAddingOutcome, { status: 'added' }>,
+  ): string | null {
+    if (!result.added.length) {
+      return null;
+    }
+
+    return `已加入季租：${result.added.join('、')}`;
+  }
+
+  private resolveAlreadyMembers(
+    result: Extract<SeasonMembersAddingOutcome, { status: 'added' }>,
+  ): string | null {
+    if (!result.alreadyMembers.length) {
+      return null;
+    }
+
+    return `已經是成員：${result.alreadyMembers.join('、')}\``;
+  }
 }
