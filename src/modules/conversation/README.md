@@ -2,7 +2,7 @@
 
 解析群組訊息：判斷一則文字訊息是**日常指令**、**斜線指令**，還是**一般聊天（忽略）**。
 
-**狀態：實作中**（`+1` / `-1`、`ping`、`/season` 已完成並接到 `line`；`/add` 的解析已完成、`line` 還沒接；其餘見下方「進度」）
+**狀態：實作中**（`+1` / `-1`、`ping`、`/season`、`/add` 已完成並接到 `line`；其餘見下方「進度」）
 
 ## 職責
 
@@ -101,7 +101,7 @@
 3. `CommandParser`（已有 `+1` / `-1`，含全形與 `null` 案例；`ping` 不分大小寫、要完全相等；缺 `名單`）
 4. ~~application：`ParseCommandUseCase` + `CommandDto`，由 `ConversationModule` export~~
 5. ~~`line` 的 `HandleIncomingMessageUseCase` 改用它~~（`+1` / `-1`、`ping` 都已接上，`line` 不再寫死 `ping`）
-6. 斜線指令：~~`SlashCommandParser` 與 `/season`~~、~~`/add`（`ParseCommandInput.of(text, mentionedUserIds)`）~~；缺 `/pause`、`/resume`、`/detail`。`/add` 在 `line` 還沒接：`ConversationMessageInterpreter` 暫時把它轉成 `null`
+6. 斜線指令：~~`SlashCommandParser` 與 `/season`~~、~~`/add`（`ParseCommandInput.of(text, mentionedUserIds)`）~~（`line` 已接上）；缺 `/pause`、`/resume`、`/detail`
 
 （曾做過固定文字回覆的 `ReplyRule`，因為回覆全部是動態的而移除，見 git history。）
 

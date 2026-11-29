@@ -7,12 +7,13 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 - `ping`：回 `pong`
 - `+1` / `+1 小明`：**已接到 `attendance`**，真的記錄報名，回覆用報名結果組出來（見下方「`+1` 的流程」）；季租暫停的週回「這週暫停」
 - `-1` / `-1 小明`：**已接到 `attendance`**，真的取消報名，回覆用取消結果組出來（見下方「`-1` 的流程」）；季租暫停的週回「這週暫停」
-- 斜線指令參數不對（`invalid-usage`，例如 `/season abc`）：回該指令的用法（`USAGE_REPLIES`）
+- 斜線指令參數不對（`invalid-usage`，例如 `/season abc`、沒有 mention 到人的 `/add`）：回該指令的用法（`USAGE_REPLIES`）
 - `/season 2026/12/2 12`（`open-season`）：**已接到 `attendance`**，經 `SeasonManager` port 開季並回結果（見下方「`/season` 的流程」）
+- `/add @A @B`（`add-season-members`）：**已接到 `attendance`**，逐人查名字後經 `SeasonManager` port 加入季租並回結果（見下方「`/add` 的流程」）
 
 另有進群招呼（程式裡標了 `TODO`）。
 
-`+1`、`-1`、`/season` 目前只有單元測試與 e2e 驗證過，**還沒接測試用官方帳號實測**（`+1` 第一次會真的打群組成員 profile API）。
+`+1`、`-1`、`/season`、`/add` 目前只有單元測試與 e2e 驗證過，**還沒接測試用官方帳號實測**（`+1` 第一次、`/add` 遇到還沒有 Player 的人會真的打群組成員 profile API；mention 的 webhook 形狀也只照 LINE 文件寫，沒看過真的資料）。
 
 ## 職責
 
@@ -31,23 +32,23 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 | — | `line.module.ts` | 把 port 綁到實作；import `ConversationModule`、`AttendanceModule` |
 | presentation | `line-webhook.controller.ts` | `POST /webhook`，依序把事件交給 use case |
 | presentation | `line-signature.guard.ts` | 驗簽（`verifySignature` 純函式 + guard） |
-| presentation | `line-webhook.dto.ts` | LINE webhook body 的型別，只定義用得到的欄位 |
-| presentation | `line-webhook.mapper.ts` | `toInboundEvents()`：LINE JSON → `InboundEvent` |
-| application | `inbound-event.ts` | 內部事件：`text-message` / `bot-joined` / `bot-left` |
+| presentation | `line-webhook.dto.ts` | LINE webhook body 的型別，只定義用得到的欄位；文字訊息的 `mention.mentionees` 是 `LineUserMentionee`（`userId?`、`isSelf?`）或 `LineAllMentionee`（`@All`） |
+| presentation | `line-webhook.mapper.ts` | `toInboundEvents()`：LINE JSON → `InboundEvent`；mention 轉成 `mentionedUserIds`（見下方「mention」） |
+| application | `inbound-event.ts` | 內部事件：`text-message`（含 `mentionedUserIds`）/ `bot-joined` / `bot-left` |
 | application | `ports/message-sender.ts` | port：`reply(replyToken, text)` |
 | application | `ports/processed-event-store.ts` | port：`markIfNew(eventId)`，檢查與記錄必須是原子操作 |
-| application | `ports/message-interpreter.ts` | port：`interpret(text)` → `LineCommand \| null` |
+| application | `ports/message-interpreter.ts` | port：`interpret(text, mentionedUserIds)` → `LineCommand \| null` |
 | application | `line-command.ts` | line 自己的指令型別（不直接用 conversation 的 `CommandDto`） |
-| application | `handle-incoming-message/handle-incoming-message.use-case.ts` | 去重後分派，唯一協調其他 context 的地方（透過 port：`MessageInterpreter`、`AttendanceRegistrar`、`MemberProfileFetcher`） |
+| application | `handle-incoming-message/handle-incoming-message.use-case.ts` | 去重後分派，唯一協調其他 context 的地方（透過 port：`MessageInterpreter`、`AttendanceRegistrar`、`MemberProfileFetcher`、`SeasonManager`） |
 | infrastructure | `line-messaging.client.ts` | `MessageSender` 實作，直接用 `fetch` 打 reply API（不用 `@line/bot-sdk`） |
 | infrastructure | `in-memory-processed-event.store.ts` | `ProcessedEventStore` 實作，記最近 5,000 筆 |
-| infrastructure | `conversation-message-interpreter.ts` | `MessageInterpreter` 實作：呼叫 conversation 的 `ParseCommandUseCase`，回傳 `LineCommand`（形狀和 `CommandDto` 一樣時直接回傳，不一樣時才寫轉換） |
+| infrastructure | `conversation-message-interpreter.ts` | `MessageInterpreter` 實作：呼叫 conversation 的 `ParseCommandUseCase`，回傳 `LineCommand`（形狀和 `CommandDto` 一樣時直接回傳，不一樣時才寫轉換）；mention 的規則（沒人被 mention 是用法錯誤、去重）都在 conversation，這裡不重複判斷 |
 | application | `ports/attendance-registrar.ts` | port：`findPlayerName`、`registerSelf`、`registerProxy`（本人 / 代報），回傳 line 自己的 `RegistrationOutcome`（`registered` / `already-registered`、`playerName`、`position`、`playDate`、`roster`）；`cancelSelf`、`cancelProxy`，回傳 `CancellationOutcome`（`canceled` / `not-registered`、`playerName`（本人找不到 Player 時是 `null`）、`playDate`、`roster`）。兩種 outcome 都是用 `status` 分辨的 union，另有 `paused`（只有 `playDate`、`roster: []`，沒有名字） |
 | application | `ports/member-profile-fetcher.ts` | port：`fetchDisplayName(groupId, userId)`，取群組成員在 LINE 的名字 |
 | infrastructure | `attendance-registrar.adapter.ts` | `AttendanceRegistrar` 實作：呼叫 attendance 的 `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase`（參數與結果形狀一樣，直接把 `p` 傳進 input factory、結果直接回傳） |
 | infrastructure | `member-profile-fetcher.adapter.ts` | `MemberProfileFetcher` 實作：`GET /v2/bot/group/{groupId}/member/{userId}`（不算訊息額度）；非 2xx 丟 `LineApiError`，沒有 `displayName` 丟錯 |
-| application | `ports/season-manager.ts` | port：`openSeason({ groupId, startDate, count, now })`，回傳 line 自己的 `SeasonOpeningOutcome`（`opened` 帶 `firstDate`、`count`；或 `season-exists`）。之後 `/add`、`/pause`、`/resume`、`/detail` 也放這裡 |
-| infrastructure | `season-manager.adapter.ts` | `SeasonManager` 實作：呼叫 attendance 的 `OpenSeasonUseCase`（參數與結果形狀一樣，直接轉傳） |
+| application | `ports/season-manager.ts` | port：`openSeason({ groupId, startDate, count, now })`，回傳 line 自己的 `SeasonOpeningOutcome`（`opened` 帶 `firstDate`、`count`；或 `season-exists`）；`addMembers({ groupId, members, now })`，`members` 是 `{ lineUserId, displayName }[]`，回傳 `SeasonMembersAddingOutcome`（`added` 帶 `added`、`alreadyMembers` 兩份名字清單；或 `no-season`）。之後 `/pause`、`/resume`、`/detail` 也放這裡 |
+| infrastructure | `season-manager.adapter.ts` | `SeasonManager` 實作：呼叫 attendance 的 `OpenSeasonUseCase`、`AddSeasonMembersUseCase`（參數與結果形狀一樣，直接轉傳） |
 
 port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，abstract class 可以直接當 Nest 的 DI token。
 
@@ -61,6 +62,17 @@ port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，ab
 - 不認得的事件類型（`follow`、`memberJoined`…），需要時再加
 
 群組訊息的 `userId` 在使用者沒同意時不存在，轉成 `null`；本人 `+1` / `-1` 遇到時回 `MISSING_USER_ID_REPLY`，不報名也不取消（代報不受影響）。
+
+## mention
+
+文字訊息裡的 mention 由 mapper 的 `toMentionedUserIds` 轉成 `TextMessageReceived.mentionedUserIds`（userId 陣列，照 mention 的順序；沒有 mention 是空陣列）。只留「mention 到某個人」：
+
+- `type: 'all'`（`@All`）：濾掉，沒有 userId
+- `isSelf: true`（mention 到 bot 自己）：濾掉。用 webhook 給的 `isSelf` 判斷，不必另外查 bot 的 userId
+- 沒有 `userId`（那個人沒同意提供個人資料）：濾掉
+- 同一個人被 mention 兩次：**不去重**，mapper 只轉形狀；去重在 `conversation`
+
+`index` / `length`（`@名字` 在文字裡的位置）目前沒有用到。
 
 ## `+1` 的流程
 
@@ -131,6 +143,40 @@ port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，ab
     日期和次數用結果裡的 `firstDate`、`count`，不是指令的參數：起始日不是打球日時，第一場會往後移到打球日。日期格式跟其他回覆共用 `formatPlayDate`。不列最後一場（要看用 `/detail`）。
   - `season-exists`：`當前季租未結束`。這個群組已經有目前這一季（進行中或還沒開始），已有一季不是錯誤，不用 try/catch。
 
+## `/add` 的流程
+
+`HandleIncomingMessageUseCase.addSeasonMembers`，`now` 一樣用 `event.occurredAt`：
+
+```
+mapper：mention → mentionedUserIds（濾掉 bot 自己、@All、沒有 userId 的）
+→ MessageInterpreter.interpret(text, mentionedUserIds)
+   ├─ 沒有人被 mention → invalid-usage{add} → 回 USAGE_REPLIES.add，結束
+   └─ add-season-members{mentionedUserIds}（已去重）
+      → 逐人 findDisplayName
+          ├─ findPlayerName 找得到 → 用存好的名字
+          └─ 找不到 → MemberProfileFetcher.fetchDisplayName；失敗 → 略過這個人
+      ├─ 一個人都查不到 → 回「查不到資料：N 人」，不呼叫 attendance
+      └─ SeasonManager.addMembers → 組回覆
+```
+
+- 加的是**被 mention 的人**，不是發訊息的人：不需要發訊息的人的 `userId`，群組裡任何人都能下。
+- 跟 `+1` 一樣先 `findPlayerName` 再打 profile API：已經有 Player 的人不用額外的網路呼叫。
+- **profile API 失敗只略過那一個人**（跟本人 `+1` 不同，`+1` 是整個指令沒有回覆）：`findDisplayName` 只接 `fetchDisplayName` 的錯誤；`findPlayerName` 失敗是我們自己的問題，照樣往外丟。
+- 逐人查名字是 `Promise.all`，並行打 profile API；傳給 `addMembers` 的順序仍然照 mention 的順序。
+- 回覆由 `addSeasonMembersReply` 組出來，三種人各一行，沒有的那一行不顯示：
+
+  ```
+  已加入季租：小明、阿華
+  已經是成員：小美
+  查不到資料：1 人
+  ```
+
+  - 名字用 `SeasonMembersAddingOutcome` 回來的（`attendance` 存的名字），不是傳進去的；同一次 `/add` 的人彼此不保證順序。
+  - 查不到 profile 的人手上只有 userId，沒有名字可列，只回人數。
+  - `no-season`：只回 `目前沒有季租，請先用 /season 開季`，不另外列查不到的人數。
+  - 已是成員不是錯誤，不用 try/catch（`attendance` 已經把 `AlreadySeasonMemberError` 轉成結果）。
+- 目前場次已開時，新加入的人也會被報名進去（`attendance` 處理）；`/add` 的回覆不列名單。
+
 ## 設計決定
 
 - **處理完才回應**：Cloud Run 以要求計費，回應送出後 CPU 會被限速，不能先回 200 再在背景處理。reply 只是一個 HTTP 呼叫，夠快。
@@ -145,6 +191,6 @@ port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，ab
 |---|---|---|
 | `bot-joined` | 回招呼語 | `group` 的 use case |
 | `bot-left` | 不做事（沒有 replyToken） | `group` 的 use case |
-| `text-message` | 經 `MessageInterpreter` 解析：`ping` 回 `pong`；`+1` / `-1` 交給 `attendance` 報名 / 取消並回結果；不是指令就忽略 | `名單` 也交給 `attendance` 並組回覆 |
+| `text-message` | 經 `MessageInterpreter` 解析：`ping` 回 `pong`；`+1` / `-1` 交給 `attendance` 報名 / 取消並回結果；`/season`、`/add` 交給 `attendance` 開季 / 加成員並回結果；不是指令就忽略 | `名單` 也交給 `attendance` 並組回覆 |
 
 完整流程見 `docs/domain.md` §6。

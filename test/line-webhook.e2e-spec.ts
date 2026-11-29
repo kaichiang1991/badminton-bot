@@ -25,6 +25,37 @@ function groupText(text: string, webhookEventId = 'EVT1', groupId = 'C123') {
   };
 }
 
+/** LINE webhook 裡 mention 的對象；`index` / `length` 程式用不到，給固定值 */
+type Mentionee =
+  | { type: 'user'; userId?: string; isSelf?: boolean }
+  | { type: 'all' };
+
+/** 帶 mention 的群組文字訊息（`/add @Kai`） */
+function groupTextMentioning(
+  text: string,
+  mentionees: Mentionee[],
+  webhookEventId: string,
+  groupId: string,
+) {
+  const event = groupText(text, webhookEventId, groupId);
+  return {
+    ...event,
+    message: {
+      ...event.message,
+      mention: {
+        mentionees: mentionees.map((mentionee) => ({
+          index: 5,
+          length: 4,
+          ...mentionee,
+        })),
+      },
+    },
+  };
+}
+
+const LINE_PROFILE_URL = (groupId: string, userId: string) =>
+  `https://api.line.me/v2/bot/group/${groupId}/member/${userId}`;
+
 function webhookBody(...events: unknown[]): string {
   return JSON.stringify({ destination: 'Ubot', events });
 }
@@ -172,6 +203,115 @@ describe('POST /webhook (e2e)', () => {
           text: '用法：/season 起始日 次數（1～30）\n例如：/season 2026/12/2 12',
         },
       ],
+    });
+  });
+
+  /**
+   * 走真的 conversation + attendance（in-memory）：/add 從 webhook 的 mention、查 LINE profile、
+   * 加入季租到回覆。fetch 依網址分開回應：profile API 回 displayName（U-GONE 回 404），其餘是 reply。
+   * 季用固定的未來日期：還沒開始的季也算「目前這一季」，結果不受執行當天影響；
+   * 這週的場次沒有開，所以 /add 不會動到名單。repository 跨 app 實例共用，用獨立的 groupId。
+   */
+  describe('/add', () => {
+    const groupId = 'C-E2E-ADD';
+    const PROFILES: Record<string, string> = { 'U-KAI': 'Kai', 'U-AMY': 'Amy' };
+
+    const KAI: Mentionee = { type: 'user', userId: 'U-KAI' };
+    const AMY: Mentionee = { type: 'user', userId: 'U-AMY' };
+    const GONE: Mentionee = { type: 'user', userId: 'U-GONE' };
+    const BOT: Mentionee = { type: 'user', userId: 'Ubot', isSelf: true };
+    const ALL: Mentionee = { type: 'all' };
+
+    const urlsOf = () => fetchMock.mock.calls.map(([url]) => String(url));
+
+    /** 只看 reply API 的呼叫（profile API 的呼叫不算），依序的回覆文字 */
+    const replyTexts = () =>
+      fetchMock.mock.calls
+        .filter(([url]) => url === LINE_REPLY_URL)
+        .map(
+          ([, init]) =>
+            (
+              JSON.parse(init?.body as string) as {
+                messages: { text: string }[];
+              }
+            ).messages[0].text,
+        );
+
+    beforeEach(() => {
+      fetchMock.mockImplementation((input) => {
+        const url = String(input);
+        const userId = url.startsWith(LINE_PROFILE_URL(groupId, ''))
+          ? url.slice(LINE_PROFILE_URL(groupId, '').length)
+          : null;
+
+        if (userId === null) {
+          return Promise.resolve(new Response('{}', { status: 200 }));
+        }
+        const displayName = PROFILES[userId];
+        return Promise.resolve(
+          displayName === undefined
+            ? new Response('{"message":"Not found"}', { status: 404 })
+            : new Response(JSON.stringify({ displayName }), { status: 200 }),
+        );
+      });
+    });
+
+    it('adds the mentioned users to the season', async () => {
+      await post(
+        webhookBody(
+          // 還沒開季
+          groupTextMentioning('/add @Kai', [KAI], 'A1', groupId),
+          groupText('/season 2030/1/2 12', 'A2', groupId),
+          // bot 自己、@All 被濾掉；U-GONE 查不到 profile，只略過他
+          groupTextMentioning(
+            '/add @Kai @Amy @Gone @bot @All',
+            [KAI, AMY, GONE, BOT, ALL],
+            'A3',
+            groupId,
+          ),
+          // Kai 已經是成員，也已經有 Player（不再查 profile）
+          groupTextMentioning('/add @Kai', [KAI], 'A4', groupId),
+        ),
+      ).expect(200);
+
+      const replies = replyTexts();
+      expect(replies).toHaveLength(4);
+      expect(replies[0]).toBe('目前沒有季租，請先用 /season 開季');
+      expect(replies[1]).toBe('季租已開\n2030/01/02開始，共12週');
+      // 同一次 /add 的人彼此不保證順序
+      expect(replies[2]).toMatch(
+        /^已加入季租：(Kai、Amy|Amy、Kai)\n查不到資料：1 人$/,
+      );
+      expect(replies[3]).toBe('已經是成員：Kai');
+
+      const urls = urlsOf();
+      // A1、A3 各查一次；A4 時 Kai 已有 Player，不打 profile API
+      expect(
+        urls.filter((url) => url === LINE_PROFILE_URL(groupId, 'U-KAI')),
+      ).toHaveLength(2);
+      // bot 自己不會被拿去查 profile
+      expect(urls).not.toContain(LINE_PROFILE_URL(groupId, 'Ubot'));
+    });
+
+    it('replies with the usage when nobody is mentioned', async () => {
+      await post(webhookBody(groupText('/add 小明', 'A5', groupId))).expect(200);
+
+      expect(replyTexts()).toEqual([
+        '用法：/add @成員（可以一次多人）\n例如：/add @小明 @小華',
+      ]);
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it('replies with the usage when only the bot and @All are mentioned', async () => {
+      await post(
+        webhookBody(
+          groupTextMentioning('/add @bot @All', [BOT, ALL], 'A6', groupId),
+        ),
+      ).expect(200);
+
+      expect(replyTexts()).toEqual([
+        '用法：/add @成員（可以一次多人）\n例如：/add @小明 @小華',
+      ]);
     });
   });
 });
