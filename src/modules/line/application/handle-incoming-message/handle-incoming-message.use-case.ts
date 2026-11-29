@@ -103,6 +103,8 @@ export class HandleIncomingMessageUseCase implements UseCase<
         return 'pong';
       case 'open-season':
         return this.openSeason(command.startDate, command.count, event);
+      case 'add-season-members':
+        return this.addSeasonMembers(command.mentionedUserIds, event);
       case 'invalid-usage':
         return USAGE_REPLIES[command.command];
       default: {
@@ -110,6 +112,24 @@ export class HandleIncomingMessageUseCase implements UseCase<
         throw new Error(`Unhandled command: ${JSON.stringify(unhandled)}`);
       }
     }
+  }
+  async addSeasonMembers(
+    mentionedUserIds: string[],
+    event: TextMessageReceived,
+  ) {
+    const members = await Promise.all(
+      mentionedUserIds.map(async (userId) => {
+        const displayName =
+          (await this.attendance.findPlayerName(event.groupId, userId)) ??
+          (await this.profiles.fetchDisplayName(event.groupId, userId));
+        return { lineUserId: userId, displayName };
+      }),
+    );
+    await this.seasonManager.addMembers({
+      groupId: event.groupId,
+      members,
+      now: event.occurredAt,
+    });
   }
 
   private async register(
