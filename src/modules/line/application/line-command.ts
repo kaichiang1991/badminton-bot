@@ -10,5 +10,7 @@ export type LineCommand =
   /** `/season`：`startDate` 是 `YYYY-MM-DD`，`count` 是 1～30 的整數 */
   | { type: 'open-season'; startDate: string; count: number }
   | { type: 'add-season-members'; mentionedUserIds: string[] }
+  /** `/pause`：沒有 `date` 是目前場次那週；有的話是 `YYYY-MM-DD` */
+  | { type: 'pause'; date?: string }
   /** 斜線指令的參數不對，`command` 是哪一個指令（回覆它的用法） */
-  | { type: 'invalid-usage'; command: 'season' | 'add' };
+  | { type: 'invalid-usage'; command: 'season' | 'add' | 'pause' };

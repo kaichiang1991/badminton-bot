@@ -17,6 +17,7 @@ import {
   SeasonManager,
   type SeasonMembersAddingOutcome,
   type SeasonOpeningOutcome,
+  type SeasonPausingOutcome,
 } from '../ports/season-manager.js';
 
 class FakeProcessedEventStore extends ProcessedEventStore {
@@ -235,6 +236,26 @@ class FakeSeasonManager extends SeasonManager {
       },
     );
   }
+
+  /** `/pause` 的結果；沒設定就是暫停成功（沒給日期時用 2026-11-25） */
+  pausingOutcome: SeasonPausingOutcome | null = null;
+  readonly pauseCalls: { groupId: string; date: string | null; now: Date }[] =
+    [];
+
+  pauseSession(p: {
+    groupId: string;
+    date: string | null;
+    now: Date;
+  }): Promise<SeasonPausingOutcome> {
+    this.pauseCalls.push(p);
+    return Promise.resolve(
+      this.pausingOutcome ?? {
+        status: 'paused',
+        playDate: p.date ?? '2026-11-25',
+        lastDate: '2027-02-24',
+      },
+    );
+  }
 }
 
 const base = {
@@ -282,6 +303,9 @@ describe('HandleIncomingMessageUseCase', () => {
       ping: { type: 'ping' },
       '/season abc': { type: 'invalid-usage', command: 'season' },
       '/add': { type: 'invalid-usage', command: 'add' },
+      '/pause abc': { type: 'invalid-usage', command: 'pause' },
+      '/pause': { type: 'pause' },
+      '/pause 2026/12/30': { type: 'pause', date: '2026-12-30' },
       '/add @Kai @Amy': {
         type: 'add-season-members',
         mentionedUserIds: ['U1', 'U2'],
@@ -428,6 +452,119 @@ describe('HandleIncomingMessageUseCase', () => {
 
       expect(seasons.addCalls).toEqual([]);
       expect(profiles.calls).toEqual([]);
+    });
+
+    it('replies with the usage of `/pause` without pausing', async () => {
+      await useCase.execute(text('/pause abc'));
+
+      expect(sender.replies).toEqual([
+        {
+          replyToken: 'RT1',
+          text: '用法：/pause 或 /pause 日期\n例如：/pause 2026/12/30',
+        },
+      ]);
+      expect(seasons.pauseCalls).toEqual([]);
+    });
+  });
+
+  describe('pause', () => {
+    const replyText = () => sender.replies[0]?.text;
+
+    it('pauses the current session when there is no date', async () => {
+      await useCase.execute(text('/pause'));
+
+      expect(seasons.pauseCalls).toEqual([
+        { groupId: 'C123', date: null, now: base.occurredAt },
+      ]);
+    });
+
+    it('pauses the given date', async () => {
+      await useCase.execute(text('/pause 2026/12/30'));
+
+      expect(seasons.pauseCalls).toEqual([
+        { groupId: 'C123', date: '2026-12-30', now: base.occurredAt },
+      ]);
+    });
+
+    it('replies with the paused play date and the new last play date', async () => {
+      seasons.pausingOutcome = {
+        status: 'paused',
+        playDate: '2026-12-30',
+        lastDate: '2027-03-03',
+      };
+
+      await useCase.execute(text('/pause'));
+
+      expect(sender.replies).toEqual([
+        {
+          replyToken: 'RT1',
+          text: '已暫停 2026/12/30\n最後一場順延到 2027/03/03',
+        },
+      ]);
+    });
+
+    it('replies with the play date from the outcome, not the command', async () => {
+      seasons.pausingOutcome = {
+        status: 'paused',
+        playDate: '2026-11-25',
+        lastDate: '2027-02-24',
+      };
+
+      await useCase.execute(text('/pause 2026/12/30'));
+
+      expect(replyText()).toBe('已暫停 2026/11/25\n最後一場順延到 2027/02/24');
+    });
+
+    it.each<[SeasonPausingOutcome, string]>([
+      [{ status: 'no-season' }, '目前沒有季租，請先用 /season 開季'],
+      [
+        { status: 'not-a-play-day', date: '2026-12-31' },
+        '2026/12/31 不是打球日',
+      ],
+      [
+        { status: 'already-paused', playDate: '2026-12-30' },
+        '2026/12/30 已經暫停了',
+      ],
+      [
+        { status: 'outside-season', playDate: '2026-12-30' },
+        '2026/12/30 不在這一季的期間內',
+      ],
+      [
+        { status: 'already-played', playDate: '2026-12-30' },
+        '2026/12/30 已經打過了，不能暫停',
+      ],
+    ])('replies when the outcome is %o', async (outcome, expected) => {
+      seasons.pausingOutcome = outcome;
+
+      await useCase.execute(text('/pause 2026/12/30'));
+
+      expect(sender.replies).toEqual([{ replyToken: 'RT1', text: expected }]);
+    });
+
+    it('still works when the sender has no userId', async () => {
+      await useCase.execute(text('/pause', { userId: null }));
+
+      expect(seasons.pauseCalls).toHaveLength(1);
+      expect(sender.replies).toHaveLength(1);
+    });
+
+    it('does not look up the LINE profile or touch attendance', async () => {
+      await useCase.execute(text('/pause'));
+
+      expect(profiles.calls).toEqual([]);
+      expect(attendance.selfCalls).toEqual([]);
+      expect(attendance.proxyCalls).toEqual([]);
+      expect(attendance.cancelSelfCalls).toEqual([]);
+      expect(attendance.cancelProxyCalls).toEqual([]);
+      expect(seasons.openCalls).toEqual([]);
+      expect(seasons.addCalls).toEqual([]);
+    });
+
+    it('pauses only once when the event is redelivered', async () => {
+      await useCase.execute(text('/pause'));
+      await useCase.execute(text('/pause'));
+
+      expect(seasons.pauseCalls).toHaveLength(1);
     });
   });
 

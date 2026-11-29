@@ -2,6 +2,7 @@ import { SlashCommandParser } from './slash-command-parser.js';
 
 const INVALID_SEASON = { type: 'invalid-usage', command: 'season' };
 const INVALID_ADD = { type: 'invalid-usage', command: 'add' };
+const INVALID_PAUSE = { type: 'invalid-usage', command: 'pause' };
 
 describe('SlashCommandParser', () => {
   describe('isSlashCommand', () => {
@@ -207,6 +208,70 @@ describe('SlashCommandParser', () => {
         startDate: '2026-12-02',
         count: 12,
       });
+    });
+  });
+
+  describe('/pause', () => {
+    it('parses without a date', () => {
+      expect(SlashCommandParser.parse('/pause')).toStrictEqual({
+        type: 'pause',
+      });
+    });
+
+    it('parses the date', () => {
+      expect(SlashCommandParser.parse('/pause 2026/12/30')).toStrictEqual({
+        type: 'pause',
+        date: '2026-12-30',
+      });
+    });
+
+    it('accepts a date without zero padding', () => {
+      expect(SlashCommandParser.parse('/pause 2027/1/6')).toStrictEqual({
+        type: 'pause',
+        date: '2027-01-06',
+      });
+    });
+
+    it('does not check whether the date is a play day', () => {
+      // 2026/12/31 是週四；是不是打球日由 attendance 判斷
+      expect(SlashCommandParser.parse('/pause 2026/12/31')).toStrictEqual({
+        type: 'pause',
+        date: '2026-12-31',
+      });
+    });
+
+    it('ignores the case of the name and surrounding whitespace', () => {
+      expect(SlashCommandParser.parse('  /Pause   2026/12/30  ')).toStrictEqual(
+        { type: 'pause', date: '2026-12-30' },
+      );
+    });
+
+    it('accepts full-width slash and digits', () => {
+      expect(
+        SlashCommandParser.parse('／pause　２０２６／１２／３０'),
+      ).toStrictEqual({ type: 'pause', date: '2026-12-30' });
+    });
+
+    it('ignores mentions', () => {
+      expect(SlashCommandParser.parse('/pause', ['U1'])).toStrictEqual({
+        type: 'pause',
+      });
+    });
+
+    describe('invalid usage', () => {
+      it.each([
+        ['there are too many arguments', '/pause 2026/12/30 extra'],
+        ['the date is not a date', '/pause abc'],
+        ['the date uses dashes', '/pause 2026-12-30'],
+        ['the date has no year', '/pause 12/30'],
+        ['the date does not exist', '/pause 2026/2/30'],
+      ])('when %s', (_, text) => {
+        expect(SlashCommandParser.parse(text)).toEqual(INVALID_PAUSE);
+      });
+    });
+
+    it('returns null when the name only starts with pause', () => {
+      expect(SlashCommandParser.parse('/paused')).toBeNull();
     });
   });
 });

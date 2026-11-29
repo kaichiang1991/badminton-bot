@@ -19,6 +19,7 @@ import type { LineCommand } from '../line-command.js';
 import {
   SeasonManager,
   SeasonMembersAddingOutcome,
+  SeasonPausingOutcome,
 } from '../ports/season-manager.js';
 
 export const JOIN_GREETING =
@@ -32,6 +33,9 @@ export const JOIN_GREETING =
 
 export const MISSING_USER_ID_REPLY = '讀不到你的 LINE 帳號，請先加我為好友';
 
+/** 季外不能 `/add`、`/pause` */
+export const NO_SEASON_REPLY = '目前沒有季租，請先用 /season 開季';
+
 /** 斜線指令參數不對時回的用法；新增斜線指令時這裡沒補會編譯失敗 */
 export const USAGE_REPLIES: Record<
   Extract<LineCommand, { type: 'invalid-usage' }>['command'],
@@ -39,6 +43,7 @@ export const USAGE_REPLIES: Record<
 > = {
   season: '用法：/season 起始日 次數（1～30）\n例如：/season 2026/12/2 12',
   add: '用法：/add @成員（可以一次多人）\n' + '例如：/add @小明 @小華',
+  pause: '用法：/pause 或 /pause 日期\n例如：/pause 2026/12/30',
 };
 
 /**
@@ -108,6 +113,8 @@ export class HandleIncomingMessageUseCase implements UseCase<
         return this.openSeason(command.startDate, command.count, event);
       case 'add-season-members':
         return this.addSeasonMembers(command.mentionedUserIds, event);
+      case 'pause':
+        return this.pauseSession(command.date, event);
       case 'invalid-usage':
         return USAGE_REPLIES[command.command];
       default: {
@@ -324,13 +331,48 @@ export class HandleIncomingMessageUseCase implements UseCase<
     }
   }
 
+  /** `/pause`：沒有 `date` 是暫停目前場次那週。不需要 userId，群組裡任何人都能下 */
+  private async pauseSession(
+    date: string | undefined,
+    event: TextMessageReceived,
+  ): Promise<string> {
+    const outcome = await this.seasonManager.pauseSession({
+      groupId: event.groupId,
+      date: date ?? null,
+      now: event.occurredAt,
+    });
+
+    return this.pauseSessionReply(outcome);
+  }
+
+  private pauseSessionReply(outcome: SeasonPausingOutcome): string {
+    switch (outcome.status) {
+      case 'paused':
+        // 暫停的週不算次數，所以順便告訴大家最後一場延到哪一天
+        return (
+          `已暫停 ${this.formatPlayDate(outcome.playDate)}` +
+          `\n最後一場順延到 ${this.formatPlayDate(outcome.lastDate)}`
+        );
+      case 'no-season':
+        return NO_SEASON_REPLY;
+      case 'not-a-play-day':
+        return `${this.formatPlayDate(outcome.date)} 不是打球日`;
+      case 'already-paused':
+        return `${this.formatPlayDate(outcome.playDate)} 已經暫停了`;
+      case 'outside-season':
+        return `${this.formatPlayDate(outcome.playDate)} 不在這一季的期間內`;
+      case 'already-played':
+        return `${this.formatPlayDate(outcome.playDate)} 已經打過了，不能暫停`;
+    }
+  }
+
   /** 三種人各一行（加入的、已是成員的、查不到的），沒有的那一行不顯示 */
   private addSeasonMembersReply(
     result: SeasonMembersAddingOutcome,
     notFoundCount: number,
   ): string {
     if (result.status === 'no-season') {
-      return '目前沒有季租，請先用 /season 開季';
+      return NO_SEASON_REPLY;
     }
 
     const addedMembers = this.resolveAddedMembers(result);

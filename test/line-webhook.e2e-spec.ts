@@ -320,4 +320,96 @@ describe('POST /webhook (e2e)', () => {
       ]);
     });
   });
+
+  /**
+   * 走真的 conversation + attendance（in-memory）：/pause 從解析、暫停到回覆。
+   * repository 跨 app 實例共用，每個情境用獨立的 groupId。
+   */
+  describe('/pause', () => {
+    const replyTexts = () =>
+      fetchMock.mock.calls.map(
+        ([, init]) =>
+          (
+            JSON.parse(init?.body as string) as {
+              messages: { text: string }[];
+            }
+          ).messages[0].text,
+      );
+
+    // 每次 fetch 給新的 Response（同一個 Response 的 body 只能讀一次）
+    beforeEach(() => {
+      fetchMock.mockImplementation(() =>
+        Promise.resolve(new Response('{}', { status: 200 })),
+      );
+    });
+
+    /** 季用固定的未來日期（2030/1/2 是週三，12 週到 2030/3/20），結果不受執行當天影響 */
+    it('pauses a play day of the season by its date', async () => {
+      const groupId = 'C-E2E-PAUSE';
+
+      await post(
+        webhookBody(
+          groupText('/pause 2030/1/9', 'P1', groupId),
+          groupText('/season 2030/1/2 12', 'P2', groupId),
+          groupText('/pause 2030/1/9', 'P3', groupId),
+          groupText('/pause 2030/1/9', 'P4', groupId),
+          // 週四
+          groupText('/pause 2030/1/10', 'P5', groupId),
+          // 最後一場之後的週三
+          groupText('/pause 2031/1/1', 'P6', groupId),
+          // 沒給日期 = 目前場次那週，季還沒開始
+          groupText('/pause', 'P7', groupId),
+          groupText('/pause abc', 'P8', groupId),
+        ),
+      ).expect(200);
+
+      const replies = replyTexts();
+      expect(replies).toHaveLength(8);
+      expect(replies[0]).toBe('目前沒有季租，請先用 /season 開季');
+      expect(replies[1]).toBe('季租已開\n2030/01/02開始，共12週');
+      expect(replies[2]).toBe('已暫停 2030/01/09\n最後一場順延到 2030/03/27');
+      expect(replies[3]).toBe('2030/01/09 已經暫停了');
+      expect(replies[4]).toBe('2030/01/10 不是打球日');
+      expect(replies[5]).toBe('2031/01/01 不在這一季的期間內');
+      expect(replies[6]).toMatch(
+        /^\d{4}\/\d{2}\/\d{2} 不在這一季的期間內$/,
+      );
+      expect(replies[7]).toBe(
+        '用法：/pause 或 /pause 日期\n例如：/pause 2026/12/30',
+      );
+    });
+
+    /**
+     * 季從今天（台北日期）開始，目前場次那週就在季裡：/pause 之後同一週的 +1 回「這週暫停」。
+     * 打球日依執行當天而定，只比對格式，並確認兩則回覆是同一天。
+     */
+    it('makes +1 reply that the week is paused after /pause', async () => {
+      const groupId = 'C-E2E-PAUSE-NOW';
+      const today = new Date(Date.now() + 8 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10)
+        .replaceAll('-', '/');
+
+      await post(
+        webhookBody(
+          groupText(`/season ${today} 5`, 'P10', groupId),
+          groupText('+1 小明', 'P11', groupId),
+          groupText('/pause', 'P12', groupId),
+          groupText('+1 阿華', 'P13', groupId),
+          groupText('-1 小明', 'P14', groupId),
+        ),
+      ).expect(200);
+
+      const replies = replyTexts();
+      expect(replies).toHaveLength(5);
+      expect(replies[1]).toMatch(/\n1\. 小明$/);
+
+      const paused = /^已暫停 (\d{4}\/\d{2}\/\d{2})\n最後一場順延到 /.exec(
+        replies[2],
+      );
+      expect(paused).not.toBeNull();
+      expect(replies[3]).toBe(`${paused?.[1]} 這週暫停`);
+      expect(replies[4]).toBe(`${paused?.[1]} 這週暫停`);
+    });
+  });
 });

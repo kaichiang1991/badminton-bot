@@ -48,6 +48,24 @@ describe('ParseCommandUseCase', () => {
     });
   });
 
+  it('maps `/pause` without a date to dto', () => {
+    expect(useCase.execute(input('/pause'))).toStrictEqual({ type: 'pause' });
+  });
+
+  it('maps `/pause` with a date to dto', () => {
+    expect(useCase.execute(input('/pause 2026/12/30'))).toStrictEqual({
+      type: 'pause',
+      date: '2026-12-30',
+    });
+  });
+
+  it('maps invalid usage of `/pause` to dto', () => {
+    expect(useCase.execute(input('/pause abc'))).toStrictEqual({
+      type: 'invalid-usage',
+      command: 'pause',
+    });
+  });
+
   it('returns null when text is not a command', () => {
     expect(useCase.execute(input('hello'))).toBeNull();
   });

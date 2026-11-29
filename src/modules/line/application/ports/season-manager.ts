@@ -13,7 +13,23 @@ export type SeasonMembersAddingOutcome =
   | { status: 'added'; added: string[]; alreadyMembers: string[] }
   | { status: 'no-season' };
 
-/** 季租管理（`/season`、`/add`，之後還有 `/pause`、`/resume`、`/detail`） */
+/**
+ * `/pause` 的結果。日期都是 `YYYY-MM-DD`。
+ * - `paused`：`playDate` 是被暫停的那一場，`lastDate` 是順延後季的最後一場
+ * - `no-season`：群組目前沒有季租
+ * - `not-a-play-day`：指定的日期不是打球日，`date` 是指令給的日期
+ * - `already-paused` / `outside-season` / `already-played`：那一場不能暫停的原因
+ */
+export type SeasonPausingOutcome =
+  | { status: 'paused'; playDate: string; lastDate: string }
+  | { status: 'no-season' }
+  | { status: 'not-a-play-day'; date: string }
+  | {
+      status: 'already-paused' | 'outside-season' | 'already-played';
+      playDate: string;
+    };
+
+/** 季租管理（`/season`、`/add`、`/pause`，之後還有 `/resume`、`/detail`） */
 export abstract class SeasonManager {
   abstract openSeason(p: {
     groupId: string;
@@ -32,4 +48,11 @@ export abstract class SeasonManager {
     members: { lineUserId: string; displayName: string }[];
     now: Date;
   }): Promise<SeasonMembersAddingOutcome>;
+
+  /** 整團暫停某一週。`date` 是 `null` 代表目前場次那週，否則是指定的日期（`YYYY-MM-DD`） */
+  abstract pauseSession(p: {
+    groupId: string;
+    date: string | null;
+    now: Date;
+  }): Promise<SeasonPausingOutcome>;
 }

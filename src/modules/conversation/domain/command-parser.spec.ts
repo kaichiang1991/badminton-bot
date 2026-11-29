@@ -248,6 +248,14 @@ describe('CommandParser', () => {
       expect(CommandParser.parse('hello @Kai', ['U1'])).toBeNull();
     });
 
+    it('parses `/pause` with and without a date', () => {
+      expect(CommandParser.parse('/pause')).toEqual({ type: 'pause' });
+      expect(CommandParser.parse('/pause 2026/12/30')).toEqual({
+        type: 'pause',
+        date: '2026-12-30',
+      });
+    });
+
     it('returns null for an unknown slash command', () => {
       expect(CommandParser.parse('/unknown')).toBeNull();
     });

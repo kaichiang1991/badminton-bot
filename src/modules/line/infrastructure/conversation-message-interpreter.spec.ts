@@ -48,6 +48,23 @@ describe('ConversationMessageInterpreter', () => {
     });
   });
 
+  it('maps pause with and without a date', () => {
+    expect(interpreter.interpret('/pause', [])).toStrictEqual({
+      type: 'pause',
+    });
+    expect(interpreter.interpret('/pause 2026/12/30', [])).toStrictEqual({
+      type: 'pause',
+      date: '2026-12-30',
+    });
+  });
+
+  it('maps invalid usage of `/pause`', () => {
+    expect(interpreter.interpret('/pause abc', [])).toStrictEqual({
+      type: 'invalid-usage',
+      command: 'pause',
+    });
+  });
+
   it('returns null when text is not a command', () => {
     expect(interpreter.interpret('hello', [])).toBeNull();
   });
