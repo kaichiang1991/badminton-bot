@@ -56,6 +56,12 @@ function groupTextMentioning(
 const LINE_PROFILE_URL = (groupId: string, userId: string) =>
   `https://api.line.me/v2/bot/group/${groupId}/member/${userId}`;
 
+/** fetch 的第一個參數可能是字串、URL 或 Request，統一取出網址 */
+function urlOf(input: Parameters<typeof fetch>[0]): string {
+  if (typeof input === 'string') return input;
+  return input instanceof URL ? input.href : input.url;
+}
+
 function webhookBody(...events: unknown[]): string {
   return JSON.stringify({ destination: 'Ubot', events });
 }
@@ -222,7 +228,7 @@ describe('POST /webhook (e2e)', () => {
     const BOT: Mentionee = { type: 'user', userId: 'Ubot', isSelf: true };
     const ALL: Mentionee = { type: 'all' };
 
-    const urlsOf = () => fetchMock.mock.calls.map(([url]) => String(url));
+    const urlsOf = () => fetchMock.mock.calls.map(([url]) => urlOf(url));
 
     /** 只看 reply API 的呼叫（profile API 的呼叫不算），依序的回覆文字 */
     const replyTexts = () =>
@@ -239,7 +245,7 @@ describe('POST /webhook (e2e)', () => {
 
     beforeEach(() => {
       fetchMock.mockImplementation((input) => {
-        const url = String(input);
+        const url = urlOf(input);
         const userId = url.startsWith(LINE_PROFILE_URL(groupId, ''))
           ? url.slice(LINE_PROFILE_URL(groupId, '').length)
           : null;
