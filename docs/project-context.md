@@ -42,7 +42,7 @@
 - 官方帳號：`羽球bot`（basic ID `@307ihamw`），輕用量（免費）方案。
 - Provider：`凱強`（綁定不可變更）。Messaging API Channel ID：`2012777444`。
 - 已設定：聊天 關閉、加入好友的歡迎訊息 關閉、自動回應訊息 關閉、**接受邀請加入群組**。
-- Webhook：**已開啟**，Cloud Run 已部署，URL 要填 `https://line-bot-626201802379.asia-east1.run.app/webhook`（原本填的是本機 cloudflared 的臨時網址；本機開發時再暫時改回臨時網址）。
+- Webhook：**已開啟**，URL 已改成 Cloud Run 的 `https://line-bot-626201802379.asia-east1.run.app/webhook`（本機開發要接 cloudflared 時再暫時改成臨時網址，測完改回來）。
 - Channel secret / access token 只放在本機 `.env` 與 Cloud Run 環境變數，不要寫進 repo。
 - 正式用官方帳號尚未建立。
 
@@ -118,21 +118,21 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 - `health/`：`GET /`、`GET /healthz`（Cloud Run 上只有 `/` 打得到，見 §3）。
 - 設定：`@nestjs/config`，`AppModule` 用 `ConfigModule.forRoot({ isGlobal: true })` 讀 `.env`。
 - 測試：各檔案旁的單元測試（`npm test`，不需要 DB）；repository 與 `AttendanceModule` 的整合測試（`npm run test:int`，需要 DB）；e2e 有 `/healthz` 和 `/webhook`（需要 DB；`vitest.config.e2e.ts` 給假的 LINE 環境變數與測試資料庫，`fetch` 被 mock，不會打到 LINE；`/add` 的 e2e 依網址分開回應 profile API 與 reply）。
-- 已用 cloudflared 接測試用官方帳號實測過：進群招呼、`ping` → `pong` 都正常。`+1` 報名、`-1` 取消、`/season` 開季、`/add` 加成員、`/pause` 暫停、`/resume` 取消暫停**還沒實測**（只有單元測試與 e2e；`/add` 的 mention 形狀只照 LINE 文件寫）。
+- **已在 Cloud Run + Neon 上用測試用官方帳號實測過**（2026-11-29）：`ping`、`+1` 報名、`-1` 取消、`/season` 開季、`/add` 加成員（@mention）、`/pause` 暫停、`/resume` 取消暫停都正常。進群招呼之前用 cloudflared 實測過。
 - 已移除 `nest new` 預設的 `@nestjs/observe`；production 的 log / 錯誤看 Cloud Run 的 Cloud Logging / Error Reporting。
 
 ## 8. 建議的下一步（依序）
 
 0. ~~**`line` context：webhook 入口、驗簽、事件去重（記憶體）**~~（已完成）
 1. **`conversation` context**（進行中，`+1` / `-1`、`ping` 已接到 `HandleIncomingMessageUseCase`）：剩 `名單`（`show-roster`），回覆要等 `attendance` 的 `GetWeeklyRosterUseCase`
-2. **`attendance` context**（進行中，`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 已完成，`line` 的 `+1` / `-1` 已接上、待實測）：接下來 `GetWeeklyRosterUseCase`（之前先抽 `RosterQuery`，並改用 `CurrentSessionResolver`，見 `src/modules/attendance/README.md`）
+2. **`attendance` context**（進行中，`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 已完成，`line` 的 `+1` / `-1` 已接上、已實測）：接下來 `GetWeeklyRosterUseCase`（之前先抽 `RosterQuery`，並改用 `CurrentSessionResolver`，見 `src/modules/attendance/README.md`）
 3. **季租**（進行中，規格見 `docs/domain.md` §5 `Season` 與 §7）：
    1. ~~移除 `Player.type`（舊的 member / guest 是「有沒有 LINE 帳號」，不是季租），清理 member / guest 命名~~（已完成）
    2. ~~`attendance` 新增 `Season` 聚合與 `SeasonRepository`（in-memory）；開場改成 `+1` / `-1` / `名單` 任一個都會開場，並自動報名季租成員，暫停週不開場~~（已完成；`Season.reschedule` 暫緩，`名單` 等第 2 步的 `GetWeeklyRosterUseCase`）
-   3. 季租管理指令 `/season`、`/add`（@mention）、`/pause`、`/resume`、`/detail`：`conversation` 解析，`line` 傳入 mentionees 並接上 use case（**進行中**：`/season`、`/add`、`/pause`、`/resume` 已完成、待實測，都是 `conversation` 的 `SlashCommandParser` → `line` 的 `SeasonManager` port → `attendance` 的 `OpenSeasonUseCase` / `AddSeasonMembersUseCase` / `PauseSessionUseCase` / `ResumeSessionUseCase`；剩 `/detail`）
+   3. 季租管理指令 `/season`、`/add`（@mention）、`/pause`、`/resume`、`/detail`：`conversation` 解析，`line` 傳入 mentionees 並接上 use case（**進行中**：`/season`、`/add`、`/pause`、`/resume` 已完成、已實測，都是 `conversation` 的 `SlashCommandParser` → `line` 的 `SeasonManager` port → `attendance` 的 `OpenSeasonUseCase` / `AddSeasonMembersUseCase` / `PauseSessionUseCase` / `ResumeSessionUseCase`；剩 `/detail`）
 4. **`group` context**：接 `join` / `leave` 事件
-5. ~~**Postgres repository**：用 Prisma 實作 `attendance` 的三個 repository 並換綁定~~（已完成；`line` 的去重 store 維持記憶體，不換）。Neon 已開、migration 已套用、Cloud Run 已設 `DATABASE_URL`；真的 LINE 事件寫進 Neon 還沒實測
-6. **部署**（進行中）：~~Cloud Run 環境變數、`gcloud run deploy`~~（已完成，`GET /` 回 200、未簽章的 `/webhook` 回 401）。剩下：把 Cloud Run 網址 + `/webhook` 填到 LINE Developers Console，並在群組實測各指令
+5. ~~**Postgres repository**：用 Prisma 實作 `attendance` 的三個 repository 並換綁定~~（已完成；`line` 的去重 store 維持記憶體，不換）。Neon 已開、migration 已套用、Cloud Run 已設 `DATABASE_URL`，已實測
+6. ~~**部署**：Cloud Run 環境變數、`gcloud run deploy`、LINE webhook URL 改成 Cloud Run 網址~~（已完成並在群組實測；之後改版重跑 §3 的部署指令，有新 migration 先手動 `db:deploy`）
 7. **cron endpoint + Cloud Scheduler**（有定時通知需求時）
 8. 之後要做費用時，新增 `billing` context
 
