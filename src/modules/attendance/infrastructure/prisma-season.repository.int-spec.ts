@@ -100,6 +100,15 @@ describe('PrismaSeasonRepository', () => {
       expect(found?.id.value).toBe('S1');
     });
 
+    it('finds the season when the current week is paused', async () => {
+      // 暫停週仍在季內：use case 要拿到季才知道「這週暫停」
+      await repository.save(season({ paused: ['2026-W49'] }));
+
+      const found = await repository.findCurrent('G1', w('2026-W49'));
+
+      expect(found?.id.value).toBe('S1');
+    });
+
     it('skips an ended season and finds the current one in the same group', async () => {
       await repository.save(season({ id: 'S0', firstWeek: '2026-W40' }));
       await repository.save(season({ id: 'S1', firstWeek: '2026-W48' }));

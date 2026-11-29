@@ -16,31 +16,32 @@ export class PrismaSeasonRepository extends SeasonRepository {
     groupId: string,
     currentWeek: WeekOf,
   ): Promise<Season | null> {
-    const row = await this.prisma.season.findFirst({
+    const rows = await this.prisma.season.findMany({
       where: {
         groupId,
       },
       include: {
-        members: true,
+        members: {
+          orderBy: {
+            position: 'asc',
+          },
+        },
       },
     });
-    if (!row) {
-      return null;
-    }
+    if (!rows.length) return null;
 
-    const session = Season.restore({
-      id: SeasonId.of(row.id),
-      count: row.count,
-      firstWeek: WeekOf.parse(row.firstWeek),
-      groupId,
-      memberIds: row.members.map((member) => PlayerId.of(member.playerId)),
-      pausedWeeks: row.pausedWeeks.map(WeekOf.parse),
-    });
+    const seasons = rows.map((row) =>
+      Season.restore({
+        id: SeasonId.of(row.id),
+        count: row.count,
+        firstWeek: WeekOf.parse(row.firstWeek),
+        groupId,
+        memberIds: row.members.map((member) => PlayerId.of(member.playerId)),
+        pausedWeeks: row.pausedWeeks.map(WeekOf.parse),
+      }),
+    );
 
-    if (!session.isPlayWeek(currentWeek)) {
-      return null;
-    }
-    return session;
+    return seasons.find((s) => !s.lastWeek.isBefore(currentWeek)) ?? null;
   }
 
   async save(season: Season): Promise<void> {
