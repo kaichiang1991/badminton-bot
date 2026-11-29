@@ -98,7 +98,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | 訊息 | 意思 |
 |---|---|
 | `/season 2026/12/2 12` | 開季：起始日、次數。第一場是起始日當天或之後的第一個打球日。回覆第一場的日期與次數；不列推算的最後一場（要看用 `/detail`） |
-| `/add @A @B` | 把 mention 到的人加入目前這一季（一次可多人）。沒有 mention 就不是指令。逐人處理：已是成員的略過、查不到 LINE profile 的略過，其餘照加；回覆分別列出這三種人 |
+| `/add @A @B` | 把 mention 到的人加入目前這一季（一次可多人）。沒有 mention（或 mention 到的只有 bot 自己 / `@All`）回用法提示。逐人處理：已是成員的略過、查不到 LINE profile 的略過，其餘照加；回覆分別列出這三種人 |
 | `/pause` / `/pause 2026/12/30` | 暫停目前場次那週 / 指定的打球日 |
 | `/resume` / `/resume 2026/12/30` | 取消暫停 |
 | `/detail` | 目前這一季：期間（第一場～推算的最後一場）、已打 / 總次數、暫停的日期、成員（依加入順序） |
@@ -112,6 +112,9 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
   - 已經是季租成員：略過，不是錯誤；回覆裡列出「已經在季裡」的人
   - 查不到 LINE profile（例如已退群）：略過那個人並在回覆裡說明，其他人照常加入。只有還沒有 Player 的人才需要查 profile，所以查不到的人也不會建立 Player
   - 其餘的人：加入這一季（沒有 Player 的先用 profile 的名字建立）
+  - 沒有目前這一季：整個指令回「目前沒有季租，請先用 /season 開季」，不建立 Player
+  - 回覆裡查不到 profile 的人沒有名字可列，只回人數
+  - 同一次 `/add` 的人彼此之間不保證照 mention 的順序；只保證排在原本的成員 / 名單上的人後面（`/detail` 的「依加入順序」因此只到「每次 `/add`」的粒度）
   - 跟本人 `+1` 不同：`+1` 的 profile API 失敗是整個指令沒有回覆；`/add` 是 `line` 逐人接住失敗，只略過那一個人
 
 ## 5. `attendance`
@@ -171,7 +174,7 @@ attendance (bounded context)
 - 為什麼放在 `attendance` 而不是獨立 context：成員是 `PlayerId`、開場要帶季租名單、暫停影響場次，三者都和 Player / Session 綁在一起；拆開只會多出互相呼叫的 port。之後做 `billing` 有需要再拆
 
 **季中異動**
-- `/add` 時目前場次已開：也報名進目前場次（排最後）；已在名單上就略過
+- `/add` 時目前場次已開：新加入的人也報名進目前場次（排最後）；已在名單上就略過。場次還沒開就不開場；暫停週、季還沒開始的週不動場次；原本就是成員的人不會被報名（自己 `-1` 過的不會被加回去）
 - `/pause` 時目前場次已開：報名資料保留但不再使用，不提醒；那週的 `+1` / `-1` / `名單` 都回「這週暫停」
 - `/resume`：之後那週照常開場
 
@@ -203,7 +206,8 @@ attendance (bounded context)
 - `CancelAttendanceUseCase`：`CancelAttendanceInput.self(...)` / `.proxy(...)` → 結果 DTO（`canceled` / `not-registered` / `paused`）；找不到 Player 算 `not-registered`，不建立 Player；跟 `+1` 一樣會開場
 - `GetWeeklyRosterUseCase`
 - `OpenSeasonUseCase`：`OpenSeasonInput.of({ groupId, startDate, count, now })` → 結果 DTO（`opened{firstDate, count}` / `season-exists`）；已有目前這一季（含還沒開始的）就拒絕
-- 規劃中：`AddSeasonMembersUseCase`（不存在的 Player 用 profile API 的名字建立，由 `line` 先查好帶進來，同 `+1`；結果逐人回報「加入」或「已是成員」，`AlreadySeasonMemberError` 在 use case 內轉成結果；查不到 profile 的人由 `line` 先濾掉，不會進到 use case）、`PauseSessionUseCase`、`ResumeSessionUseCase`、`GetSeasonDetailUseCase`
+- `AddSeasonMembersUseCase`：`AddSeasonMembersInput.of(groupId, members, now)` → 結果 DTO（`added{added, alreadyMembers}` / `no-season`）；不存在的 Player 用 profile API 的名字建立，由 `line` 先查好帶進來，同 `+1`；`AlreadySeasonMemberError` 在 use case 內轉成結果；查不到 profile 的人由 `line` 先濾掉，不會進到 use case（use case 已完成，還沒註冊進 module、`line` 還沒接）
+- 規劃中：`PauseSessionUseCase`、`ResumeSessionUseCase`、`GetSeasonDetailUseCase`
 - 「找目前場次，不存在就依季租開場」是 register / cancel / roster 共用的步驟，由 application 層的 `CurrentSessionResolver` 負責；暫停週回 `paused` 結果（register、cancel 已改用，roster 規劃中）
 - domain 的錯誤（`AlreadyRegisteredError` 等）在 use case 內 catch，轉成結果 DTO：其他 context 不能 import `attendance` 的 domain
 
@@ -278,5 +282,5 @@ LINE webhook
 2. ~~`CancelAttendanceUseCase`，接到 `line` 的 `-1`~~（已完成，`-1` 待接測試帳號實測）、`GetWeeklyRosterUseCase`，`conversation` 補 `名單`
 3. ~~移除 `Player.type`，member / guest 命名清理~~（已完成）
 4. ~~`Season` 聚合、`SeasonRepository`（in-memory）、開場改成「任一指令開場 + 季租自動報名」~~（已完成；`reschedule` 暫緩，`名單` 的開場等 `GetWeeklyRosterUseCase`）
-5. 季租管理指令：`conversation` 解析 `/season`、`/add`、`/pause`、`/resume`、`/detail`（含 mention），`line` 傳入 mentionees 並接上各 use case（`/season` 已完成；下一個是 `/add`）
+5. 季租管理指令：`conversation` 解析 `/season`、`/add`、`/pause`、`/resume`、`/detail`（含 mention），`line` 傳入 mentionees 並接上各 use case（`/season` 已完成；`/add` 進行中：`attendance` 的 `AddSeasonMembersUseCase` 已完成，剩 `conversation` 解析與 `line` 接上）
 6. Postgres repository

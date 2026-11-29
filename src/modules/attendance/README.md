@@ -2,7 +2,7 @@
 
 記錄每週打球的人：球員（`Player`）、每週場次（`Session`）、季租（`Season`）、報名與取消。
 
-**狀態：實作中**（domain、in-memory repository、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 完成，`line` 的 `+1` / `-1` 已接上；季租的 domain 與開場（`Season`、`CurrentSessionResolver`、暫停週）也完成，見下方「季租（Season）實作計畫」；`OpenSeasonUseCase`（`/season`）已完成並接到 `line`；接下來是其餘季租管理指令（`/add`、`/pause`、`/resume`、`/detail`）與 `GetWeeklyRosterUseCase`）
+**狀態：實作中**（domain、in-memory repository、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 完成，`line` 的 `+1` / `-1` 已接上；季租的 domain 與開場（`Season`、`CurrentSessionResolver`、暫停週）也完成，見下方「季租（Season）實作計畫」；`OpenSeasonUseCase`（`/season`）已完成並接到 `line`；`AddSeasonMembersUseCase`（`/add`）已完成，但還沒註冊進 `AttendanceModule`、`conversation` 與 `line` 也還沒接；接下來是把 `/add` 接到 `line`，然後是其餘季租管理指令（`/pause`、`/resume`、`/detail`）與 `GetWeeklyRosterUseCase`）
 
 ## 已完成
 
@@ -155,6 +155,20 @@ attendance
   - 「同一群組同時只有一季」跨多個 `Season`，單一聚合判斷不了，所以由 use case 查 repository 後直接回結果，不丟錯誤也不記事件
   - **過去的起始日不擋**：過去的打球週直接算已打；整季都在過去時季會建立，但馬上就不是目前這一季，可以再開新的
   - 次數上限（30）在 `conversation` 解析時擋，這裡不重複檢查；`count ≥ 1` 仍是 `Season.open` 的不變條件
+- `application/add-season-members/add-season-members.use-case.ts`：`AddSeasonMembersUseCase`（`/add`）
+  - `AddSeasonMembersInput.of(groupId, members, now)`；`members` 是 `{ lineUserId, displayName }[]`，`displayName` 由 `line` 先查好帶進來（查不到 profile 的人不會進到這裡）
+  - 順序：`findCurrent(groupId, 目前場次的週)` → 沒有目前這一季就回 `no-season`（不建立 Player）→ 逐人找 Player、沒有就用 `displayName` 建立 → `season.addMember` → 存季 → 目前場次已開就報名進去
+  - 回傳 `AddSeasonMembersResult`，用 `status` 分辨的 union：
+    - `{ status: 'added', added, alreadyMembers }`：兩個都是名字清單；全部都已是成員時 `added` 是空陣列，`status` 仍是 `added`
+    - `{ status: 'no-season' }`：包含上一季已結束；還沒開始的季算目前這一季，可以加
+  - 名字用 Player 現有的 `displayName`，不是 input 帶進來的（只有 Player 不存在時才用 input 的名字建立）
+  - 只用 `lineUserId` 找 Player：代報建立的同名球員沒有綁 LINE，是另一個人，不合併
+  - 已是成員：`AlreadySeasonMemberError` 在 use case 內接住，歸到 `alreadyMembers`，不整批拒絕
+  - 目前場次：直接查 `sessionRepository.findById`，**不用 `CurrentSessionResolver`**（它會順便開場，`/add` 不開場）
+    - 場次不存在：不開場，等之後有人 `+1` / `-1` 開場時自動報名
+    - 場次已開且這週是季的打球週（`season.isPlayWeek`，暫停週與季開始前都不算）：新加入的人報名進去，排在原本的人後面；已在名單上的略過
+    - 已是成員的人不會被報名進場次（自己 `-1` 過的人不會被加回去）
+  - 順序：原本的成員 / 名單上的人在前，新加入的接在後面；**同一次 `/add` 的人彼此之間不保證照 mention 的順序**（逐人處理是 `Promise.all`，已決定不講究）
 - `domain/taipei-time.ts` 的 `startOfTaipeiDay(date)`：台北日期（`YYYY-MM-DD`）當天 00:00 的時間點，字串不合法丟 `Invalid date`。寫明 `+08:00`，不靠 `new Date('YYYY-MM-DD')` 被當成 UTC 的巧合
 - `SessionRepository`（`domain/ports/`）：`findById`、`save`（已完成）
 
@@ -165,8 +179,8 @@ attendance
 - ~~`CancelAttendanceUseCase`（`-1` / `-1 小明`）~~（已完成，`line` 已接上）
 - ~~`OpenSeasonUseCase`（`/season`）~~（已完成，`line` 已接上）
 - `GetWeeklyRosterUseCase`（`名單`）
-- `AddSeasonMembersUseCase`（`/add`）、`PauseSessionUseCase`（`/pause`）、`ResumeSessionUseCase`（`/resume`）、`GetSeasonDetailUseCase`（`/detail`）
-  - `/add` 已決定的行為（細節見 `docs/domain.md` §4 的季租管理指令）：一次多人時整批照做、逐人處理；已是成員的略過並在結果裡標出來，不整批拒絕；查不到 LINE profile 的人由 `line` 略過並在回覆說明，不會進到這個 use case
+- ~~`AddSeasonMembersUseCase`（`/add`）~~（use case 已完成；還沒註冊進 `AttendanceModule`，`line` 還沒接）
+- `PauseSessionUseCase`（`/pause`）、`ResumeSessionUseCase`（`/resume`）、`GetSeasonDetailUseCase`（`/detail`）
 
 詳細流程見 `docs/domain.md` §6。
 
