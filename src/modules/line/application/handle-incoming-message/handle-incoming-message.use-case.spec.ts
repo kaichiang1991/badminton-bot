@@ -42,11 +42,15 @@ class FakeMessageSender extends MessageSender {
 
 /** 只認得事先登記的文字，其他都當成不是指令（null）。 */
 class FakeMessageInterpreter extends MessageInterpreter {
+  /** 每次被呼叫時收到的參數，用來驗證 mention 有傳進來 */
+  readonly calls: { text: string; mentionedUserIds: string[] }[] = [];
+
   constructor(private readonly commands: Record<string, LineCommand> = {}) {
     super();
   }
 
-  interpret(text: string): LineCommand | null {
+  interpret(text: string, mentionedUserIds: string[]): LineCommand | null {
+    this.calls.push({ text, mentionedUserIds });
     return this.commands[text] ?? null;
   }
 }
@@ -73,8 +77,11 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
   roster: string[] | null = null;
   readonly proxyCalls: { groupId: string; name: string; now: Date }[] = [];
 
-  findPlayerName(): Promise<string | null> {
-    return Promise.resolve(this.storedName);
+  /** 個別 LINE 帳號已存的名字（`/add` 一次查多人用）；沒列到的人用 storedName */
+  storedNames: Record<string, string> = {};
+
+  findPlayerName(_groupId: string, lineUserId: string): Promise<string | null> {
+    return Promise.resolve(this.storedNames[lineUserId] ?? this.storedName);
   }
 
   registerSelf(p: {
@@ -165,11 +172,18 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
 
 class FakeMemberProfileFetcher extends MemberProfileFetcher {
   displayName = 'LINE 名字';
+  /** 個別 LINE 帳號的名字（`/add` 一次查多人用）；沒列到的人用 displayName */
+  displayNames: Record<string, string> = {};
+  /** 這些人的 profile 查不到（已退群等），fetchDisplayName 會 reject */
+  readonly failingUserIds = new Set<string>();
   readonly calls: { groupId: string; userId: string }[] = [];
 
   fetchDisplayName(groupId: string, userId: string): Promise<string> {
     this.calls.push({ groupId, userId });
-    return Promise.resolve(this.displayName);
+    if (this.failingUserIds.has(userId)) {
+      return Promise.reject(new Error(`LINE profile not found: ${userId}`));
+    }
+    return Promise.resolve(this.displayNames[userId] ?? this.displayName);
   }
 }
 
@@ -267,6 +281,11 @@ describe('HandleIncomingMessageUseCase', () => {
       '-1': { type: 'cancel' },
       ping: { type: 'ping' },
       '/season abc': { type: 'invalid-usage', command: 'season' },
+      '/add': { type: 'invalid-usage', command: 'add' },
+      '/add @Kai @Amy': {
+        type: 'add-season-members',
+        mentionedUserIds: ['U1', 'U2'],
+      },
       '/season 2026/12/2 12': {
         type: 'open-season',
         startDate: '2026-12-02',
@@ -391,6 +410,232 @@ describe('HandleIncomingMessageUseCase', () => {
       await useCase.execute(text('/season abc'));
 
       expect(seasons.openCalls).toEqual([]);
+    });
+
+    it('replies with the usage of `/add`', async () => {
+      await useCase.execute(text('/add'));
+
+      expect(sender.replies).toEqual([
+        {
+          replyToken: 'RT1',
+          text: '用法：/add @成員（可以一次多人）\n例如：/add @小明 @小華',
+        },
+      ]);
+    });
+
+    it('does not add season members', async () => {
+      await useCase.execute(text('/add'));
+
+      expect(seasons.addCalls).toEqual([]);
+      expect(profiles.calls).toEqual([]);
+    });
+  });
+
+  it('passes the mentioned users of the message to the interpreter', async () => {
+    await useCase.execute(text('hello @Kai', { mentionedUserIds: ['U1'] }));
+
+    expect(interpreter.calls).toEqual([
+      { text: 'hello @Kai', mentionedUserIds: ['U1'] },
+    ]);
+  });
+
+  describe('add season members', () => {
+    /** `/add @Kai @Amy`：mention 到 U1（Kai）、U2（Amy） */
+    const addEvent = (overrides: Partial<TextMessageReceived> = {}) =>
+      text('/add @Kai @Amy', { mentionedUserIds: ['U1', 'U2'], ...overrides });
+
+    const replyText = () => sender.replies[0]?.text;
+
+    beforeEach(() => {
+      profiles.displayNames = { U1: 'Kai', U2: 'Amy' };
+    });
+
+    describe('looking up names', () => {
+      it('fetches the LINE display name of each mentioned user', async () => {
+        await useCase.execute(addEvent());
+
+        expect(profiles.calls).toEqual(
+          expect.arrayContaining([
+            { groupId: 'C123', userId: 'U1' },
+            { groupId: 'C123', userId: 'U2' },
+          ]),
+        );
+        expect(profiles.calls).toHaveLength(2);
+      });
+
+      it('adds the members with the group, the names and the event time', async () => {
+        await useCase.execute(addEvent());
+
+        expect(seasons.addCalls).toEqual([
+          {
+            groupId: 'C123',
+            members: [
+              { lineUserId: 'U1', displayName: 'Kai' },
+              { lineUserId: 'U2', displayName: 'Amy' },
+            ],
+            now: base.occurredAt,
+          },
+        ]);
+      });
+
+      it('reuses the stored name of a known player without calling LINE', async () => {
+        attendance.storedNames = { U1: '阿凱' };
+
+        await useCase.execute(addEvent());
+
+        expect(profiles.calls).toEqual([{ groupId: 'C123', userId: 'U2' }]);
+        expect(seasons.addCalls[0]?.members).toEqual([
+          { lineUserId: 'U1', displayName: '阿凱' },
+          { lineUserId: 'U2', displayName: 'Amy' },
+        ]);
+      });
+
+      it('uses the mentioned users of the command, not the sender', async () => {
+        await useCase.execute(addEvent({ userId: 'U456' }));
+
+        const added = seasons.addCalls[0]?.members.map((m) => m.lineUserId);
+        expect(added).toEqual(['U1', 'U2']);
+      });
+
+      it('still works when the sender has no userId', async () => {
+        await useCase.execute(addEvent({ userId: null }));
+
+        expect(seasons.addCalls).toHaveLength(1);
+        expect(sender.replies).toHaveLength(1);
+      });
+    });
+
+    describe('reply', () => {
+      it('lists the added members', async () => {
+        await useCase.execute(addEvent());
+
+        expect(sender.replies).toEqual([
+          { replyToken: 'RT1', text: '已加入季租：Kai、Amy' },
+        ]);
+      });
+
+      it('uses the names from the outcome', async () => {
+        // 已有 Player 的人，attendance 回的是存起來的名字，不一定是傳進去的
+        seasons.addingOutcome = {
+          status: 'added',
+          added: ['阿凱', '艾咪'],
+          alreadyMembers: [],
+        };
+
+        await useCase.execute(addEvent());
+
+        expect(replyText()).toBe('已加入季租：阿凱、艾咪');
+      });
+
+      it('lists the members who were already in the season separately', async () => {
+        seasons.addingOutcome = {
+          status: 'added',
+          added: ['Amy'],
+          alreadyMembers: ['Kai'],
+        };
+
+        await useCase.execute(addEvent());
+
+        expect(replyText()).toBe('已加入季租：Amy\n已經是成員：Kai');
+      });
+
+      it('omits the added line when everyone was already a member', async () => {
+        seasons.addingOutcome = {
+          status: 'added',
+          added: [],
+          alreadyMembers: ['Kai', 'Amy'],
+        };
+
+        await useCase.execute(addEvent());
+
+        expect(replyText()).toBe('已經是成員：Kai、Amy');
+      });
+
+      it('replies that there is no season', async () => {
+        seasons.addingOutcome = { status: 'no-season' };
+
+        await useCase.execute(addEvent());
+
+        expect(sender.replies).toEqual([
+          { replyToken: 'RT1', text: '目前沒有季租，請先用 /season 開季' },
+        ]);
+      });
+    });
+
+    describe('when a LINE profile lookup fails', () => {
+      it('skips only that user and adds the others', async () => {
+        profiles.failingUserIds.add('U1');
+
+        await useCase.execute(addEvent());
+
+        expect(seasons.addCalls[0]?.members).toEqual([
+          { lineUserId: 'U2', displayName: 'Amy' },
+        ]);
+      });
+
+      it('reports how many users could not be found', async () => {
+        profiles.failingUserIds.add('U1');
+
+        await useCase.execute(addEvent());
+
+        expect(replyText()).toBe('已加入季租：Amy\n查不到資料：1 人');
+      });
+
+      it('lists all three kinds of users', async () => {
+        profiles.failingUserIds.add('U1');
+        seasons.addingOutcome = {
+          status: 'added',
+          added: [],
+          alreadyMembers: ['Amy'],
+        };
+
+        await useCase.execute(addEvent());
+
+        expect(replyText()).toBe('已經是成員：Amy\n查不到資料：1 人');
+      });
+
+      it('does not call attendance when nobody could be found', async () => {
+        profiles.failingUserIds.add('U1').add('U2');
+
+        await useCase.execute(addEvent());
+
+        expect(seasons.addCalls).toEqual([]);
+        expect(sender.replies).toEqual([
+          { replyToken: 'RT1', text: '查不到資料：2 人' },
+        ]);
+      });
+
+      it('replies only that there is no season', async () => {
+        profiles.failingUserIds.add('U1');
+        seasons.addingOutcome = { status: 'no-season' };
+
+        await useCase.execute(addEvent());
+
+        expect(replyText()).toBe('目前沒有季租，請先用 /season 開季');
+      });
+
+      it('does not fail the whole command', async () => {
+        profiles.failingUserIds.add('U1');
+
+        await expect(useCase.execute(addEvent())).resolves.toBeUndefined();
+      });
+    });
+
+    it('does not register or cancel anyone', async () => {
+      await useCase.execute(addEvent());
+
+      expect(attendance.selfCalls).toEqual([]);
+      expect(attendance.proxyCalls).toEqual([]);
+      expect(attendance.cancelSelfCalls).toEqual([]);
+      expect(attendance.cancelProxyCalls).toEqual([]);
+      expect(seasons.openCalls).toEqual([]);
+    });
+
+    it('adds the members only once when the event is redelivered', async () => {
+      await useCase.execute(addEvent());
+      await useCase.execute(addEvent());
+
+      expect(seasons.addCalls).toHaveLength(1);
     });
   });
 
