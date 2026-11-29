@@ -17,6 +17,7 @@ import { OpenSeasonUseCase } from './application/open-season/open-season.use-cas
 import { AddSeasonMembersUseCase } from './application/add-season-members/add-season-members.use-case.js';
 import { PauseSessionUseCase } from './application/pause-session/pause-session.use-case.js';
 import { ResumeSessionUseCase } from './application/resume-session/resume-session.use-case.js';
+import { RosterAssembler } from './application/roster-assembler.js';
 
 /**
  * 在這裡把 domain/ports 的 repository 綁到 infrastructure 的實作。
@@ -30,6 +31,7 @@ import { ResumeSessionUseCase } from './application/resume-session/resume-sessio
   providers: [
     FindPlayerByLineUserUseCase,
     CurrentSessionResolver,
+    RosterAssembler,
     RegisterAttendanceUseCase,
     CancelAttendanceUseCase,
     OpenSeasonUseCase,

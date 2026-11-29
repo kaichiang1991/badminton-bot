@@ -6,23 +6,31 @@ import { PlayerRepository } from '../../domain/ports/player.repository.js';
 import { SessionRepository } from '../../domain/ports/session.repository.js';
 import { AlreadyRegisteredError } from '../../domain/session-errors.js';
 import { Session } from '../../domain/session.js';
+import { PlayerId } from '../../domain/player-id.js';
 import { PlayerIdGenerator } from '../ports/player-id-generator.js';
 import { RegisterAttendanceInput } from './register-attendance.input.js';
 import { RegisterAttendanceResult } from './register-attendance.result.js';
 import { CurrentSessionResolver } from '../current-session-resolver.js';
+import { RosterAssembler, rosterOrder } from '../roster-assembler.js';
+import { RosterDto } from '../roster.dto.js';
 
 const toDto = (
   session: Session,
   player: Player,
   status: 'registered' | 'already-registered',
   playDate: string,
-  roster: string[],
+  seasonMemberIds: PlayerId[] | null,
+  roster: RosterDto,
 ): RegisterAttendanceResult => ({
   status,
   playerName: player.displayName,
-  position: session.roster.findIndex((a) => a.id.value === player.id.value) + 1,
+  // 順位和回覆的名單一致（季租在前），不是單純的報名順序
+  position:
+    rosterOrder(session, seasonMemberIds).findIndex((id) =>
+      id.equals(player.id),
+    ) + 1,
   playDate,
-  roster,
+  ...roster,
 });
 
 @Injectable()
@@ -35,6 +43,7 @@ export class RegisterAttendanceUseCase implements UseCase<
     private readonly playerRepository: PlayerRepository,
     private readonly playerIdGenerator: PlayerIdGenerator,
     private readonly currentSessionResolver: CurrentSessionResolver,
+    private readonly rosterAssembler: RosterAssembler,
   ) {}
 
   async execute(
@@ -91,7 +100,7 @@ export class RegisterAttendanceUseCase implements UseCase<
       await this.playerRepository.save(player);
     }
 
-    const { session, isNew } = currentSession;
+    const { session, isNew, seasonMemberIds } = currentSession;
 
     try {
       session.register(player.id, input.now);
@@ -102,7 +111,8 @@ export class RegisterAttendanceUseCase implements UseCase<
           player,
           isNew ? 'registered' : 'already-registered',
           playDate,
-          await this.getSessionRosterNames(session),
+          seasonMemberIds,
+          await this.rosterAssembler.assemble(session, seasonMemberIds),
         );
       throw e;
     }
@@ -114,23 +124,8 @@ export class RegisterAttendanceUseCase implements UseCase<
       player,
       'registered',
       playDate,
-      await this.getSessionRosterNames(session),
+      seasonMemberIds,
+      await this.rosterAssembler.assemble(session, seasonMemberIds),
     );
-  }
-
-  // todo: 收回session或者player
-  private async getSessionRosterNames(session: Session): Promise<string[]> {
-    const players = await this.playerRepository.findAllByIds(
-      session.roster.map((a) => a.id),
-    );
-    // findAllByIds 不保證順序，名單順序以 session.roster（報名時間）為準
-    return session.roster.map((attendance) => {
-      const found = players.find((p) => p.id.equals(attendance.id));
-      if (!found) {
-        // session 有這個人卻沒有 Player，代表資料壞了，不要回一行空白
-        throw new Error(`Player not found: ${attendance.id.value}`);
-      }
-      return found.displayName;
-    });
   }
 }

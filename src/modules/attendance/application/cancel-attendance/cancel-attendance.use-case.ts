@@ -5,10 +5,11 @@ import { SessionRepository } from '../../domain/ports/session.repository.js';
 import { PlayerRepository } from '../../domain/ports/player.repository.js';
 import { Player } from '../../domain/player.js';
 import { PLAY_SCHEDULE } from '../../domain/play-schedule.js';
-import { Session } from '../../domain/session.js';
 import { NotRegisteredError } from '../../domain/session-errors.js';
 import { Injectable } from '@nestjs/common';
 import { CurrentSessionResolver } from '../current-session-resolver.js';
+import { RosterAssembler } from '../roster-assembler.js';
+import { RosterDto } from '../roster.dto.js';
 
 @Injectable()
 export class CancelAttendanceUseCase implements UseCase<
@@ -19,6 +20,7 @@ export class CancelAttendanceUseCase implements UseCase<
     private readonly sessionRepository: SessionRepository,
     private readonly playerRepository: PlayerRepository,
     private readonly currentSessionResolver: CurrentSessionResolver,
+    private readonly rosterAssembler: RosterAssembler,
   ) {}
 
   async execute(input: CancelAttendanceInput): Promise<CancelAttendanceResult> {
@@ -52,17 +54,19 @@ export class CancelAttendanceUseCase implements UseCase<
     const playerName =
       player?.displayName ?? (target.kind === 'proxy' ? target.name : null);
 
-    const { session } = currentSession;
+    const { session, seasonMemberIds } = currentSession;
+    const roster = () =>
+      this.rosterAssembler.assemble(session, seasonMemberIds);
 
     if (!player) {
-      return this.notRegistered(playerName, playDate, session);
+      return this.notRegistered(playerName, playDate, await roster());
     }
 
     try {
       session.cancel(player.id, input.now);
     } catch (e) {
       if (e instanceof NotRegisteredError) {
-        return this.notRegistered(playerName, playDate, session);
+        return this.notRegistered(playerName, playDate, await roster());
       }
       throw e;
     }
@@ -72,36 +76,20 @@ export class CancelAttendanceUseCase implements UseCase<
       status: 'canceled',
       playerName,
       playDate,
-      roster: await this.getSessionRosterNames(session),
+      ...(await roster()),
     };
   }
 
-  private async notRegistered(
+  private notRegistered(
     playerName: string | null,
     playDate: string,
-    session: Session,
-  ): Promise<CancelAttendanceResult> {
+    roster: RosterDto,
+  ): CancelAttendanceResult {
     return {
       status: 'not-registered',
       playerName,
       playDate,
-      roster: await this.getSessionRosterNames(session),
+      ...roster,
     };
-  }
-
-  // todo: 收回session或者player
-  private async getSessionRosterNames(session: Session): Promise<string[]> {
-    const players = await this.playerRepository.findAllByIds(
-      session.roster.map((a) => a.id),
-    );
-    // findAllByIds 不保證順序，名單順序以 session.roster（報名時間）為準
-    return session.roster.map((attendance) => {
-      const found = players.find((p) => p.id.equals(attendance.id));
-      if (!found) {
-        // session 有這個人卻沒有 Player，代表資料壞了，不要回一行空白
-        throw new Error(`Player not found: ${attendance.id.value}`);
-      }
-      return found.displayName;
-    });
   }
 }

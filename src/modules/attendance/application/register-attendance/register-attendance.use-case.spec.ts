@@ -10,6 +10,7 @@ import { WeekOf } from '../../domain/week-of.js';
 import { Session } from '../../domain/session.js';
 import { Attendance } from '../../domain/attendance.js';
 import { CurrentSessionResolver } from '../current-session-resolver.js';
+import { RosterAssembler } from '../roster-assembler.js';
 import { InMemorySeasonRepository } from '../../infrastructure/in-memory-season.repository.js';
 import { Season } from '../../domain/season.js';
 import { SeasonId } from '../../domain/season-id.js';
@@ -66,6 +67,7 @@ const createUseCase = (
     playerRepository,
     playerIdGenerator,
     new CurrentSessionResolver(sessionRepository, seasonRepository),
+    new RosterAssembler(playerRepository),
   );
 
 describe('RegisterAttendanceUseCase', () => {
@@ -208,7 +210,8 @@ describe('RegisterAttendanceUseCase', () => {
         playerName: 'MemberName',
         position: 1,
         playDate: '2026-11-25',
-        roster: ['MemberName'],
+        roster: [{ name: 'MemberName', walkIn: false }],
+        absentees: [],
       });
       const session = await sessionRepository.findById(
         SessionId.of('G1', WeekOf.parse('2026-W48')),
@@ -266,7 +269,8 @@ describe('RegisterAttendanceUseCase', () => {
         playerName: 'MemberName',
         position: 1,
         playDate: '2026-11-25',
-        roster: ['MemberName'],
+        roster: [{ name: 'MemberName', walkIn: false }],
+        absentees: [],
       });
 
       const session = await sessionRepository.findById(sessionId);
@@ -295,7 +299,8 @@ describe('RegisterAttendanceUseCase', () => {
         playerName: 'MemberName',
         position: 1,
         playDate: '2026-11-25',
-        roster: ['MemberName'],
+        roster: [{ name: 'MemberName', walkIn: false }],
+        absentees: [],
       });
     });
 
@@ -351,7 +356,12 @@ describe('RegisterAttendanceUseCase', () => {
 
       expect(result).toMatchObject({
         position: 3,
-        roster: ['First', 'Second', 'MemberName'],
+        roster: [
+          { name: 'First', walkIn: false },
+          { name: 'Second', walkIn: false },
+          { name: 'MemberName', walkIn: false },
+        ],
+        absentees: [],
       });
     });
 
@@ -380,7 +390,11 @@ describe('RegisterAttendanceUseCase', () => {
 
       expect(result).toMatchObject({
         status: 'already-registered',
-        roster: ['MemberName', 'Friend'],
+        roster: [
+          { name: 'MemberName', walkIn: false },
+          { name: 'Friend', walkIn: false },
+        ],
+        absentees: [],
       });
     });
 
@@ -453,7 +467,12 @@ describe('RegisterAttendanceUseCase', () => {
         playerName: 'Guest',
         position: 3,
         playDate: '2026-11-25',
-        roster: ['SeasonA', 'SeasonB', 'Guest'],
+        roster: [
+          { name: 'SeasonA', walkIn: false },
+          { name: 'SeasonB', walkIn: false },
+          { name: 'Guest', walkIn: true },
+        ],
+        absentees: [],
       });
     });
 
@@ -478,7 +497,12 @@ describe('RegisterAttendanceUseCase', () => {
         playerName: 'MemberName',
         position: 3,
         playDate: '2026-11-25',
-        roster: ['SeasonA', 'SeasonB', 'MemberName'],
+        roster: [
+          { name: 'SeasonA', walkIn: false },
+          { name: 'SeasonB', walkIn: false },
+          { name: 'MemberName', walkIn: true },
+        ],
+        absentees: [],
       });
     });
 
@@ -502,7 +526,8 @@ describe('RegisterAttendanceUseCase', () => {
         playerName: 'MemberName',
         position: 1,
         playDate: '2026-11-25',
-        roster: ['MemberName'],
+        roster: [{ name: 'MemberName', walkIn: false }],
+        absentees: [],
       });
     });
 
@@ -528,7 +553,39 @@ describe('RegisterAttendanceUseCase', () => {
         playerName: 'MemberName',
         position: 1,
         playDate: '2026-11-25',
-        roster: ['MemberName'],
+        roster: [{ name: 'MemberName', walkIn: false }],
+        absentees: [],
+      });
+    });
+
+    it('lists a season member before walk-ins who registered earlier', async () => {
+      const member = seasonMember('P8', {
+        lineUserId: 'L1',
+        displayName: 'MemberName',
+      });
+      const walkIn = guest('P9', 'Earlier');
+      // 場次已經有臨打，季租成員不在名單上（請假後再 +1）
+      const session = Session.open(SessionId.of('G1', w('2026-W48')), NOW);
+      session.register(walkIn.id, NOW);
+      const useCase = createUseCase(
+        InMemorySessionRepository.with(session),
+        InMemoryPlayerRepository.with(member, walkIn),
+        new FixedPlayerIdGenerator(),
+        InMemorySeasonRepository.with(seasonWith({ memberIds: [member.id] })),
+      );
+
+      const result = await useCase.execute(input('self'));
+
+      expect(result).toEqual({
+        status: 'registered',
+        playerName: 'MemberName',
+        position: 1,
+        playDate: '2026-11-25',
+        roster: [
+          { name: 'MemberName', walkIn: false },
+          { name: 'Earlier', walkIn: true },
+        ],
+        absentees: [],
       });
     });
 
@@ -590,7 +647,8 @@ describe('RegisterAttendanceUseCase', () => {
         playerName: 'MemberName',
         position: 1,
         playDate: '2026-11-18',
-        roster: ['MemberName'],
+        roster: [{ name: 'MemberName', walkIn: false }],
+        absentees: [],
       });
     });
   });

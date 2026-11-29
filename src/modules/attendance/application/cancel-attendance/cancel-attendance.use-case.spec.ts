@@ -9,6 +9,7 @@ import { PlayerId } from '../../domain/player-id.js';
 import { Attendance } from '../../domain/attendance.js';
 import { CancelAttendanceUseCase } from './cancel-attendance.use-case.js';
 import { CurrentSessionResolver } from '../current-session-resolver.js';
+import { RosterAssembler } from '../roster-assembler.js';
 import { InMemorySeasonRepository } from '../../infrastructure/in-memory-season.repository.js';
 import { SessionRepository } from '../../domain/ports/session.repository.js';
 import { PlayerRepository } from '../../domain/ports/player.repository.js';
@@ -62,6 +63,7 @@ const createUseCase = (
     sessionRepository,
     playerRepository,
     new CurrentSessionResolver(sessionRepository, seasonRepository),
+    new RosterAssembler(playerRepository),
   );
 
 describe('CancelAttendanceUseCase', () => {
@@ -156,7 +158,9 @@ describe('CancelAttendanceUseCase', () => {
     const result = await useCase.execute(input('self'));
 
     expect(result.status).toBe('canceled');
-    expect(result.roster).toEqual([guestPlayer.displayName]);
+    expect(result.roster).toEqual([
+      { name: guestPlayer.displayName, walkIn: false },
+    ]);
   });
 
   it("returns 'not-registered' when the player exists but is not in this week's roster", async () => {
@@ -177,7 +181,8 @@ describe('CancelAttendanceUseCase', () => {
     expect(result).toMatchObject({
       status: 'not-registered',
       playerName: memberPlayer.displayName,
-      roster: [guestPlayer.displayName],
+      roster: [{ name: guestPlayer.displayName, walkIn: false }],
+      absentees: [],
     });
     expect(save).not.toHaveBeenCalled();
   });
@@ -257,7 +262,7 @@ describe('CancelAttendanceUseCase', () => {
 
       const result = await useCase.execute(input('self'));
 
-      expect(result.roster).toEqual(['Player2']);
+      expect(result.roster).toEqual([{ name: 'Player2', walkIn: false }]);
     });
 
     const rosterIdsOf = async (
@@ -269,6 +274,33 @@ describe('CancelAttendanceUseCase', () => {
       );
       return session?.roster.map((a) => a.id.value) ?? null;
     };
+
+    it('lists the season member as absent after they cancel', async () => {
+      useCase = createUseCase(
+        InMemorySessionRepository.empty(),
+        InMemoryPlayerRepository.with(
+          seasonMember({ id: PlayerId.of('P1'), lineUserId: 'L1' }),
+          seasonMember({
+            id: PlayerId.of('P2'),
+            lineUserId: 'L2',
+            displayName: 'Player2',
+          }),
+        ),
+        InMemorySeasonRepository.with(
+          seasonWith({ memberIds: ['P1', 'P2'].map(PlayerId.of) }),
+        ),
+      );
+
+      const result = await useCase.execute(input('self'));
+
+      expect(result).toEqual({
+        status: 'canceled',
+        playerName: 'Member',
+        playDate: '2026-11-25',
+        roster: [{ name: 'Player2', walkIn: false }],
+        absentees: ['Member'],
+      });
+    });
 
     it('keeps the season members when a non-member cancels on a new session', async () => {
       const sessionRepository = InMemorySessionRepository.empty();
@@ -286,7 +318,8 @@ describe('CancelAttendanceUseCase', () => {
         status: 'not-registered',
         playerName: 'Guest',
         playDate: '2026-11-25',
-        roster: ['Member'],
+        roster: [{ name: 'Member', walkIn: false }],
+        absentees: [],
       });
       // 開場由 resolver 存檔：use case 沒存，帶季租成員的新場次也要留著
       expect(await rosterIdsOf(sessionRepository)).toEqual(['P1']);
@@ -310,7 +343,8 @@ describe('CancelAttendanceUseCase', () => {
         status: 'not-registered',
         playerName: null,
         playDate: '2026-11-25',
-        roster: ['Member'],
+        roster: [{ name: 'Member', walkIn: false }],
+        absentees: [],
       });
       expect(await rosterIdsOf(sessionRepository)).toEqual(['P8']);
     });
@@ -398,6 +432,7 @@ describe('CancelAttendanceUseCase', () => {
         playerName: 'Member',
         playDate: '2026-11-25',
         roster: [],
+        absentees: [],
       });
       expect(await rosterIdsOf(sessionRepository)).toEqual([]);
     });

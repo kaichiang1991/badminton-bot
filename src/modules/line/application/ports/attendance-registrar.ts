@@ -1,15 +1,23 @@
+/** 名單上的一個人；`walkIn` 是臨打（這週有季租、但他不是季租成員） */
+export interface RosterEntry {
+  name: string;
+  walkIn: boolean;
+}
+
 export type RegistrationOutcome =
   | {
       status: 'registered' | 'already-registered';
       playerName: string;
       position: number;
       playDate: string;
-      roster: string[];
+      roster: RosterEntry[];
+      /** 這週請假的季租成員的名字 */
+      absentees: string[];
     }
   | {
       status: 'paused';
       playDate: string;
-      roster: string[];
+      roster: [];
     };
 
 export type CancellationOutcome =
@@ -17,12 +25,14 @@ export type CancellationOutcome =
       status: 'not-registered' | 'canceled';
       playerName: string | null;
       playDate: string;
-      roster: string[];
+      roster: RosterEntry[];
+      /** 這週請假的季租成員的名字 */
+      absentees: string[];
     }
   | {
       status: 'paused';
       playDate: string;
-      roster: string[];
+      roster: [];
     };
 
 /** 本人用 LINE 帳號（self），代報用名字（proxy） */

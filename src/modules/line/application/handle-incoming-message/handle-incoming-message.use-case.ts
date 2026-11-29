@@ -13,6 +13,7 @@ import {
   AttendanceRegistrar,
   CancellationOutcome,
   RegistrationOutcome,
+  RosterEntry,
 } from '../ports/attendance-registrar.js';
 import { MemberProfileFetcher } from '../ports/member-profile-fetcher.js';
 import type { LineCommand } from '../line-command.js';
@@ -202,12 +203,26 @@ export class HandleIncomingMessageUseCase implements UseCase<
     return this.registrationReply(await this.registerSelf(userId, event));
   }
 
-  /** 打球日（YYYY/MM/DD）加上依報名順序編號的名單 */
-  private formatRoster(playDate: string, names: string[]): string {
-    return [
+  /**
+   * 打球日（YYYY/MM/DD）加上依報名順序編號的名單，臨打的人後面標（臨打）；
+   * 有季租成員請假時，空一行後列出他們
+   */
+  private formatRoster(
+    playDate: string,
+    roster: RosterEntry[],
+    absentees: string[],
+  ): string {
+    const lines = [
       this.formatPlayDate(playDate),
-      ...names.map((name, index) => `${index + 1}. ${name}`),
-    ].join('\n');
+      ...roster.map(
+        ({ name, walkIn }, index) =>
+          `${index + 1}. ${name}${walkIn ? '（臨打）' : ''}`,
+      ),
+    ];
+    if (absentees.length > 0) {
+      lines.push('', `請假：${absentees.join(', ')}`);
+    }
+    return lines.join('\n');
   }
 
   private formatPlayDate(playDate: string) {
@@ -219,7 +234,11 @@ export class HandleIncomingMessageUseCase implements UseCase<
       return this.pauseReply(outcome.playDate);
     }
 
-    const roster = this.formatRoster(outcome.playDate, outcome.roster);
+    const roster = this.formatRoster(
+      outcome.playDate,
+      outcome.roster,
+      outcome.absentees,
+    );
 
     if (outcome.status === 'already-registered') {
       return `${outcome.playerName} 已經在名單上囉！\n${roster}`;
@@ -299,7 +318,11 @@ export class HandleIncomingMessageUseCase implements UseCase<
       return this.pauseReply(outcome.playDate);
     }
 
-    const roster = this.formatRoster(outcome.playDate, outcome.roster);
+    const roster = this.formatRoster(
+      outcome.playDate,
+      outcome.roster,
+      outcome.absentees,
+    );
 
     if (outcome.status === 'not-registered') {
       // 本人取消且找不到 Player 時 attendance 不知道名字（playerName 是 null）

@@ -4,6 +4,7 @@ import { RegisterAttendanceUseCase } from '../../attendance/application/register
 import { PlayerId } from '../../attendance/domain/player-id.js';
 import { InMemoryPlayerRepository } from '../../attendance/infrastructure/in-memory-player.repository.js';
 import { InMemorySessionRepository } from '../../attendance/infrastructure/in-memory-session.repository.js';
+import { RosterAssembler } from '../../attendance/application/roster-assembler.js';
 import { CurrentSessionResolver } from '../../attendance/application/current-session-resolver.js';
 import { InMemorySeasonRepository } from '../../attendance/infrastructure/in-memory-season.repository.js';
 import { AttendanceRegistrarAdapter } from './attendance-registrar.adapter.js';
@@ -36,6 +37,7 @@ describe('AttendanceRegistrarAdapter', () => {
     const players = InMemoryPlayerRepository.empty();
     const sessions = InMemorySessionRepository.empty();
     const resolver = new CurrentSessionResolver(sessions, seasons);
+    const rosterAssembler = new RosterAssembler(players);
     return new AttendanceRegistrarAdapter(
       new FindPlayerByLineUserUseCase(players),
       new RegisterAttendanceUseCase(
@@ -43,8 +45,9 @@ describe('AttendanceRegistrarAdapter', () => {
         players,
         new FixedPlayerIdGenerator(),
         resolver,
+        rosterAssembler,
       ),
-      new CancelAttendanceUseCase(sessions, players, resolver),
+      new CancelAttendanceUseCase(sessions, players, resolver, rosterAssembler),
     );
   };
 
@@ -100,7 +103,8 @@ describe('AttendanceRegistrarAdapter', () => {
         playerName: '小明',
         position: 1,
         playDate: '2026-11-25',
-        roster: ['小明'],
+        roster: [{ name: '小明', walkIn: false }],
+        absentees: [],
       });
     });
 
@@ -112,7 +116,8 @@ describe('AttendanceRegistrarAdapter', () => {
         playerName: '小明',
         position: 1,
         playDate: '2026-11-25',
-        roster: ['小明'],
+        roster: [{ name: '小明', walkIn: false }],
+        absentees: [],
       });
     });
 
@@ -134,7 +139,11 @@ describe('AttendanceRegistrarAdapter', () => {
         playerName: '阿華',
         position: 2,
         playDate: '2026-11-25',
-        roster: ['小明', '阿華'],
+        roster: [
+          { name: '小明', walkIn: false },
+          { name: '阿華', walkIn: false },
+        ],
+        absentees: [],
       });
     });
 
@@ -169,7 +178,8 @@ describe('AttendanceRegistrarAdapter', () => {
         status: 'canceled',
         playerName: '小明',
         playDate: '2026-11-25',
-        roster: ['阿華'],
+        roster: [{ name: '阿華', walkIn: false }],
+        absentees: [],
       });
     });
 
@@ -179,6 +189,7 @@ describe('AttendanceRegistrarAdapter', () => {
         playerName: null,
         playDate: '2026-11-25',
         roster: [],
+        absentees: [],
       });
     });
 
@@ -205,6 +216,7 @@ describe('AttendanceRegistrarAdapter', () => {
         playerName: '阿華',
         playDate: '2026-11-25',
         roster: [],
+        absentees: [],
       });
     });
 
@@ -215,7 +227,8 @@ describe('AttendanceRegistrarAdapter', () => {
         status: 'not-registered',
         playerName: '阿華',
         playDate: '2026-11-25',
-        roster: ['小明'],
+        roster: [{ name: '小明', walkIn: false }],
+        absentees: [],
       });
     });
 

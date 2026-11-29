@@ -247,10 +247,10 @@ LINE webhook
 2. `PlaySchedule.sessionWeekFor(now)` → `SessionId.of(groupId, week)` → `findById`，沒有就 `Session.open`
 3. `session.register(player.id, now)`：`AlreadyRegisteredError` 轉成 `already-registered`
 4. 存檔，回 `registered`
-5. 結果帶 `playDate`（那一場的打球日，`PlaySchedule.playDateOf(week)`）、`roster`（整場名單的名字，依報名時間排序）與 `position`（這次報名的人在名單上的順位）。`registered` 與 `already-registered` 都帶完整名單
+5. 結果帶 `playDate`（那一場的打球日，`PlaySchedule.playDateOf(week)`）、`roster`（整場名單 `{ name, walkIn }[]`，季租成員在前、臨打在後，兩群各自依報名時間排序；`walkIn` 是臨打：這週是季的打球週、而且不是季租成員）、`absentees`（這週請假的季租成員的名字：不在名單上的季租成員）與 `position`（這次報名的人在 `roster` 上的順位）。`registered` 與 `already-registered` 都帶完整名單
    - 名字用 `PlayerRepository.findAllByIds(session.roster 的 id)` 一次查回來，再照 `session.roster` 的順序排（repository 不保證順序）
    - session 裡有 `playerId` 卻找不到 `Player` 時丟錯（資料壞了），不回空白
-6. `line` 用 `playDate` 與 `roster` 回覆 `2026/11/25\n1. 小明\n2. 阿華`
+6. `line` 用 `playDate`、`roster`、`absentees` 回覆 `2026/11/25\n1. 小明\n2. 阿華（臨打）\n\n請假：大雄`（沒有人請假就沒有最後那段）
 
 **`-1`（本人）**：取消不建立 Player，不需要名字
 1. `line`：`event.userId` 是 `null` 就回 `MISSING_USER_ID_REPLY`
@@ -263,7 +263,7 @@ LINE webhook
 1. 找目前場次（共用的 `CurrentSessionResolver`，見下方）：暫停週直接回 `paused`；沒有場次就開場
 2. 找取消對象（self：`findByGroupAndLineUserId`；guest：`findUnlinkedByName`），找不到**不建立**
 3. Player 不存在 → `not-registered`；`session.cancel` 丟 `NotRegisteredError` → `not-registered`
-4. 存檔，回 `canceled`，結果帶 `playerName`（self 找不到 Player 時是 `null`）、`playDate`、`roster`（取消後的名單）
+4. 存檔，回 `canceled`，結果帶 `playerName`（self 找不到 Player 時是 `null`）、`playDate`、`roster`、`absentees`（取消後的名單與請假的季租成員，形狀同 register）
 5. `line`：`canceled` 只回名單；`not-registered` 前面多一行 `小明 不在名單上！`（`playerName` 是 `null` 時用 `你不在名單上！`）；`paused` 回 `2026/11/25 這週暫停`
 
 **季租對上面流程的影響**（已實作）

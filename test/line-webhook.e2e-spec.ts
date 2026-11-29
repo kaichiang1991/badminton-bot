@@ -402,7 +402,8 @@ describe('POST /webhook (e2e)', () => {
 
       const replies = replyTexts();
       expect(replies).toHaveLength(5);
-      expect(replies[1]).toMatch(/\n1\. 小明$/);
+      // 季開了但沒有季租成員，報名的人都是臨打
+      expect(replies[1]).toMatch(/\n1\. 小明（臨打）$/);
 
       const paused = /^已暫停 (\d{4}\/\d{2}\/\d{2})\n最後一場順延到 /.exec(
         replies[2],
@@ -492,7 +493,7 @@ describe('POST /webhook (e2e)', () => {
       expect(replies).toHaveLength(6);
       expect(replies[3]).toMatch(/^\d{4}\/\d{2}\/\d{2} 這週暫停$/);
       expect(replies[4]).toMatch(/^已恢復 \d{4}\/\d{2}\/\d{2}\n最後一場提前到 /);
-      expect(replies[5]).toMatch(/^\d{4}\/\d{2}\/\d{2}\n1\. 小明\n2\. 阿華$/);
+      expect(replies[5]).toMatch(/^\d{4}\/\d{2}\/\d{2}\n1\. 小明（臨打）\n2\. 阿華（臨打）$/);
     });
   });
 });

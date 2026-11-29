@@ -92,16 +92,20 @@ port 用 `abstract class` 而不是 `interface`：interface 編譯後消失，ab
 
 - 代報放在 `userId` 檢查之前：沒同意提供資料的人還是可以幫朋友代報。
 - 先 `findPlayerName` 再打 LINE API：只有第一次報名才需要一次額外的網路呼叫。
-- 回覆由 `registrationReply` 組出來，內容是「報名的那一場的打球日」加上「整場名單」（依報名時間排序）：
+- 回覆由 `registrationReply` 組出來，內容是「報名的那一場的打球日」加上「整場名單」（季租成員在前、臨打在後，各自依報名時間排序；沒有季租的週就是報名時間順序）：
 
   ```
   2026/11/25
   1. 小明
-  2. 阿華
+  2. 阿華（臨打）
+
+  請假：大雄, 胖虎
   ```
 
   - 日期來自 `RegistrationOutcome.playDate`（`YYYY-MM-DD`，由 `attendance` 算好），`line` 只負責換成 `YYYY/MM/DD`。
-  - 名單來自 `RegistrationOutcome.roster`（名字陣列，`attendance` 已排好順序），編號是陣列位置 + 1。`position` 目前沒有用在回覆上。
+  - 名單來自 `RegistrationOutcome.roster`（`{ name, walkIn }[]`，`attendance` 已排好順序），編號是陣列位置 + 1。`position` 目前沒有用在回覆上。
+  - `walkIn` 的人名字後面加 `（臨打）`：這週有季租、但他不是季租成員。這週沒有季租時 `attendance` 一律回 `false`，所以不會標。
+  - `RegistrationOutcome.absentees`（這週請假的季租成員的名字）不是空的時候，名單後空一行再加 `請假：A, B`；沒有人請假就沒有這一段。`-1` 的回覆用同一個 `formatRoster`，格式相同。
   - `already-registered` 會在前面多一行 `小明 已經在名單上囉！`。重複報名不是錯誤，不用 try/catch。
   - `paused`（這週被季租暫停）只回一行 `2026/11/25 這週暫停`，沒有名單。要先判斷它，TypeScript 才會把 outcome 收窄成有 `playerName` 的形狀。
 - 已知：暫停週遇到第一次 `+1` 的人，`findPlayerName` 找不到還是會打一次 profile API（`attendance` 不會建立 Player，只是多一次呼叫）。

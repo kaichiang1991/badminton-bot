@@ -29,8 +29,12 @@ describe('AttendanceModule', () => {
     }).compile();
 
     // 還沒有 use case 用到它們（Step 7 / 3-3 才用），先確認綁定存在
-    expect(moduleRef.get(SeasonRepository)).toBeInstanceOf(InMemorySeasonRepository);
-    expect(moduleRef.get(SeasonIdGenerator)).toBeInstanceOf(UuidSeasonIdGenerator);
+    expect(moduleRef.get(SeasonRepository)).toBeInstanceOf(
+      InMemorySeasonRepository,
+    );
+    expect(moduleRef.get(SeasonIdGenerator)).toBeInstanceOf(
+      UuidSeasonIdGenerator,
+    );
   });
 
   it('resolves CurrentSessionResolver sharing the same session repository', async () => {
@@ -59,7 +63,9 @@ describe('AttendanceModule', () => {
     const useCase = moduleRef.get(FindPlayerByLineUserUseCase);
 
     expect(
-      await useCase.execute(FindPlayerByLineUserInput.of({ groupId: 'G1', lineUserId: 'L1' })),
+      await useCase.execute(
+        FindPlayerByLineUserInput.of({ groupId: 'G1', lineUserId: 'L1' }),
+      ),
     ).toBeNull();
   });
 
@@ -82,12 +88,15 @@ describe('AttendanceModule', () => {
       playerName: 'MemberName',
       position: 1,
       playDate: '2026-11-25',
-      roster: ['MemberName'],
+      roster: [{ name: 'MemberName', walkIn: false }],
+      absentees: [],
     });
     expect(
       await moduleRef
         .get(FindPlayerByLineUserUseCase)
-        .execute(FindPlayerByLineUserInput.of({ groupId: 'G1', lineUserId: 'L1' })),
+        .execute(
+          FindPlayerByLineUserInput.of({ groupId: 'G1', lineUserId: 'L1' }),
+        ),
     ).toMatchObject({ displayName: 'MemberName' });
   });
 
@@ -107,7 +116,9 @@ describe('AttendanceModule', () => {
     );
     const result = await moduleRef
       .get(CancelAttendanceUseCase)
-      .execute(CancelAttendanceInput.self({ groupId: 'G1', lineUserId: 'L1', now }));
+      .execute(
+        CancelAttendanceInput.self({ groupId: 'G1', lineUserId: 'L1', now }),
+      );
 
     // register 和 cancel 拿到不同的 repository 實例時，這裡會是 not-registered
     expect(result).toEqual({
@@ -115,6 +126,7 @@ describe('AttendanceModule', () => {
       playerName: 'MemberName',
       playDate: '2026-11-25',
       roster: [],
+      absentees: [],
     });
   });
 
@@ -128,7 +140,9 @@ describe('AttendanceModule', () => {
 
     await moduleRef
       .get(OpenSeasonUseCase)
-      .execute(OpenSeasonInput.of({ groupId, startDate: '2026-11-25', count: 3, now }));
+      .execute(
+        OpenSeasonInput.of({ groupId, startDate: '2026-11-25', count: 3, now }),
+      );
     const result = await moduleRef
       .get(PauseSessionUseCase)
       .execute(PauseSessionInput.current({ groupId, now }));
@@ -141,9 +155,9 @@ describe('AttendanceModule', () => {
     });
     // 暫停後，那週的 +1 經 CurrentSessionResolver 回 paused
     await expect(
-      moduleRef.get(RegisterAttendanceUseCase).execute(
-        RegisterAttendanceInput.proxy({ groupId, name: '小明', now }),
-      ),
+      moduleRef
+        .get(RegisterAttendanceUseCase)
+        .execute(RegisterAttendanceInput.proxy({ groupId, name: '小明', now })),
     ).resolves.toMatchObject({ status: 'paused', playDate: '2026-11-25' });
   });
 
@@ -157,7 +171,9 @@ describe('AttendanceModule', () => {
 
     await moduleRef
       .get(OpenSeasonUseCase)
-      .execute(OpenSeasonInput.of({ groupId, startDate: '2026-11-25', count: 3, now }));
+      .execute(
+        OpenSeasonInput.of({ groupId, startDate: '2026-11-25', count: 3, now }),
+      );
     await moduleRef
       .get(PauseSessionUseCase)
       .execute(PauseSessionInput.current({ groupId, now }));
@@ -173,9 +189,9 @@ describe('AttendanceModule', () => {
     });
     // 恢復後，那週的 +1 照常報名
     await expect(
-      moduleRef.get(RegisterAttendanceUseCase).execute(
-        RegisterAttendanceInput.proxy({ groupId, name: '小明', now }),
-      ),
+      moduleRef
+        .get(RegisterAttendanceUseCase)
+        .execute(RegisterAttendanceInput.proxy({ groupId, name: '小明', now })),
     ).resolves.toMatchObject({ status: 'registered', playDate: '2026-11-25' });
   });
 });

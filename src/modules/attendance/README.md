@@ -82,9 +82,13 @@
   - 順序：`CurrentSessionResolver.resolve` → 暫停就回 `paused` → 找或建立 Player → `session.register` → 存檔。use case 不再自己算週、找場次、開場
   - resolve 放在最前面，所以**暫停週不建立 Player**（暫停週不留下任何資料）
   - 回傳 `RegisterAttendanceResult`，用 `status` 分辨的 union：
-    - `{ status: 'registered' | 'already-registered', playerName, position, playDate, roster }`
-    - `{ status: 'paused', playDate, roster: [] }`（沒有建立 Player，所以沒有 `playerName`、`position`）
-    - `playDate` 是那一場的打球日（台北日期 `YYYY-MM-DD`，`PLAY_SCHEDULE.playDateOf(resolver 回的 week)`），`roster` 是整場名單的名字（依報名時間排序；session 裡的人找不到 `Player` 時丟錯）
+    - `{ status: 'registered' | 'already-registered', playerName, position, playDate, roster, absentees }`
+    - `{ status: 'paused', playDate, roster: [] }`（沒有建立 Player，所以沒有 `playerName`、`position`、`absentees`）
+    - `playDate` 是那一場的打球日（台北日期 `YYYY-MM-DD`，`PLAY_SCHEDULE.playDateOf(resolver 回的 week)`）
+    - `roster`、`absentees` 由 `RosterAssembler` 組（`application/roster-assembler.ts`，register / cancel 共用；DTO 在 `application/roster.dto.ts`）：
+      - `roster` 是整場名單 `{ name, walkIn }[]`（季租成員在前、臨打在後，兩群各自依報名時間排序，`position` 也照這個順序；session 裡的人找不到 `Player` 時丟錯）。`walkIn`（臨打）= 這週是季的打球週、而且這個人不是季租成員
+      - `absentees` 是這週請假的季租成員的名字：季租成員裡不在名單上的人，依加入季租的順序
+      - 這週不是季的打球週（沒有季、季還沒開始；`CurrentSessionResolver` 回的 `seasonMemberIds` 是 `null`）時，`walkIn` 一律 `false`、`absentees` 是空陣列
   - `AlreadyRegisteredError` 在 use case 內轉成結果，此時不存 session（`register` 先檢查再修改，session 沒變；新開的場 resolver 已經存過）：
     - 這次才開的場（`isNew`）→ `registered`：季租成員自己 `+1` 開場，已被自動報名，對本人來說就是報名成功
     - 既有的場 → `already-registered`
@@ -95,7 +99,7 @@
   - 順序：`CurrentSessionResolver.resolve` → 暫停就回 `paused` → 找 Player → `session.cancel` → 存檔。use case 不再自己算週、找場次
   - resolve 放在最前面，所以暫停週不查 Player、不開場；其他週**一定會開場**（任一指令都會開場），季租成員在任何人 `+1` 之前 `-1` 也能取消
   - 回傳 `CancelAttendanceResult`，用 `status` 分辨的 union（跟 register 一致）：
-    - `{ status: 'canceled' | 'not-registered', playerName, playDate, roster }`，`roster` 是取消後的名單
+    - `{ status: 'canceled' | 'not-registered', playerName, playDate, roster, absentees }`，`roster`、`absentees` 是取消後的名單與請假的季租成員（形狀同 register；季租成員 `-1` 後會出現在 `absentees`）
     - `{ status: 'paused', playDate, roster: [] }`（沒有 `playerName`）
   - `not-registered` 的兩種情況，use case 都不存 session（新開的場 resolver 已經存過，帶著的季租成員不會消失）：
     - Player 不存在
@@ -244,11 +248,11 @@ await sessionRepository.save(session)
 - `RegisterAttendanceUseCase.execute` 可以抽成 `findOrCreateMember` / `findOrCreateGuest`
 - `findUnlinkedByName` 照原樣比對名字，目前靠 `CommandParser` 先 trim；其他呼叫端傳入前後有空白的名字會重複建立代報的球員
 - 同一個 `lineUserId` 在不同群組是不同 Player，目前只有一個群組在用，還沒有測試
-- 組名單（`RegisterAttendanceUseCase.getSessionRosterNames`）抽成 `RosterQuery`，見下方「名單查詢（RosterQuery）規劃」
+- 組名單已經收到 `RosterAssembler`（application 的共用元件，直接用 `PlayerRepository`）；還沒抽成 `RosterQuery` port，見下方「名單查詢（RosterQuery）規劃」
 
 ### 名單查詢（RosterQuery）規劃
 
-`getSessionRosterNames` 同時用到 `Session` 和 `Player`，但**不要收進任何一個 repository 或聚合**：
+組名單（現在的 `RosterAssembler`）同時用到 `Session`、`Season` 的成員和 `Player`，但**不要收進任何一個 repository 或聚合**：
 
 - 一個聚合一個 repository，repo 只存取自己的聚合；`SessionRepository` 回傳 player 名字就會跨過聚合邊界
 - 聚合之間只用 ID 參照，`Session` 不能自己載入 `Player`

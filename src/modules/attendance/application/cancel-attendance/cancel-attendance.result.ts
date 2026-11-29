@@ -1,3 +1,5 @@
+import { RosterEntryDto } from '../roster.dto.js';
+
 export type CancelAttendanceResult =
   | {
       status: 'not-registered' | 'canceled';
@@ -7,10 +9,12 @@ export type CancelAttendanceResult =
        */
       playerName: string | null;
       playDate: string;
-      roster: string[];
+      roster: RosterEntryDto[];
+      /** 這週請假的季租成員 */
+      absentees: string[];
     }
   | {
       status: 'paused';
       playDate: string;
-      roster: string[];
+      roster: [];
     };

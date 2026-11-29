@@ -77,6 +77,20 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
   position = 1;
   /** 沒設定時，名單只有這次報名的人 */
   roster: string[] | null = null;
+  /** 名單上要標成臨打的名字 */
+  walkIns: string[] = [];
+  /** 這週請假的季租成員 */
+  absentees: string[] = [];
+
+  private rosterOf(fallback: string[]) {
+    return {
+      roster: (this.roster ?? fallback).map((name) => ({
+        name,
+        walkIn: this.walkIns.includes(name),
+      })),
+      absentees: this.absentees,
+    };
+  }
   readonly proxyCalls: { groupId: string; name: string; now: Date }[] = [];
 
   /** 個別 LINE 帳號已存的名字（`/add` 一次查多人用）；沒列到的人用 storedName */
@@ -101,7 +115,7 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
       playerName: p.displayName,
       position: this.position,
       playDate: '2026-11-25',
-      roster: this.roster ?? [p.displayName],
+      ...this.rosterOf([p.displayName]),
     });
   }
 
@@ -119,7 +133,7 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
       playerName: p.name,
       position: this.position,
       playDate: '2026-11-25',
-      roster: this.roster ?? [p.name],
+      ...this.rosterOf([p.name]),
     });
   }
 
@@ -150,7 +164,7 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
       status: this.storedName === null ? 'not-registered' : this.cancelStatus,
       playerName: this.storedName,
       playDate: '2026-11-25',
-      roster: this.roster ?? [],
+      ...this.rosterOf([]),
     });
   }
 
@@ -167,7 +181,7 @@ class FakeAttendanceRegistrar extends AttendanceRegistrar {
       status: this.cancelStatus,
       playerName: p.name,
       playDate: '2026-11-25',
-      roster: this.roster ?? [],
+      ...this.rosterOf([]),
     });
   }
 }
@@ -1059,6 +1073,38 @@ describe('HandleIncomingMessageUseCase', () => {
       ]);
     });
 
+    it('marks walk-ins after their names', async () => {
+      attendance.roster = ['小明', '阿華', 'Kai'];
+      attendance.walkIns = ['阿華', 'Kai'];
+
+      await useCase.execute(text('+1 Kai'));
+
+      expect(sender.replies[0]?.text).toBe(
+        '2026/11/25\n1. 小明\n2. 阿華（臨打）\n3. Kai（臨打）',
+      );
+    });
+
+    it('lists absent season members after a blank line', async () => {
+      attendance.roster = ['小明', 'Kai'];
+      attendance.walkIns = ['Kai'];
+      attendance.absentees = ['阿華', '大雄'];
+
+      await useCase.execute(text('+1 Kai'));
+
+      expect(sender.replies[0]?.text).toBe(
+        '2026/11/25\n1. 小明\n2. Kai（臨打）\n\n請假：阿華, 大雄',
+      );
+    });
+
+    it('lists absent season members even when nobody is on the roster', async () => {
+      attendance.roster = [];
+      attendance.absentees = ['阿華'];
+
+      await useCase.execute(text('+1 Kai'));
+
+      expect(sender.replies[0]?.text).toBe('2026/11/25\n\n請假：阿華');
+    });
+
     it('keeps the play date and the whole roster when already registered', async () => {
       attendance.status = 'already-registered';
       attendance.roster = ['Kai', '阿華'];
@@ -1136,6 +1182,18 @@ describe('HandleIncomingMessageUseCase', () => {
             text: '2026/11/25\n1. 小明\n2. 阿華',
           },
         ]);
+      });
+
+      it('marks walk-ins and lists absent season members', async () => {
+        attendance.roster = ['小明', '阿華'];
+        attendance.walkIns = ['阿華'];
+        attendance.absentees = ['Kai'];
+
+        await useCase.execute(text('-1 Kai'));
+
+        expect(sender.replies[0]?.text).toBe(
+          '2026/11/25\n1. 小明\n2. 阿華（臨打）\n\n請假：Kai',
+        );
       });
 
       it('tells the guest is not on the roster', async () => {
