@@ -10,12 +10,16 @@ import { PlayerId } from '../../domain/player-id.js';
 import { WeekOf } from '../../domain/week-of.js';
 import { SeasonRepository } from '../../domain/ports/season.repository.js';
 import { PLAY_SCHEDULE } from '../../domain/play-schedule.js';
+import { PlayerRepository } from '../../domain/ports/player.repository.js';
 
 class GetSeasonDetailUseCase implements UseCase<
   GetSeasonDetailInput,
   Promise<GetSeasonDetailResult>
 > {
-  constructor(private readonly seasonRepository: SeasonRepository) {}
+  constructor(
+    private readonly seasonRepository: SeasonRepository,
+    private readonly playerRepository: PlayerRepository,
+  ) {}
 
   async execute(input: GetSeasonDetailInput): Promise<GetSeasonDetailResult> {
     const week = PLAY_SCHEDULE.sessionWeekFor(input.now);
@@ -113,9 +117,9 @@ describe('GetSeasonDetailUseCase', () => {
     it('reports no-season once the last play day has passed', async () => {
       setUp({ seasons: [seasonWith()] });
 
-      await expect(
-        useCase.execute(input(AFTER_LAST)),
-      ).resolves.toStrictEqual({ status: 'no-season' });
+      await expect(useCase.execute(input(AFTER_LAST))).resolves.toStrictEqual({
+        status: 'no-season',
+      });
     });
   });
 
@@ -216,7 +220,11 @@ describe('GetSeasonDetailUseCase', () => {
       // repository 依存入順序回傳（P1 在前），結果要照 memberIds 的順序
       setUp({
         seasons: [seasonWith({ memberIds: [p('P2'), p('P3'), p('P1')] })],
-        players: [player('P1', '小明'), player('P2', '阿華'), player('P3', '大雄')],
+        players: [
+          player('P1', '小明'),
+          player('P2', '阿華'),
+          player('P3', '大雄'),
+        ],
       });
 
       await expect(useCase.execute(input())).resolves.toMatchObject({

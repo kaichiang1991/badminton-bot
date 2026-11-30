@@ -100,7 +100,7 @@ export class Season extends AggregateRoot<SeasonId> {
     return [...this._memberIds];
   }
   get pausedWeeks(): WeekOf[] {
-    return [...this._pausedWeeks];
+    return [...this._pausedWeeks].sort((a, b) => (a.isBefore(b) ? -1 : 1));
   }
 
   isPaused(week: WeekOf): boolean {
