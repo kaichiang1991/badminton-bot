@@ -1,6 +1,4 @@
-import { UseCase } from '../../../../shared/application/index.js';
 import { GetSeasonDetailInput } from './get-season-detail.input.js';
-import { GetSeasonDetailResult } from './get-season-detail.result.js';
 import { InMemorySeasonRepository } from '../../infrastructure/in-memory-season.repository.js';
 import { InMemoryPlayerRepository } from '../../infrastructure/in-memory-player.repository.js';
 import { Season } from '../../domain/season.js';
@@ -8,61 +6,7 @@ import { SeasonId } from '../../domain/season-id.js';
 import { Player } from '../../domain/player.js';
 import { PlayerId } from '../../domain/player-id.js';
 import { WeekOf } from '../../domain/week-of.js';
-import { SeasonRepository } from '../../domain/ports/season.repository.js';
-import { PLAY_SCHEDULE } from '../../domain/play-schedule.js';
-import { PlayerRepository } from '../../domain/ports/player.repository.js';
-
-class GetSeasonDetailUseCase implements UseCase<
-  GetSeasonDetailInput,
-  Promise<GetSeasonDetailResult>
-> {
-  constructor(
-    private readonly seasonRepository: SeasonRepository,
-    private readonly playerRepository: PlayerRepository,
-  ) {}
-
-  async execute(input: GetSeasonDetailInput): Promise<GetSeasonDetailResult> {
-    const week = PLAY_SCHEDULE.sessionWeekFor(input.now);
-
-    const season = await this.seasonRepository.findCurrent(input.groupId, week);
-
-    if (!season) {
-      return { status: 'no-season' };
-    }
-
-    return this.toResult(season, week);
-  }
-
-  private async toResult(
-    season: Season,
-    currentWeek: WeekOf,
-  ): Promise<GetSeasonDetailResult> {
-    const players = await this.playerRepository.findAllByIds(season.memberIds);
-
-    const nameOf = (memberId: PlayerId) => {
-      let player: Player | undefined;
-      if (!(player = players.find((player) => player.id.equals(memberId)))) {
-        throw new Error(`Player not found: ${memberId}`);
-      }
-      return player.displayName;
-    };
-
-    return {
-      status: 'found',
-      startDate: this.formatDateOfPlaySchedule(season.firstWeek),
-      lastDate: this.formatDateOfPlaySchedule(season.lastWeek),
-      pausedWeeks: season.pausedWeeks.map((week) =>
-        this.formatDateOfPlaySchedule(week),
-      ),
-      remainCount: season.remainCount(currentWeek),
-      members: season.memberIds.map((memberId) => nameOf(memberId)),
-    };
-  }
-
-  private formatDateOfPlaySchedule(week: WeekOf): string {
-    return PLAY_SCHEDULE.playDateOf(week);
-  }
-}
+import { GetSeasonDetailUseCase } from './get-season-detail.use-case.js';
 
 const NOW = new Date('2026-11-25T04:00:00Z'); // 台北週三 12:00，2026-W48
 const THURSDAY = new Date('2026-11-25T16:00:00Z'); // UTC 仍是週三，台北已是週四 00:00，目前場次是 2026-W49
