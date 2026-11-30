@@ -498,7 +498,7 @@ export class HandleIncomingMessageUseCase implements UseCase<
 
   private showSeasonDetailReply(outcome: GetSeasonDetailOutcome): string {
     if (outcome.status === 'no-season') {
-      return '目前沒有季租';
+      return '目前沒有季租，請先用 /season 開季';
     }
 
     const resolvePauseDates = () => {
@@ -508,11 +508,18 @@ export class HandleIncomingMessageUseCase implements UseCase<
       return `\n暫停：${outcome.pausedDates.map((date) => this.formatPlayDate(date)).join('、')}`;
     };
 
+    const resolveMembers = () => {
+      if (!outcome.members.length) {
+        return '\n成員：尚無，用 /add 加入';
+      }
+      return `\n成員（${outcome.members.length}）：${outcome.members.join('、')}`;
+    };
+
     return (
       `本季：${this.formatPlayDate(outcome.startDate)} ～ ${this.formatPlayDate(outcome.lastDate)}` +
       `\n剩 ${outcome.remainingCount} 次` +
       resolvePauseDates() +
-      `\n成員（${outcome.members.length}）：${outcome.members.join('、')}`
+      resolveMembers()
     );
   }
 }
