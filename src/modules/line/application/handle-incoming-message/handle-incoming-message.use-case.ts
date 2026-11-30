@@ -501,10 +501,17 @@ export class HandleIncomingMessageUseCase implements UseCase<
       return '目前沒有季租';
     }
 
+    const resolvePauseDates = () => {
+      if (outcome.pausedDates.length === 0) {
+        return '';
+      }
+      return `\n暫停：${outcome.pausedDates.map((date) => this.formatPlayDate(date)).join('、')}`;
+    };
+
     return (
       `本季：${this.formatPlayDate(outcome.startDate)} ～ ${this.formatPlayDate(outcome.lastDate)}` +
       `\n剩 ${outcome.remainingCount} 次` +
-      `\n暫停：${outcome.pausedDates.map((date) => this.formatPlayDate(date)).join('、')}` +
+      resolvePauseDates() +
       `\n成員（${outcome.members.length}）：${outcome.members.join('、')}`
     );
   }
