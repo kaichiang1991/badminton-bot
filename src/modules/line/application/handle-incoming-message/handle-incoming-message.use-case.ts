@@ -502,10 +502,10 @@ export class HandleIncomingMessageUseCase implements UseCase<
     }
 
     return (
-      `本季：${outcome.startDate} ～ ${outcome.lastDate}` +
-      `剩 ${outcome.remainingCount} 次` +
-      `暫停：${outcome.pausedDates.join('、')}` +
-      `成員（${outcome.members.length}）：${outcome.members.join('、')}`
+      `本季：${this.formatPlayDate(outcome.startDate)} ～ ${this.formatPlayDate(outcome.lastDate)}` +
+      `\n剩 ${outcome.remainingCount} 次` +
+      `\n暫停：${outcome.pausedDates.map((date) => this.formatPlayDate(date)).join('、')}` +
+      `\n成員（${outcome.members.length}）：${outcome.members.join('、')}`
     );
   }
 }
