@@ -37,10 +37,15 @@ class GetSeasonDetailUseCase implements UseCase<
     season: Season,
     currentWeek: WeekOf,
   ): Promise<GetSeasonDetailResult> {
-    const players = await this.requireMembersAreAllPlayers(season.memberIds);
+    const players = await this.playerRepository.findAllByIds(season.memberIds);
 
-    const nameOf = (players: Player[], memberId: PlayerId) =>
-      players.find((player) => player.id.equals(memberId))!.displayName;
+    const nameOf = (memberId: PlayerId) => {
+      let player: Player | undefined;
+      if (!(player = players.find((player) => player.id.equals(memberId)))) {
+        throw new Error(`Player not found: ${memberId}`);
+      }
+      return player.displayName;
+    };
 
     return {
       status: 'found',
@@ -50,27 +55,12 @@ class GetSeasonDetailUseCase implements UseCase<
         this.formatDateOfPlaySchedule(week),
       ),
       remainCount: season.remainCount(currentWeek),
-      members: season.memberIds.map((memberId) => nameOf(players, memberId)),
+      members: season.memberIds.map((memberId) => nameOf(memberId)),
     };
   }
 
   private formatDateOfPlaySchedule(week: WeekOf): string {
     return PLAY_SCHEDULE.playDateOf(week);
-  }
-
-  private async requireMembersAreAllPlayers(
-    memberIds: PlayerId[],
-  ): Promise<Player[]> {
-    const players = await this.playerRepository.findAllByIds(memberIds);
-    if (
-      memberIds.some(
-        (memberId) => !players.some((player) => player.id.equals(memberId)),
-      )
-    ) {
-      throw new Error('Some members are not players');
-    }
-
-    return players;
   }
 }
 
