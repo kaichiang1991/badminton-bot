@@ -19,6 +19,7 @@ import { PrismaModule } from '../../shared/infrastructure/prisma/prisma.module.j
 import { PrismaPlayerRepository } from './infrastructure/prisma-player.repository.js';
 import { PrismaSessionRepository } from './infrastructure/prisma-session.repository.js';
 import { PrismaSeasonRepository } from './infrastructure/prisma-season.repository.js';
+import { GetSeasonDetailUseCase } from './application/get-season-detail/get-season-detail.use-case.js';
 
 /**
  * 在這裡把 domain/ports 的 repository 綁到 infrastructure 的實作。
@@ -40,6 +41,7 @@ import { PrismaSeasonRepository } from './infrastructure/prisma-season.repositor
     AddSeasonMembersUseCase,
     PauseSessionUseCase,
     ResumeSessionUseCase,
+    GetSeasonDetailUseCase,
     { provide: PlayerRepository, useClass: PrismaPlayerRepository },
     { provide: SessionRepository, useClass: PrismaSessionRepository },
     { provide: SeasonRepository, useClass: PrismaSeasonRepository },
@@ -54,6 +56,7 @@ import { PrismaSeasonRepository } from './infrastructure/prisma-season.repositor
     AddSeasonMembersUseCase,
     PauseSessionUseCase,
     ResumeSessionUseCase,
+    GetSeasonDetailUseCase,
   ],
 })
 export class AttendanceModule {}
