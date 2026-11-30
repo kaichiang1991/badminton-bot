@@ -49,10 +49,10 @@ export class GetSeasonDetailUseCase implements UseCase<
       status: 'found',
       startDate: this.formatDateOfPlaySchedule(season.firstWeek),
       lastDate: this.formatDateOfPlaySchedule(season.lastWeek),
-      pausedWeeks: season.pausedWeeks.map((week) =>
+      pausedDates: season.pausedWeeks.map((week) =>
         this.formatDateOfPlaySchedule(week),
       ),
-      remainCount: season.remainCount(currentWeek),
+      remainingCount: season.remainCount(currentWeek),
       members: season.memberIds.map(nameOf),
     };
   }

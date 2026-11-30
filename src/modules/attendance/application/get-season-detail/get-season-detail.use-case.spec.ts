@@ -89,8 +89,8 @@ describe('GetSeasonDetailUseCase', () => {
         status: 'found',
         startDate: '2026-11-25',
         lastDate: '2026-12-09',
-        pausedWeeks: [],
-        remainCount: 3,
+        pausedDates: [],
+        remainingCount: 3,
         members: [],
       });
     });
@@ -102,7 +102,7 @@ describe('GetSeasonDetailUseCase', () => {
         status: 'found',
         startDate: '2026-12-09',
         lastDate: '2026-12-23',
-        remainCount: 3,
+        remainingCount: 3,
       });
     });
 
@@ -111,7 +111,7 @@ describe('GetSeasonDetailUseCase', () => {
 
       await expect(
         useCase.execute(input(LAST_WEDNESDAY)),
-      ).resolves.toMatchObject({ status: 'found', remainCount: 1 });
+      ).resolves.toMatchObject({ status: 'found', remainingCount: 1 });
     });
   });
 
@@ -121,14 +121,14 @@ describe('GetSeasonDetailUseCase', () => {
 
       await expect(
         useCase.execute(input(NEXT_WEDNESDAY)),
-      ).resolves.toMatchObject({ remainCount: 2 });
+      ).resolves.toMatchObject({ remainingCount: 2 });
     });
 
     it('counts the play day as played from Thursday in Taipei', async () => {
       setUp({ seasons: [seasonWith()] });
 
       await expect(useCase.execute(input(THURSDAY))).resolves.toMatchObject({
-        remainCount: 2,
+        remainingCount: 2,
       });
     });
 
@@ -138,7 +138,7 @@ describe('GetSeasonDetailUseCase', () => {
       // W48 暫停，打球週是 W49、W50、W51；W49 那天還沒打
       await expect(
         useCase.execute(input(NEXT_WEDNESDAY)),
-      ).resolves.toMatchObject({ remainCount: 3 });
+      ).resolves.toMatchObject({ remainingCount: 3 });
     });
   });
 
@@ -147,7 +147,7 @@ describe('GetSeasonDetailUseCase', () => {
       setUp({ seasons: [seasonWith({ pausedWeeks: [w('2026-W49')] })] });
 
       await expect(useCase.execute(input())).resolves.toMatchObject({
-        pausedWeeks: ['2026-12-02'],
+        pausedDates: ['2026-12-02'],
         lastDate: '2026-12-16',
       });
     });
@@ -159,7 +159,7 @@ describe('GetSeasonDetailUseCase', () => {
       });
 
       await expect(useCase.execute(input())).resolves.toMatchObject({
-        pausedWeeks: ['2026-11-25', '2026-12-09'],
+        pausedDates: ['2026-11-25', '2026-12-09'],
         lastDate: '2026-12-23',
       });
     });
@@ -169,7 +169,7 @@ describe('GetSeasonDetailUseCase', () => {
 
       await expect(
         useCase.execute(input(NEXT_WEDNESDAY)),
-      ).resolves.toMatchObject({ pausedWeeks: ['2026-11-25'] });
+      ).resolves.toMatchObject({ pausedDates: ['2026-11-25'] });
     });
   });
 

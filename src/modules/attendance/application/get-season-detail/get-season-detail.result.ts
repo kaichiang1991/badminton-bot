@@ -3,8 +3,8 @@ export type GetSeasonDetailResult =
       status: 'found';
       startDate: string;
       lastDate: string;
-      pausedWeeks: string[];
-      remainCount: number;
+      pausedDates: string[];
+      remainingCount: number;
       members: string[];
     }
   | { status: 'no-season' };
