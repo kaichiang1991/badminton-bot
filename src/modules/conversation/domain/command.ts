@@ -8,7 +8,7 @@ export type PlainCommand =
   | { type: 'ping' };
 
 /** 斜線指令的名字（`/season` 的 `season`） */
-export type SlashCommandName = 'season' | 'add' | 'pause' | 'resume';
+export type SlashCommandName = 'season' | 'add' | 'pause' | 'resume' | 'detail';
 
 /**
  * 斜線指令：`/` 開頭的管理指令。
@@ -23,6 +23,7 @@ export type SlashCommand =
   | { type: 'pause'; date?: string }
   /** `/resume` / `/resume 2026/12/30`：參數跟 `/pause` 一樣 */
   | { type: 'resume'; date?: string }
+  | { type: 'show-season' }
   | { type: 'invalid-usage'; command: SlashCommandName };
 
 export type Command = PlainCommand | SlashCommand;

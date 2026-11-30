@@ -6,7 +6,8 @@ export type CommandDto =
   | { type: 'add-season-members'; mentionedUserIds: string[] }
   | { type: 'pause'; date?: string }
   | { type: 'resume'; date?: string }
+  | { type: 'show-season' }
   | {
       type: 'invalid-usage';
-      command: 'season' | 'add' | 'pause' | 'resume';
+      command: 'season' | 'add' | 'pause' | 'resume' | 'detail';
     };

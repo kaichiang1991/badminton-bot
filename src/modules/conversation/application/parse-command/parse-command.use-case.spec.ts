@@ -81,6 +81,19 @@ describe('ParseCommandUseCase', () => {
     });
   });
 
+  it('maps `/detail` to dto', () => {
+    expect(useCase.execute(input('/detail'))).toStrictEqual({
+      type: 'show-season',
+    });
+  });
+
+  it('maps invalid usage of `/detail` to dto', () => {
+    expect(useCase.execute(input('/detail abc'))).toStrictEqual({
+      type: 'invalid-usage',
+      command: 'detail',
+    });
+  });
+
   it('returns null when text is not a command', () => {
     expect(useCase.execute(input('hello'))).toBeNull();
   });

@@ -75,7 +75,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | 類型 | 名稱 | 說明 |
 |---|---|---|
 | Value Object | `Matcher` | `keyword`（包含）/ `exact`（完全相等）/ `regex`；`match` 回傳 regex 的 named groups，`CommandParser` 用它取名字 |
-| Type | `Command` | `register{name?}` / `cancel{name?}`（`name` 有值是代報）/ `show-roster` / `ping` / `open-season{startDate, count}` / `add-season-members{mentionedUserIds}` / `pause{date?}` / `resume{date?}` / `invalid-usage{command}`（斜線指令參數不對）；規劃中：`show-season` |
+| Type | `Command` | `register{name?}` / `cancel{name?}`（`name` 有值是代報）/ `show-roster` / `ping` / `open-season{startDate, count}` / `add-season-members{mentionedUserIds}` / `pause{date?}` / `resume{date?}` / `show-season`（`/detail`）/ `invalid-usage{command}`（斜線指令參數不對） |
 | Domain Service | `CommandParser` | `parse(text, mentionedUserIds): Command \| null`，`null` 代表一般聊天（忽略） |
 
 **日常指令**（`+` / `-` 和數字 `1` 都接受半形與全形）
@@ -93,7 +93,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 - 名字在前：空白可有可無，名字本身不能有空白（`今天 好累 +1` 不是指令）
 - 已知誤判：`1+1`、`B-1` 會被當成指令
 
-**季租管理指令**（`/season`、`/add`、`/pause`、`/resume` 已實作，`/detail` 規劃中）：用 `/` 開頭，和聊天內容與日常指令分開。群組裡任何人都能下。
+**季租管理指令**（`/season`、`/add`、`/pause`、`/resume` 已實作，`/detail` 實作中：`attendance`、`conversation` 已完成，`line` 還沒接）：用 `/` 開頭，和聊天內容與日常指令分開。群組裡任何人都能下。
 
 | 訊息 | 意思 |
 |---|---|
@@ -101,7 +101,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 | `/add @A @B` | 把 mention 到的人加入目前這一季（一次可多人）。沒有 mention（或 mention 到的只有 bot 自己 / `@All`）回用法提示。逐人處理：已是成員的略過、查不到 LINE profile 的略過，其餘照加；回覆分別列出這三種人（查不到的只列人數） |
 | `/pause` / `/pause 2026/12/30` | 暫停目前場次那週 / 指定的打球日。指定的日期**一定要是打球日**（不是的話回「不是打球日」，不會自動挪到最近的打球日）。成功時回被暫停的日期與順延後的最後一場；已暫停、不在季的期間內、已經打過、沒有季租各有對應的回覆 |
 | `/resume` / `/resume 2026/12/30` | 取消暫停，參數規則同 `/pause`（指定的日期一定要是打球日）。成功時回恢復的日期與提前後的最後一場；沒有暫停、那週已經過了、沒有季租各有對應的回覆 |
-| `/detail` | 目前這一季：期間（第一場～推算的最後一場）、已打 / 總次數、暫停的日期、成員（依加入順序） |
+| `/detail` | 目前這一季：期間（第一場～推算的最後一場）、剩餘次數、暫停的日期（依日期排序，已經過去的也列）、成員（依加入順序）。沒有參數，多帶參數回用法提示。唯讀：不開場、不存檔。沒有目前這一季（還沒開季或已結束）回「目前沒有季租」；還沒開始的季照常顯示 |
 
 - 不支援季中退租、刪季
 - `/season` 的次數上限是 30，在 `conversation` 解析時擋（`Season` 推算打球週是逐週算的，不設上限會被亂填的大數字卡住）
@@ -209,7 +209,7 @@ attendance (bounded context)
 - `AddSeasonMembersUseCase`：`AddSeasonMembersInput.of(groupId, members, now)` → 結果 DTO（`added{added, alreadyMembers}` / `no-season`）；不存在的 Player 用 profile API 的名字建立，由 `line` 先查好帶進來，同 `+1`；`AlreadySeasonMemberError` 在 use case 內轉成結果；查不到 profile 的人由 `line` 先濾掉，不會進到 use case（已完成，`line` 經 `SeasonManager.addMembers` 接上）
 - `PauseSessionUseCase`：`PauseSessionInput.current({ groupId, now })` / `.onDate({ groupId, date, now })` → 結果 DTO（`paused{playDate, lastDate}` / `no-season` / `not-a-play-day{date}` / `already-paused` / `outside-season` / `already-played`）；`CannotPauseError` 在 use case 內轉成結果；只改 `Season`，不動 `Session`（已完成，`line` 經 `SeasonManager.pauseSession` 接上）
 - `ResumeSessionUseCase`：input 與 `PauseSessionUseCase` 同形狀 → 結果 DTO（`resumed{playDate, lastDate}` / `no-season` / `not-a-play-day{date}` / `not-paused` / `already-played`）；`CannotResumeError` 在 use case 內轉成結果；只改 `Season`，不動 `Session`（已完成，`line` 經 `SeasonManager.resumeSession` 接上）
-- 規劃中：`GetSeasonDetailUseCase`
+- `GetSeasonDetailUseCase`（`/detail`）：`GetSeasonDetailInput.of(groupId, now)` → 結果 DTO（`found{startDate, lastDate, pausedDates, remainingCount, members}` / `no-season`）；唯讀，只用 `SeasonRepository.findCurrent` 與 `PlayerRepository.findAllByIds`，不經 `CurrentSessionResolver`（不開場）（已完成，`line` 還沒接）
 - 「找目前場次，不存在就依季租開場」是 register / cancel / roster 共用的步驟，由 application 層的 `CurrentSessionResolver` 負責；暫停週回 `paused` 結果（register、cancel 已改用，roster 規劃中）
 - domain 的錯誤（`AlreadyRegisteredError` 等）在 use case 內 catch，轉成結果 DTO：其他 context 不能 import `attendance` 的 domain
 
@@ -284,5 +284,5 @@ LINE webhook
 2. ~~`CancelAttendanceUseCase`，接到 `line` 的 `-1`~~（已完成，`-1` 待接測試帳號實測）、`GetWeeklyRosterUseCase`，`conversation` 補 `名單`
 3. ~~移除 `Player.type`，member / guest 命名清理~~（已完成）
 4. ~~`Season` 聚合、`SeasonRepository`（in-memory）、開場改成「任一指令開場 + 季租自動報名」~~（已完成；`reschedule` 暫緩，`名單` 的開場等 `GetWeeklyRosterUseCase`）
-5. 季租管理指令：`conversation` 解析 `/season`、`/add`、`/pause`、`/resume`、`/detail`（含 mention），`line` 傳入 mentionees 並接上各 use case（`/season`、`/add`、`/pause`、`/resume` 已完成，待接測試帳號實測；剩 `/detail`）
+5. 季租管理指令：`conversation` 解析 `/season`、`/add`、`/pause`、`/resume`、`/detail`（含 mention），`line` 傳入 mentionees 並接上各 use case（`/season`、`/add`、`/pause`、`/resume` 已完成，待接測試帳號實測；`/detail` 的 `attendance`、`conversation` 已完成，剩 `line`）
 6. Postgres repository

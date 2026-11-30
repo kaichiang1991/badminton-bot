@@ -74,12 +74,18 @@ const optionalDateParser =
     return date === null ? null : { type, date };
   };
 
+const parseShowSeason: ArgsParser = (args: string[]) => {
+  if (args.length === 0) return { type: 'show-season' };
+  return null;
+};
+
 /** 新增斜線指令 = `SlashCommandName` 加一個名字，這裡加一行 */
 const ARGS_PARSERS = {
   season: parseOpenSeason,
   add: parseAddSeasonMembers,
   pause: optionalDateParser('pause'),
   resume: optionalDateParser('resume'),
+  detail: parseShowSeason,
 } satisfies Record<SlashCommandName, ArgsParser>;
 
 const isSlashCommandName = (name: string): name is SlashCommandName =>

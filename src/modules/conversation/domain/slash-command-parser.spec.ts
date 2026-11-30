@@ -4,6 +4,7 @@ const INVALID_SEASON = { type: 'invalid-usage', command: 'season' };
 const INVALID_ADD = { type: 'invalid-usage', command: 'add' };
 const INVALID_PAUSE = { type: 'invalid-usage', command: 'pause' };
 const INVALID_RESUME = { type: 'invalid-usage', command: 'resume' };
+const INVALID_DETAIL = { type: 'invalid-usage', command: 'detail' };
 
 describe('SlashCommandParser', () => {
   describe('isSlashCommand', () => {
@@ -309,6 +310,46 @@ describe('SlashCommandParser', () => {
 
     it('returns null when the name only starts with resume', () => {
       expect(SlashCommandParser.parse('/resumed')).toBeNull();
+    });
+  });
+
+  describe('/detail', () => {
+    it('parses without arguments', () => {
+      expect(SlashCommandParser.parse('/detail')).toStrictEqual({
+        type: 'show-season',
+      });
+    });
+
+    it('ignores surrounding spaces', () => {
+      expect(SlashCommandParser.parse('  /detail  ')).toStrictEqual({
+        type: 'show-season',
+      });
+    });
+
+    it('ignores the case of the name and accepts full-width characters', () => {
+      expect(SlashCommandParser.parse('／ＤＥＴＡＩＬ')).toStrictEqual({
+        type: 'show-season',
+      });
+    });
+
+    it('ignores mentions', () => {
+      expect(SlashCommandParser.parse('/detail', ['U1'])).toStrictEqual({
+        type: 'show-season',
+      });
+    });
+
+    describe('invalid usage', () => {
+      it.each([
+        ['there is an argument', '/detail abc'],
+        ['there is a date', '/detail 2026/12/30'],
+        ['there are many arguments', '/detail a b'],
+      ])('when %s', (_, text) => {
+        expect(SlashCommandParser.parse(text)).toEqual(INVALID_DETAIL);
+      });
+    });
+
+    it('returns null when the name only starts with detail', () => {
+      expect(SlashCommandParser.parse('/details')).toBeNull();
     });
   });
 });
