@@ -171,6 +171,39 @@ describe('Season', () => {
     expect(season.isPaused(WeekOf.parse('2026-W49'))).toBe(true);
   });
 
+  describe('pausedWeeks', () => {
+    it('sorts the weeks restored out of order', () => {
+      const season = seasonWith({
+        count: 12,
+        paused: ['2026-W50', '2026-W48', '2026-W49'],
+      });
+
+      expect(season.pausedWeeks.map(String)).toEqual([
+        '2026-W48',
+        '2026-W49',
+        '2026-W50',
+      ]);
+    });
+
+    it('sorts by date, not by the order they were paused', () => {
+      const season = seasonWith({ count: 12 });
+
+      season.pause(w('2026-W52'), w('2026-W48'), NOW);
+      season.pause(w('2026-W49'), w('2026-W48'), NOW);
+
+      expect(season.pausedWeeks.map(String)).toEqual(['2026-W49', '2026-W52']);
+    });
+
+    it('sorts across a year boundary', () => {
+      const season = seasonWith({
+        count: 12,
+        paused: ['2027-W01', '2026-W52'],
+      });
+
+      expect(season.pausedWeeks.map(String)).toEqual(['2026-W52', '2027-W01']);
+    });
+  });
+
   describe('playWeeks', () => {
     it('collects count consecutive weeks from firstWeek', () => {
       const season = Season.restore({
@@ -251,6 +284,39 @@ describe('Season', () => {
       });
 
       expect(pausedFirst.playedCount(w('2026-W49'))).toBe(0);
+    });
+  });
+
+  describe('remainCount', () => {
+    // 2026-W48 起 12 次，W49 暫停
+    const season = seasonWith({ count: 12, paused: ['2026-W49'] });
+
+    it('is count before the season starts', () => {
+      expect(season.remainCount(w('2026-W47'))).toBe(12);
+    });
+
+    it('is count in the first week (not played yet)', () => {
+      expect(season.remainCount(w('2026-W48'))).toBe(12);
+    });
+
+    it('goes down once the current week moves past a play week', () => {
+      expect(season.remainCount(w('2026-W49'))).toBe(11);
+    });
+
+    it('does not go down for a paused week', () => {
+      // W48 打過、W49 暫停、W50 打過
+      expect(season.remainCount(w('2026-W50'))).toBe(11);
+      expect(season.remainCount(w('2026-W51'))).toBe(10);
+    });
+
+    it('is 1 in the week of the last play day', () => {
+      const short = seasonWith({ count: 3 }); // W48 ～ W50
+
+      expect(short.remainCount(w('2026-W50'))).toBe(1);
+    });
+
+    it('is 0 after the season ends', () => {
+      expect(season.remainCount(w('2027-W30'))).toBe(0);
     });
   });
 
