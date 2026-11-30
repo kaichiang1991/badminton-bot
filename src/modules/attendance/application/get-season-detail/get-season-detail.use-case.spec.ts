@@ -7,7 +7,7 @@ class GetSeasonDetailUseCase implements UseCase<
   GetSeasonDetailResult
 > {
   execute(input: GetSeasonDetailInput): GetSeasonDetailResult {
-    throw new Error('Method not implemented.');
+    return { status: 'no-season' };
   }
 }
 
@@ -21,6 +21,8 @@ describe('GetSeasonDetailUseCase', () => {
     useCase = new GetSeasonDetailUseCase();
     const result = useCase.execute(input());
 
-    expect(result).toBeNull();
+    expect(result).toStrictEqual({
+      status: 'no-season',
+    });
   });
 });
