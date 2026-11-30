@@ -16,7 +16,7 @@ LINE 平台的入口與 adapter（Anti-Corruption Layer）。**這裡不放業�
 
 另有進群招呼（程式裡標了 `TODO`）。
 
-`+1`、`-1`、`/season`、`/add`、`/pause`、`/resume` 已在 2026-11-29 用測試用官方帳號在 Cloud Run 上實測過（見 `docs/project-context.md` §7）。`/detail` 目前只有單元測試與 e2e 驗證過，**還沒實測**。
+`+1`、`-1`、`/season`、`/add`、`/pause`、`/resume` 已在 2026-11-29、`/detail` 已在 2026-11-30 用測試用官方帳號在 Cloud Run 上實測過（見 `docs/project-context.md` §7）。
 
 ## 職責
 

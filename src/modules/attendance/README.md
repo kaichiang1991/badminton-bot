@@ -254,7 +254,7 @@ await sessionRepository.save(session)
 5. ~~`application/find-player-by-line-user/find-player-by-line-user.use-case.ts`：`FindPlayerByLineUserUseCase`~~
 6. ~~`application/register-attendance/register-attendance.use-case.ts`：本人與代報都完成；`AlreadyRegisteredError` 轉成結果 DTO（`line` 不能 import `attendance` 的 domain）~~
 7. ~~`attendance.module.ts`：綁定介面到 in-memory 實作，export `FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`（之後加上 `CancelAttendanceUseCase`）~~
-8. ~~`line`：`register` 時先 `FindPlayerByLineUserUseCase`，找不到才用 LINE profile API 取名字，再呼叫 `RegisterAttendanceUseCase`（取代固定文字）~~（流程見 `src/modules/line/README.md` 的「`+1` 的流程」；還沒接測試用官方帳號實測）
+8. ~~`line`：`register` 時先 `FindPlayerByLineUserUseCase`，找不到才用 LINE profile API 取名字，再呼叫 `RegisterAttendanceUseCase`（取代固定文字）~~（流程見 `src/modules/line/README.md` 的「`+1` 的流程」；已用測試用官方帳號實測）
 
 ### 待整理
 

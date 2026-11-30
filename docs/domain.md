@@ -93,7 +93,7 @@ bot 的業務需求、bounded context 切分，以及各 context 的 domain mode
 - 名字在前：空白可有可無，名字本身不能有空白（`今天 好累 +1` 不是指令）
 - 已知誤判：`1+1`、`B-1` 會被當成指令
 
-**季租管理指令**（`/season`、`/add`、`/pause`、`/resume` 已實作，`/detail` 已實作，待接測試帳號實測）：用 `/` 開頭，和聊天內容與日常指令分開。群組裡任何人都能下。
+**季租管理指令**（`/season`、`/add`、`/pause`、`/resume`、`/detail` 都已實作並實測）：用 `/` 開頭，和聊天內容與日常指令分開。群組裡任何人都能下。
 
 | 訊息 | 意思 |
 |---|---|
@@ -280,9 +280,9 @@ LINE webhook
 
 ## 7. 下一步
 
-1. ~~`attendance`：`PlaySchedule`、repository（in-memory）、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`，接到 `line`（含 `MemberProfileFetcher`）~~（已完成，`+1` 待接測試帳號實測）
-2. ~~`CancelAttendanceUseCase`，接到 `line` 的 `-1`~~（已完成，`-1` 待接測試帳號實測）、`GetWeeklyRosterUseCase`，`conversation` 補 `名單`
+1. ~~`attendance`：`PlaySchedule`、repository（in-memory）、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`，接到 `line`（含 `MemberProfileFetcher`）~~（已完成並實測）
+2. ~~`CancelAttendanceUseCase`，接到 `line` 的 `-1`~~（已完成並實測）、`GetWeeklyRosterUseCase`，`conversation` 補 `名單`
 3. ~~移除 `Player.type`，member / guest 命名清理~~（已完成）
 4. ~~`Season` 聚合、`SeasonRepository`（in-memory）、開場改成「任一指令開場 + 季租自動報名」~~（已完成；`reschedule` 暫緩，`名單` 的開場等 `GetWeeklyRosterUseCase`）
-5. 季租管理指令：`conversation` 解析 `/season`、`/add`、`/pause`、`/resume`、`/detail`（含 mention），`line` 傳入 mentionees 並接上各 use case（`/season`、`/add`、`/pause`、`/resume`、`/detail` 都已完成；`/detail` 待接測試帳號實測）
+5. ~~季租管理指令：`conversation` 解析 `/season`、`/add`、`/pause`、`/resume`、`/detail`（含 mention），`line` 傳入 mentionees 並接上各 use case~~（已完成並實測）
 6. Postgres repository

@@ -119,7 +119,7 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 - `health/`：`GET /`、`GET /healthz`（Cloud Run 上只有 `/` 打得到，見 §3）。
 - 設定：`@nestjs/config`，`AppModule` 用 `ConfigModule.forRoot({ isGlobal: true })` 讀 `.env`。
 - 測試：各檔案旁的單元測試（`npm test`，不需要 DB）；repository 與 `AttendanceModule` 的整合測試（`npm run test:int`，需要 DB）；e2e 有 `/healthz` 和 `/webhook`（需要 DB；`vitest.config.e2e.ts` 給假的 LINE 環境變數與測試資料庫，`fetch` 被 mock，不會打到 LINE；`/add` 的 e2e 依網址分開回應 profile API 與 reply）。
-- **已在 Cloud Run + Neon 上用測試用官方帳號實測過**（2026-11-29）：`ping`、`+1` 報名、`-1` 取消、`/season` 開季、`/add` 加成員（@mention）、`/pause` 暫停、`/resume` 取消暫停都正常。進群招呼之前用 cloudflared 實測過。
+- **已在 Cloud Run + Neon 上用測試用官方帳號實測過**（2026-11-29）：`ping`、`+1` 報名、`-1` 取消、`/season` 開季、`/add` 加成員（@mention）、`/pause` 暫停、`/resume` 取消暫停都正常；`/detail` 查季於 2026-11-30 實測正常。進群招呼之前用 cloudflared 實測過。
 - 已移除 `nest new` 預設的 `@nestjs/observe`；production 的 log / 錯誤看 Cloud Run 的 Cloud Logging / Error Reporting。
 
 ## 8. 建議的下一步（依序）
@@ -130,7 +130,7 @@ gcloud run deploy line-bot --source . --region asia-east1 --project badminton-bo
 3. **季租**（進行中，規格見 `docs/domain.md` §5 `Season` 與 §7）：
    1. ~~移除 `Player.type`（舊的 member / guest 是「有沒有 LINE 帳號」，不是季租），清理 member / guest 命名~~（已完成）
    2. ~~`attendance` 新增 `Season` 聚合與 `SeasonRepository`（in-memory）；開場改成 `+1` / `-1` / `名單` 任一個都會開場，並自動報名季租成員，暫停週不開場~~（已完成；`Season.reschedule` 暫緩，`名單` 等第 2 步的 `GetWeeklyRosterUseCase`）
-   3. 季租管理指令 `/season`、`/add`（@mention）、`/pause`、`/resume`、`/detail`：`conversation` 解析，`line` 傳入 mentionees 並接上 use case（已完成：都是 `conversation` 的 `SlashCommandParser` → `line` 的 `SeasonManager` port → `attendance` 的 `OpenSeasonUseCase` / `AddSeasonMembersUseCase` / `PauseSessionUseCase` / `ResumeSessionUseCase` / `GetSeasonDetailUseCase`；`/season`、`/add`、`/pause`、`/resume` 已實測，`/detail` 待部署後實測）
+   3. ~~季租管理指令 `/season`、`/add`（@mention）、`/pause`、`/resume`、`/detail`：`conversation` 解析，`line` 傳入 mentionees 並接上 use case~~（已完成並全部實測：都是 `conversation` 的 `SlashCommandParser` → `line` 的 `SeasonManager` port → `attendance` 的 `OpenSeasonUseCase` / `AddSeasonMembersUseCase` / `PauseSessionUseCase` / `ResumeSessionUseCase` / `GetSeasonDetailUseCase`）
 4. **`group` context**：接 `join` / `leave` 事件
 5. ~~**Postgres repository**：用 Prisma 實作 `attendance` 的三個 repository 並換綁定~~（已完成；`line` 的去重 store 維持記憶體，不換）。Neon 已開、migration 已套用、Cloud Run 已設 `DATABASE_URL`，已實測
 6. ~~**部署**：Cloud Run 環境變數、`gcloud run deploy`、LINE webhook URL 改成 Cloud Run 網址~~（已完成並在群組實測；之後改版重跑 §3 的部署指令，有新 migration 先手動 `db:deploy`）
