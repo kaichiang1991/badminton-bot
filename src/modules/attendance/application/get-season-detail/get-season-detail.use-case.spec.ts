@@ -30,6 +30,8 @@ class GetSeasonDetailUseCase implements UseCase<
       return { status: 'no-season' };
     }
 
+    await this.requireMembersAreAllPlayers(season.memberIds);
+
     return this.toResult(season, week);
   }
 
@@ -45,8 +47,22 @@ class GetSeasonDetailUseCase implements UseCase<
       members: season.memberIds.map(String),
     };
   }
+
   private formatDateOfPlaySchedule(week: WeekOf): string {
     return PLAY_SCHEDULE.playDateOf(week);
+  }
+
+  private async requireMembersAreAllPlayers(
+    memberIds: PlayerId[],
+  ): Promise<void> {
+    const players = await this.playerRepository.findAllByIds(memberIds);
+    if (
+      memberIds.some(
+        (memberId) => !players.some((player) => player.id.equals(memberId)),
+      )
+    ) {
+      throw new Error('Some members are not players');
+    }
   }
 }
 
