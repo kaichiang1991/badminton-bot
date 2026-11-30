@@ -59,4 +59,20 @@ describe('GetSeasonDetailUseCase', () => {
       status: 'no-season',
     });
   });
+
+  it('returns found season when groupId is correct', () => {
+    useCase = new GetSeasonDetailUseCase(
+      InMemorySeasonRepository.with(seasonWith()),
+    );
+    const result = useCase.execute(input());
+
+    expect(result).toStrictEqual({
+      status: 'found',
+      startDate: '2026-11-25',
+      lastDate: '2026-12-09',
+      pausedWeeks: [],
+      remainCount: 3,
+      members: [],
+    });
+  });
 });
