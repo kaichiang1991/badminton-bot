@@ -2,6 +2,7 @@ import { AddSeasonMembersUseCase } from '../../attendance/application/add-season
 import { PauseSessionUseCase } from '../../attendance/application/pause-session/pause-session.use-case.js';
 import { ResumeSessionUseCase } from '../../attendance/application/resume-session/resume-session.use-case.js';
 import { OpenSeasonUseCase } from '../../attendance/application/open-season/open-season.use-case.js';
+import { GetSeasonDetailUseCase } from '../../attendance/application/get-season-detail/get-season-detail.use-case.js';
 import { PlayerIdGenerator } from '../../attendance/application/ports/player-id-generator.js';
 import { SeasonIdGenerator } from '../../attendance/application/ports/season-id-generator.js';
 import { PlayerId } from '../../attendance/domain/player-id.js';
@@ -35,18 +36,21 @@ describe('SeasonManagerAdapter', () => {
   let adapter: SeasonManagerAdapter;
 
   beforeEach(() => {
-    // 所有 use case 共用同一個 season repository，`/add`、`/pause`、`/resume` 才看得到 `/season` 開的季
+    // 所有 use case 共用同一個 season repository，`/add`、`/pause`、`/resume`、`/detail` 才看得到 `/season` 開的季
+    // player repository 也共用，`/detail` 才查得到 `/add` 建立的球員名字
     const seasons = InMemorySeasonRepository.empty();
+    const players = InMemoryPlayerRepository.empty();
     adapter = new SeasonManagerAdapter(
       new OpenSeasonUseCase(seasons, new FixedSeasonIdGenerator()),
       new AddSeasonMembersUseCase(
         seasons,
-        InMemoryPlayerRepository.empty(),
+        players,
         InMemorySessionRepository.empty(),
         new FixedPlayerIdGenerator(),
       ),
       new PauseSessionUseCase(seasons),
       new ResumeSessionUseCase(seasons),
+      new GetSeasonDetailUseCase(seasons, players),
     );
   });
 
@@ -309,6 +313,64 @@ describe('SeasonManagerAdapter', () => {
       await expect(
         resume('2026-12-02', { now: new Date('2026-12-09T04:00:00Z') }),
       ).resolves.toEqual({ status: 'already-played', playDate: '2026-12-02' });
+    });
+  });
+
+  describe('showSeasonDetail', () => {
+    // 季從 2026-12-02 開始、共 12 週（最後一場 2027-02-17）；NOW 是季開始前一週
+    const detail = (
+      overrides: Partial<
+        Parameters<SeasonManagerAdapter['showSeasonDetail']>[0]
+      > = {},
+    ) => adapter.showSeasonDetail({ groupId: 'C123', now: NOW, ...overrides });
+
+    const addMember = (lineUserId: string, displayName: string) =>
+      adapter.addMembers({
+        groupId: 'C123',
+        members: [{ lineUserId, displayName }],
+        now: NOW,
+      });
+
+    it('returns the detail of the current season', async () => {
+      await open();
+      // 分兩次加：同一次 /add 的人彼此不保證順序
+      await addMember('U-A', '阿華');
+      await addMember('U-B', '小明');
+      await adapter.pauseSession({
+        groupId: 'C123',
+        date: '2026-12-30',
+        now: NOW,
+      });
+
+      await expect(detail()).resolves.toEqual({
+        status: 'found',
+        startDate: '2026-12-02',
+        lastDate: '2027-02-24',
+        pausedDates: ['2026-12-30'],
+        remainingCount: 12,
+        members: ['阿華', '小明'],
+      });
+    });
+
+    it('reports no-season when the group has no season', async () => {
+      await expect(detail()).resolves.toEqual({ status: 'no-season' });
+    });
+
+    it('passes the group through', async () => {
+      await open();
+
+      await expect(detail({ groupId: 'C999' })).resolves.toEqual({
+        status: 'no-season',
+      });
+    });
+
+    it('passes the time through', async () => {
+      await open();
+
+      // 第一場（12/2）的隔週，已經打了一場
+      await expect(
+        detail({ now: new Date('2026-12-09T04:00:00Z') }),
+      ).resolves.toMatchObject({ status: 'found', remainingCount: 11 });
     });
   });
 });

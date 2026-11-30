@@ -14,5 +14,9 @@ export type LineCommand =
   | { type: 'pause'; date?: string }
   /** `/resume`：參數跟 `/pause` 一樣 */
   | { type: 'resume'; date?: string }
+  | { type: 'show-season' }
   /** 斜線指令的參數不對，`command` 是哪一個指令（回覆它的用法） */
-  | { type: 'invalid-usage'; command: 'season' | 'add' | 'pause' | 'resume' };
+  | {
+      type: 'invalid-usage';
+      command: 'season' | 'add' | 'pause' | 'resume' | 'detail';
+    };

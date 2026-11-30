@@ -7,7 +7,10 @@ import { PauseSessionInput } from '../../attendance/application/pause-session/pa
 import { PauseSessionUseCase } from '../../attendance/application/pause-session/pause-session.use-case.js';
 import { ResumeSessionInput } from '../../attendance/application/resume-session/resume-session.input.js';
 import { ResumeSessionUseCase } from '../../attendance/application/resume-session/resume-session.use-case.js';
+import { GetSeasonDetailInput } from '../../attendance/application/get-season-detail/get-season-detail.input.js';
+import { GetSeasonDetailUseCase } from '../../attendance/application/get-season-detail/get-season-detail.use-case.js';
 import {
+  GetSeasonDetail,
   SeasonManager,
   SeasonMembersAddingOutcome,
   SeasonOpeningOutcome,
@@ -23,6 +26,7 @@ export class SeasonManagerAdapter extends SeasonManager {
     private readonly addSeasonMembersUseCase: AddSeasonMembersUseCase,
     private readonly pauseSessionUseCase: PauseSessionUseCase,
     private readonly resumeSessionUseCase: ResumeSessionUseCase,
+    private readonly getSeasonDetailUseCase: GetSeasonDetailUseCase,
   ) {
     super();
   }
@@ -70,6 +74,15 @@ export class SeasonManagerAdapter extends SeasonManager {
       date === null
         ? ResumeSessionInput.current({ groupId, now })
         : ResumeSessionInput.onDate({ groupId, date, now }),
+    );
+  }
+
+  showSeasonDetail(p: {
+    groupId: string;
+    now: Date;
+  }): Promise<GetSeasonDetail> {
+    return this.getSeasonDetailUseCase.execute(
+      GetSeasonDetailInput.of(p.groupId, p.now),
     );
   }
 }

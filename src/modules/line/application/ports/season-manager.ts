@@ -41,6 +41,17 @@ export type SeasonResumingOutcome =
   | { status: 'not-a-play-day'; date: string }
   | { status: 'not-paused' | 'already-played'; playDate: string };
 
+export type GetSeasonDetail =
+  | {
+      status: 'found';
+      startDate: string;
+      lastDate: string;
+      pausedDates: string[];
+      remainingCount: number;
+      members: string[];
+    }
+  | { status: 'no-season' };
+
 /** 季租管理（`/season`、`/add`、`/pause`、`/resume`，之後還有 `/detail`） */
 export abstract class SeasonManager {
   abstract openSeason(p: {
@@ -74,4 +85,9 @@ export abstract class SeasonManager {
     date: string | null;
     now: Date;
   }): Promise<SeasonResumingOutcome>;
+
+  abstract showSeasonDetail(p: {
+    groupId: string;
+    now: Date;
+  }): Promise<GetSeasonDetail>;
 }
