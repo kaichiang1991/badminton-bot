@@ -18,6 +18,7 @@ import {
 import { MemberProfileFetcher } from '../ports/member-profile-fetcher.js';
 import type { LineCommand } from '../line-command.js';
 import {
+  GetSeasonDetailOutcome,
   SeasonManager,
   SeasonMembersAddingOutcome,
   SeasonPausingOutcome,
@@ -47,6 +48,7 @@ export const USAGE_REPLIES: Record<
   add: '用法：/add @成員（可以一次多人）\n' + '例如：/add @小明 @小華',
   pause: '用法：/pause 或 /pause 日期\n例如：/pause 2026/12/30',
   resume: '用法：/resume 或 /resume 日期\n例如：/resume 2026/12/30',
+  detail: '用法：/detail',
 };
 
 /**
@@ -120,6 +122,8 @@ export class HandleIncomingMessageUseCase implements UseCase<
         return this.pauseSession(command.date, event);
       case 'resume':
         return this.resumeSession(command.date, event);
+      case 'show-season':
+        return this.showSeasonDetail(event);
       case 'invalid-usage':
         return USAGE_REPLIES[command.command];
       default: {
@@ -482,5 +486,26 @@ export class HandleIncomingMessageUseCase implements UseCase<
     }
 
     return `查不到資料：${count} 人`;
+  }
+
+  private async showSeasonDetail(event: TextMessageReceived): Promise<string> {
+    const outcome = await this.seasonManager.showSeasonDetail({
+      groupId: event.groupId,
+      now: event.occurredAt,
+    });
+    return this.showSeasonDetailReply(outcome);
+  }
+
+  private showSeasonDetailReply(outcome: GetSeasonDetailOutcome): string {
+    if (outcome.status === 'no-season') {
+      return '目前沒有季租';
+    }
+
+    return (
+      `本季：${outcome.startDate} ～ ${outcome.lastDate}` +
+      `剩 ${outcome.remainingCount} 次` +
+      `暫停：${outcome.pausedDates.join('、')}` +
+      `成員（${outcome.members.length}）：${outcome.members.join('、')}`
+    );
   }
 }

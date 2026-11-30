@@ -41,7 +41,7 @@ export type SeasonResumingOutcome =
   | { status: 'not-a-play-day'; date: string }
   | { status: 'not-paused' | 'already-played'; playDate: string };
 
-export type GetSeasonDetail =
+export type GetSeasonDetailOutcome =
   | {
       status: 'found';
       startDate: string;
@@ -89,5 +89,5 @@ export abstract class SeasonManager {
   abstract showSeasonDetail(p: {
     groupId: string;
     now: Date;
-  }): Promise<GetSeasonDetail>;
+  }): Promise<GetSeasonDetailOutcome>;
 }

@@ -15,6 +15,7 @@ import { MessageSender } from '../ports/message-sender.js';
 import { ProcessedEventStore } from '../ports/processed-event-store.js';
 import {
   SeasonManager,
+  type GetSeasonDetailOutcome,
   type SeasonMembersAddingOutcome,
   type SeasonOpeningOutcome,
   type SeasonPausingOutcome,
@@ -291,6 +292,27 @@ class FakeSeasonManager extends SeasonManager {
       },
     );
   }
+
+  /** `/detail` 的結果；沒設定就是有暫停、有成員的季 */
+  detailOutcome: GetSeasonDetailOutcome | null = null;
+  readonly detailCalls: { groupId: string; now: Date }[] = [];
+
+  showSeasonDetail(p: {
+    groupId: string;
+    now: Date;
+  }): Promise<GetSeasonDetailOutcome> {
+    this.detailCalls.push(p);
+    return Promise.resolve(
+      this.detailOutcome ?? {
+        status: 'found',
+        startDate: '2026-12-02',
+        lastDate: '2027-02-24',
+        pausedDates: ['2026-12-30'],
+        remainingCount: 12,
+        members: ['阿華', '小明'],
+      },
+    );
+  }
 }
 
 const base = {
@@ -343,6 +365,8 @@ describe('HandleIncomingMessageUseCase', () => {
       '/resume abc': { type: 'invalid-usage', command: 'resume' },
       '/resume': { type: 'resume' },
       '/resume 2026/12/30': { type: 'resume', date: '2026-12-30' },
+      '/detail': { type: 'show-season' },
+      '/detail abc': { type: 'invalid-usage', command: 'detail' },
       '/pause 2026/12/30': { type: 'pause', date: '2026-12-30' },
       '/add @Kai @Amy': {
         type: 'add-season-members',
@@ -502,6 +526,145 @@ describe('HandleIncomingMessageUseCase', () => {
         },
       ]);
       expect(seasons.pauseCalls).toEqual([]);
+    });
+  });
+
+  describe('show season detail', () => {
+    const replyText = () => sender.replies[0]?.text;
+
+    it('replies with the usage of `/detail` without looking up the season', async () => {
+      await useCase.execute(text('/detail abc'));
+
+      expect(sender.replies).toEqual([
+        { replyToken: 'RT1', text: '用法：/detail' },
+      ]);
+      expect(seasons.detailCalls).toEqual([]);
+    });
+
+    it('looks up the season of the group at the event time', async () => {
+      await useCase.execute(text('/detail'));
+
+      expect(seasons.detailCalls).toEqual([
+        { groupId: 'C123', now: base.occurredAt },
+      ]);
+    });
+
+    it('replies with the period, the remaining count, the paused dates and the members', async () => {
+      await useCase.execute(text('/detail'));
+
+      expect(sender.replies).toEqual([
+        {
+          replyToken: 'RT1',
+          text:
+            '本季：2026/12/02 ～ 2027/02/24' +
+            '\n剩 12 次' +
+            '\n暫停：2026/12/30' +
+            '\n成員（2）：阿華、小明',
+        },
+      ]);
+    });
+
+    it('lists several paused dates in the given order', async () => {
+      seasons.detailOutcome = {
+        status: 'found',
+        startDate: '2026-12-02',
+        lastDate: '2027-03-03',
+        pausedDates: ['2026-12-30', '2027-01-27'],
+        remainingCount: 12,
+        members: ['阿華'],
+      };
+
+      await useCase.execute(text('/detail'));
+
+      expect(replyText()).toContain('\n暫停：2026/12/30、2027/01/27\n');
+    });
+
+    it('omits the paused line when nothing is paused', async () => {
+      seasons.detailOutcome = {
+        status: 'found',
+        startDate: '2026-12-02',
+        lastDate: '2027-02-17',
+        pausedDates: [],
+        remainingCount: 3,
+        members: ['阿華'],
+      };
+
+      await useCase.execute(text('/detail'));
+
+      expect(replyText()).toBe(
+        '本季：2026/12/02 ～ 2027/02/17' + '\n剩 3 次' + '\n成員（1）：阿華',
+      );
+    });
+
+    it('tells how to add members when there are none', async () => {
+      seasons.detailOutcome = {
+        status: 'found',
+        startDate: '2026-12-02',
+        lastDate: '2027-02-17',
+        pausedDates: [],
+        remainingCount: 12,
+        members: [],
+      };
+
+      await useCase.execute(text('/detail'));
+
+      expect(replyText()).toBe(
+        '本季：2026/12/02 ～ 2027/02/17' +
+          '\n剩 12 次' +
+          '\n成員：尚無，用 /add 加入',
+      );
+    });
+
+    it('replies with 0 remaining on the last day after it has been played', async () => {
+      seasons.detailOutcome = {
+        status: 'found',
+        startDate: '2026-12-02',
+        lastDate: '2027-02-17',
+        pausedDates: [],
+        remainingCount: 0,
+        members: ['阿華'],
+      };
+
+      await useCase.execute(text('/detail'));
+
+      expect(replyText()).toContain('\n剩 0 次\n');
+    });
+
+    it('replies that there is no season', async () => {
+      seasons.detailOutcome = { status: 'no-season' };
+
+      await useCase.execute(text('/detail'));
+
+      expect(sender.replies).toEqual([
+        { replyToken: 'RT1', text: '目前沒有季租，請先用 /season 開季' },
+      ]);
+    });
+
+    it('still works when the sender has no userId', async () => {
+      await useCase.execute(text('/detail', { userId: null }));
+
+      expect(seasons.detailCalls).toHaveLength(1);
+      expect(sender.replies).toHaveLength(1);
+    });
+
+    it('does not change the season, look up the LINE profile or touch attendance', async () => {
+      await useCase.execute(text('/detail'));
+
+      expect(seasons.openCalls).toEqual([]);
+      expect(seasons.addCalls).toEqual([]);
+      expect(seasons.pauseCalls).toEqual([]);
+      expect(seasons.resumeCalls).toEqual([]);
+      expect(profiles.calls).toEqual([]);
+      expect(attendance.selfCalls).toEqual([]);
+      expect(attendance.cancelSelfCalls).toEqual([]);
+    });
+
+    it('replies only once when the event is redelivered', async () => {
+      await useCase.execute(text('/detail'));
+      await useCase.execute(text('/detail'));
+
+      expect(seasons.detailCalls).toHaveLength(1);
+      expect(sender.replies).toHaveLength(1);
     });
   });
 

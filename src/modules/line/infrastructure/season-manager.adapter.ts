@@ -10,7 +10,7 @@ import { ResumeSessionUseCase } from '../../attendance/application/resume-sessio
 import { GetSeasonDetailInput } from '../../attendance/application/get-season-detail/get-season-detail.input.js';
 import { GetSeasonDetailUseCase } from '../../attendance/application/get-season-detail/get-season-detail.use-case.js';
 import {
-  GetSeasonDetail,
+  GetSeasonDetailOutcome,
   SeasonManager,
   SeasonMembersAddingOutcome,
   SeasonOpeningOutcome,
@@ -80,7 +80,7 @@ export class SeasonManagerAdapter extends SeasonManager {
   showSeasonDetail(p: {
     groupId: string;
     now: Date;
-  }): Promise<GetSeasonDetail> {
+  }): Promise<GetSeasonDetailOutcome> {
     return this.getSeasonDetailUseCase.execute(
       GetSeasonDetailInput.of(p.groupId, p.now),
     );
