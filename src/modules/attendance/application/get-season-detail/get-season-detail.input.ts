@@ -1,7 +1,10 @@
 export class GetSeasonDetailInput {
-  private constructor(readonly groupId: string) {}
+  private constructor(
+    readonly groupId: string,
+    readonly now: Date,
+  ) {}
 
-  static of(groupId: string) {
-    return new GetSeasonDetailInput(groupId);
+  static of(groupId: string, now: Date) {
+    return new GetSeasonDetailInput(groupId, now);
   }
 }
