@@ -130,6 +130,10 @@ export class Season extends AggregateRoot<SeasonId> {
     return this.playWeeks.filter((week) => week.isBefore(currentWeek)).length;
   }
 
+  remainCount(currentWeek: WeekOf): number {
+    return this.count - this.playedCount(currentWeek);
+  }
+
   /** 這週是不是季的打球週（季內、沒暫停）。 */
   isPlayWeek(week: WeekOf): boolean {
     return this.playWeeks.some((w) => w.equals(week));

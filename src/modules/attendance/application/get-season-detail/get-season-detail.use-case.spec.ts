@@ -5,17 +5,39 @@ import { InMemorySeasonRepository } from '../../infrastructure/in-memory-season.
 import { Season } from '../../domain/season.js';
 import { SeasonId } from '../../domain/season-id.js';
 import { WeekOf } from '../../domain/week-of.js';
+import { SeasonRepository } from '../../domain/ports/season.repository.js';
+import { PLAY_SCHEDULE } from '../../domain/play-schedule.js';
 
 class GetSeasonDetailUseCase implements UseCase<
   GetSeasonDetailInput,
-  GetSeasonDetailResult
+  Promise<GetSeasonDetailResult>
 > {
-  constructor(private readonly seasonRepository) {}
+  constructor(private readonly seasonRepository: SeasonRepository) {}
 
-  execute(input: GetSeasonDetailInput): GetSeasonDetailResult {
-    return { status: 'no-season' };
+  async execute(input: GetSeasonDetailInput): Promise<GetSeasonDetailResult> {
+    const week = PLAY_SCHEDULE.sessionWeekFor(input.now);
+
+    const season = await this.seasonRepository.findCurrent(input.groupId, week);
+
+    if (!season) {
+      return { status: 'no-season' };
+    }
+
+    return this.toResult(season);
+  }
+
+  private toResult(season: Season): GetSeasonDetailResult {
+    return {
+      status: 'found',
+      startDate: season.firstWeek.toString(),
+      lastDate: season.lastWeek.toString(),
+      pausedWeeks: season.pausedWeeks.map(String),
+      remainCount: season.remainCount(season.lastWeek),
+      members: season.memberIds.map(String),
+    };
   }
 }
+
 const NOW = new Date('2026-11-25T04:00:00Z'); // 台北週三 12:00，2026-W48
 
 const w = (week: string) => WeekOf.parse(week);
@@ -40,31 +62,31 @@ const seasonWith = (
 describe('GetSeasonDetailUseCase', () => {
   let useCase: GetSeasonDetailUseCase;
 
-  it('no season found in the group', () => {
+  it('no season found in the group', async () => {
     useCase = new GetSeasonDetailUseCase(InMemorySeasonRepository.empty());
-    const result = useCase.execute(input());
+    const result = await useCase.execute(input());
 
     expect(result).toStrictEqual({
       status: 'no-season',
     });
   });
 
-  it('no season found when another group has a season', () => {
+  it('no season found when another group has a season', async () => {
     useCase = new GetSeasonDetailUseCase(
       InMemorySeasonRepository.with(seasonWith({ groupId: 'G2' })),
     );
-    const result = useCase.execute(input());
+    const result = await useCase.execute(input());
 
     expect(result).toStrictEqual({
       status: 'no-season',
     });
   });
 
-  it('returns found season when groupId is correct', () => {
+  it('returns found season when groupId is correct', async () => {
     useCase = new GetSeasonDetailUseCase(
       InMemorySeasonRepository.with(seasonWith()),
     );
-    const result = useCase.execute(input());
+    const result = await useCase.execute(input());
 
     expect(result).toStrictEqual({
       status: 'found',
