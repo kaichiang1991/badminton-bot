@@ -18,6 +18,10 @@ import { PauseSessionUseCase } from './application/pause-session/pause-session.u
 import { PauseSessionInput } from './application/pause-session/pause-session.input.js';
 import { ResumeSessionUseCase } from './application/resume-session/resume-session.use-case.js';
 import { ResumeSessionInput } from './application/resume-session/resume-session.input.js';
+import { AddSeasonMembersUseCase } from './application/add-season-members/add-season-members.use-case.js';
+import { AddSeasonMembersInput } from './application/add-season-members/add-season-members.input.js';
+import { GetSeasonDetailUseCase } from './application/get-season-detail/get-season-detail.use-case.js';
+import { GetSeasonDetailInput } from './application/get-season-detail/get-season-detail.input.js';
 import { PlayerRepository } from './domain/ports/player.repository.js';
 import { SeasonRepository } from './domain/ports/season.repository.js';
 import { SessionRepository } from './domain/ports/session.repository.js';
@@ -210,5 +214,55 @@ describe('AttendanceModule', () => {
         .get(RegisterAttendanceUseCase)
         .execute(RegisterAttendanceInput.proxy({ groupId, name: '小明', now })),
     ).resolves.toMatchObject({ status: 'registered', playDate: '2026-11-25' });
+  });
+
+  it('resolves GetSeasonDetailUseCase sharing the same repositories', async () => {
+    const groupId = 'G-DETAIL';
+    const now = new Date('2026-11-25T04:00:00Z'); // 台北週三，2026-W48
+
+    await moduleRef
+      .get(OpenSeasonUseCase)
+      .execute(
+        OpenSeasonInput.of({ groupId, startDate: '2026-11-25', count: 3, now }),
+      );
+    // 分兩次 /add：同一次 /add 的人彼此不保證順序
+    const addSeasonMembers = moduleRef.get(AddSeasonMembersUseCase);
+    await addSeasonMembers.execute(
+      AddSeasonMembersInput.of(
+        groupId,
+        [{ lineUserId: 'U-AH-HUA', displayName: '阿華' }],
+        now,
+      ),
+    );
+    await addSeasonMembers.execute(
+      AddSeasonMembersInput.of(
+        groupId,
+        [{ lineUserId: 'U-XIAO-MING', displayName: '小明' }],
+        now,
+      ),
+    );
+    await moduleRef
+      .get(PauseSessionUseCase)
+      .execute(PauseSessionInput.onDate({ groupId, date: '2026-12-02', now }));
+
+    const result = await moduleRef
+      .get(GetSeasonDetailUseCase)
+      .execute(GetSeasonDetailInput.of(groupId, now));
+
+    // 拿到不同的 repository 實例時會是 no-season；名字是 Prisma 的 findAllByIds 查回來的
+    expect(result).toEqual({
+      status: 'found',
+      startDate: '2026-11-25',
+      lastDate: '2026-12-16',
+      pauseDates: ['2026-12-02'],
+      remainingCount: 3,
+      members: ['阿華', '小明'],
+    });
+    // /detail 是唯讀查詢，不開場
+    await expect(
+      moduleRef
+        .get(SessionRepository)
+        .findById(SessionId.of(groupId, WeekOf.parse('2026-W48'))),
+    ).resolves.toBeNull();
   });
 });
