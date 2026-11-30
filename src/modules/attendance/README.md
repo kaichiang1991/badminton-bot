@@ -2,7 +2,7 @@
 
 記錄每週打球的人：球員（`Player`）、每週場次（`Session`）、季租（`Season`）、報名與取消。
 
-**狀態：實作中**（domain、in-memory repository、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 完成，`line` 的 `+1` / `-1` 已接上；季租的 domain 與開場（`Season`、`CurrentSessionResolver`、暫停週）也完成，見下方「季租（Season）實作計畫」；`OpenSeasonUseCase`（`/season`）已完成並接到 `line`；`AddSeasonMembersUseCase`（`/add`）、`PauseSessionUseCase`（`/pause`）、`ResumeSessionUseCase`（`/resume`）也已完成並接到 `line`；`GetSeasonDetailUseCase`（`/detail`）已完成，`line` 還沒接；接下來是 `GetWeeklyRosterUseCase`）
+**狀態：實作中**（domain、in-memory repository、`FindPlayerByLineUserUseCase`、`RegisterAttendanceUseCase`、`CancelAttendanceUseCase` 完成，`line` 的 `+1` / `-1` 已接上；季租的 domain 與開場（`Season`、`CurrentSessionResolver`、暫停週）也完成，見下方「季租（Season）實作計畫」；`OpenSeasonUseCase`（`/season`）已完成並接到 `line`；`AddSeasonMembersUseCase`（`/add`）、`PauseSessionUseCase`（`/pause`）、`ResumeSessionUseCase`（`/resume`）也已完成並接到 `line`；`GetSeasonDetailUseCase`（`/detail`）也已完成並接到 `line`；接下來是 `GetWeeklyRosterUseCase`）
 
 ## 已完成
 
@@ -220,7 +220,7 @@ attendance
 - ~~`AddSeasonMembersUseCase`（`/add`）~~（已完成，由 `AttendanceModule` export，`line` 已接上）
 - ~~`PauseSessionUseCase`（`/pause`）~~（已完成，由 `AttendanceModule` export，`line` 已接上）
 - ~~`ResumeSessionUseCase`（`/resume`）~~（已完成，由 `AttendanceModule` export，`line` 已接上）
-- ~~`GetSeasonDetailUseCase`（`/detail`）~~（已完成，由 `AttendanceModule` export，`line` 還沒接）
+- ~~`GetSeasonDetailUseCase`（`/detail`）~~（已完成，由 `AttendanceModule` export，`line` 已接上）
 
 詳細流程見 `docs/domain.md` §6。
 

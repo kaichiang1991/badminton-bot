@@ -41,6 +41,12 @@ export type SeasonResumingOutcome =
   | { status: 'not-a-play-day'; date: string }
   | { status: 'not-paused' | 'already-played'; playDate: string };
 
+/**
+ * `/detail` 的結果。日期都是 `YYYY-MM-DD`。
+ * - `found`：`startDate` ～ `lastDate` 是第一場到推算的最後一場；`pausedDates` 依日期排序；
+ *   `remainingCount` 是還沒打的次數；`members` 是季租成員的名字，依加入順序
+ * - `no-season`：群組目前沒有季租（還沒 `/season` 或已經結束）
+ */
 export type GetSeasonDetailOutcome =
   | {
       status: 'found';
@@ -52,7 +58,7 @@ export type GetSeasonDetailOutcome =
     }
   | { status: 'no-season' };
 
-/** 季租管理（`/season`、`/add`、`/pause`、`/resume`，之後還有 `/detail`） */
+/** 季租管理（`/season`、`/add`、`/pause`、`/resume`、`/detail`） */
 export abstract class SeasonManager {
   abstract openSeason(p: {
     groupId: string;

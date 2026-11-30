@@ -509,4 +509,59 @@ describe('POST /webhook (e2e)', () => {
       );
     });
   });
+
+  /**
+   * 走真的 conversation + attendance（Postgres 的測試資料庫）：/detail 從解析、查季到回覆。
+   * 成員名字的查法由 attendance 的整合測試驗，這裡不加成員，省掉 profile API 的 mock。
+   */
+  describe('/detail', () => {
+    const replyTexts = () =>
+      fetchMock.mock.calls.map(
+        ([, init]) =>
+          (
+            JSON.parse(init?.body as string) as {
+              messages: { text: string }[];
+            }
+          ).messages[0].text,
+      );
+
+    // 每次 fetch 給新的 Response（同一個 Response 的 body 只能讀一次）
+    beforeEach(() => {
+      fetchMock.mockImplementation(() =>
+        Promise.resolve(new Response('{}', { status: 200 })),
+      );
+    });
+
+    /** 季用固定的未來日期（2030/1/2 是週三，12 週到 2030/3/20），還沒開始所以剩 12 次 */
+    it('replies with the detail of the season', async () => {
+      const groupId = 'C-E2E-DETAIL';
+
+      await post(
+        webhookBody(
+          groupText('/detail', 'D1', groupId),
+          groupText('/season 2030/1/2 12', 'D2', groupId),
+          groupText('/detail', 'D3', groupId),
+          groupText('/pause 2030/1/9', 'D4', groupId),
+          groupText('/detail', 'D5', groupId),
+          groupText('/detail abc', 'D6', groupId),
+        ),
+      ).expect(200);
+
+      const replies = replyTexts();
+      expect(replies).toHaveLength(6);
+      expect(replies[0]).toBe('目前沒有季租，請先用 /season 開季');
+      expect(replies[2]).toBe(
+        '本季：2030/01/02 ～ 2030/03/20' +
+          '\n剩 12 次' +
+          '\n成員：尚無，用 /add 加入',
+      );
+      expect(replies[4]).toBe(
+        '本季：2030/01/02 ～ 2030/03/27' +
+          '\n剩 12 次' +
+          '\n暫停：2030/01/09' +
+          '\n成員：尚無，用 /add 加入',
+      );
+      expect(replies[5]).toBe('用法：/detail');
+    });
+  });
 });
