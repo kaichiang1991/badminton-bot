@@ -254,7 +254,7 @@ describe('AttendanceModule', () => {
       status: 'found',
       startDate: '2026-11-25',
       lastDate: '2026-12-16',
-      pauseDates: ['2026-12-02'],
+      pausedDates: ['2026-12-02'],
       remainingCount: 3,
       members: ['阿華', '小明'],
     });
