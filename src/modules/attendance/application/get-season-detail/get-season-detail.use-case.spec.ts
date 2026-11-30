@@ -23,18 +23,23 @@ class GetSeasonDetailUseCase implements UseCase<
       return { status: 'no-season' };
     }
 
-    return this.toResult(season);
+    return this.toResult(season, week);
   }
 
-  private toResult(season: Season): GetSeasonDetailResult {
+  private toResult(season: Season, currentWeek: WeekOf): GetSeasonDetailResult {
     return {
       status: 'found',
-      startDate: season.firstWeek.toString(),
-      lastDate: season.lastWeek.toString(),
-      pausedWeeks: season.pausedWeeks.map(String),
-      remainCount: season.remainCount(season.lastWeek),
+      startDate: this.formatDateOfPlaySchedule(season.firstWeek),
+      lastDate: this.formatDateOfPlaySchedule(season.lastWeek),
+      pausedWeeks: season.pausedWeeks.map((week) =>
+        this.formatDateOfPlaySchedule(week),
+      ),
+      remainCount: season.remainCount(currentWeek),
       members: season.memberIds.map(String),
     };
+  }
+  private formatDateOfPlaySchedule(week: WeekOf): string {
+    return PLAY_SCHEDULE.playDateOf(week);
   }
 }
 
